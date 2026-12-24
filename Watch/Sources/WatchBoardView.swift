@@ -15,10 +15,7 @@ struct WatchBoardView: View {
                     Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                 }
                 if let ride = commute.ride {
-                    WatchRideView(commute: commute, ride: ride)
-                    Button("End journey", role: .destructive) { commute.endRide() }
-                        .buttonStyle(.bordered)
-                        .padding(.vertical, 12)
+                    WatchRideView(commute: commute, ride: ride).padding(.bottom, 12)
                 } else if let nearby = commute.nearby {
                     nearbyPanel(nearby)
                 }

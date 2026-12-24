@@ -15,13 +15,17 @@ struct WatchRideView: View {
         let behind: LineTrack = hasLeft ? .line(palette.past) : .none
         VStack(spacing: 0) {
             LineRow(above: behind, below: behind) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(destination) at").font(.headline)
-                    Text(journey.arrival.time).font(.system(.largeTitle, weight: .bold))
+                HStack(spacing: 4) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(destination) at").font(.headline)
+                        Text(journey.arrival.time).font(.system(.largeTitle, weight: .bold))
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    EndJourneyButton(font: .system(.footnote, weight: .bold)) { commute.endRide() }
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityElement(children: .combine)
             }
             LineRow(mark: StopMark(kind: .train, line: line(steps.first)), above: behind, below: before(steps.first)) {
                 VStack(alignment: .leading, spacing: 1) {
