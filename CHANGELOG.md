@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/reconbot/get-to-work/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* an app icon in the line map's style ([#1](https://github.com/reconbot/get-to-work/issues/1)) ([302b86e](https://github.com/reconbot/get-to-work/commit/302b86e98a0837de3d09d9e89bfbb48e1ef6d154))
+* make any train the large one, with minutes until you leave ([f71d4b1](https://github.com/reconbot/get-to-work/commit/f71d4b1e571945519da006fc70b539dc178f3364))
+* the journey map fits above the panel and goes back a second after a scroll ([f71d4b1](https://github.com/reconbot/get-to-work/commit/f71d4b1e571945519da006fc70b539dc178f3364))
+
 ## 0.5.0 (2026-12-24)
 
 
