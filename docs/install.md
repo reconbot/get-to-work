@@ -25,14 +25,14 @@ With a paid membership in the [Apple Developer Program](https://developer.apple.
 1. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), register the App Group `group.net.rbrtr.gettowork`, then three explicit App IDs: `net.rbrtr.gettowork`, `net.rbrtr.gettowork.watchkitapp` and `net.rbrtr.gettowork.widget`. On the first and last, tick **App Groups**, click **Configure** and pick that group.
 2. In [App Store Connect](https://appstoreconnect.apple.com/apps), add a new iOS app with bundle ID `net.rbrtr.gettowork`. Ours is named "Get Me To Work", since names are unique on the App Store; the phone still shows "Get to Work".
 3. Under **Users and Access → Integrations → App Store Connect API**, create a **team** key with the **Admin** role (ADR 0001 says why). Download the `.p8`: Apple offers it once.
-4. In the repository's **Settings → Environments**, create one named `publish`, limit its deployment branches to `main`, and add these to it:
+4. In the repository's **Settings → Environments**, create one named `publish`, limit its deployment branches to `main`, and add these to it as environment secrets:
 
-| Name | Kind | Value |
-| --- | --- | --- |
-| `ASC_KEY_ID` | variable | the key's ID |
-| `ASC_ISSUER_ID` | variable | the issuer ID above the key list |
-| `ASC_KEY_P8` | secret | the whole `.p8` file, BEGIN and END lines included |
-| `DEVELOPMENT_TEAM` | variable | the team ID, under [Membership details](https://developer.apple.com/account) |
+| Name | Value |
+| --- | --- |
+| `ASC_KEY_ID` | the key's ID |
+| `ASC_ISSUER_ID` | the issuer ID above the key list |
+| `ASC_KEY_P8` | the whole `.p8` file, BEGIN and END lines included |
+| `DEVELOPMENT_TEAM` | the team ID, under [Membership details](https://developer.apple.com/account) |
 
 Then run the **release** workflow on `main` from the Actions tab. It uploads a build to TestFlight without cutting a release.
 
