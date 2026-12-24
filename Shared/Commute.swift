@@ -47,7 +47,11 @@ final class Commute {
 
     /// Why the last fetch of the Realtime Feed failed, or nil when it worked.
     private(set) var feedProblem: String?
-    /// The same for the forecast.
+    /// The last request for the Realtime Feed, or nil when that failed for want of a connection.
+    private var feedCheck: FeedCheck?
+    /// Set while the phone is online but the Realtime Feed has nothing recent.
+    var stalledFeed: StalledFeed? { feedCheck?.stalled(at: now) }
+    /// The same as `feedProblem`, for the forecast.
     private(set) var forecastProblem: String?
 
     /// Cleared by a swap or a Station pick, so a position fix doesn't undo it.
@@ -84,7 +88,9 @@ final class Commute {
         isDemo = demo != nil
         if let demo {
             (now, ends, ride, realtime) = demo.state(in: schedule)
-            schedule.asOf = now.addingTimeInterval(UserDefaults.standard.bool(forKey: "stale") ? -9 * 86_400 : -3_600)
+            let isStale = UserDefaults.standard.bool(forKey: "stale")
+            schedule.asOf = now.addingTimeInterval(isStale ? -9 * 86_400 : -3_600)
+            if isStale { feedCheck = FeedCheck(at: now, newest: realtime?.asOf) }
             places = demo == .start ? Places() : Demo.places(in: schedule)
             forecasts = demo.forecasts(from: now)
             if demo == .ahead { plannedStart = suggestedStart }
@@ -126,6 +132,8 @@ final class Commute {
     /// about twice a minute.
     func keepLive(isOnScreen: Bool = true) async {
         guard !isDemo else { return }
+        /// This is a second request, made because the first failed though the phone is online.
+        var isRetry = false
         while !Task.isCancelled {
             do {
                 let latest = try await store.realtime()
@@ -137,10 +145,21 @@ final class Commute {
                     now = .now
                     refresh()
                 }
+                checked(FeedCheck(at: .now, newest: max(latest.asOf, realtime?.asOf ?? .distantPast)))
             } catch {
                 // A failure is a dead spot as often as not: the last copy stands, with its age.
                 if !Task.isCancelled { fetched(problem: Debug.describe(error)) }
+                let check = FeedCheck(at: .now, newest: realtime?.asOf), isAnswer = FeedStore.isAnswer(error)
+                var isOnline = isAnswer
+                if !isAnswer, check.stalled(at: .now) != nil { isOnline = await FeedStore.isOnline(despite: error) }
+                if isOnline, !isAnswer, !isRetry {
+                    // The signal may have only just come back, as when leaving a tunnel, so ask again before blaming the server.
+                    isRetry = true
+                    continue
+                }
+                if !Task.isCancelled { checked(isOnline ? check : nil) }
             }
+            isRetry = false
             try? await Task.sleep(for: .seconds(isOnScreen ? 30 : ride?.feedInterval(at: .now) ?? 30))
         }
     }
@@ -173,6 +192,13 @@ final class Commute {
         guard problem != feedProblem else { return }
         feedProblem = problem
         Debug.note("feed", problem.map { "realtime failed: \($0)" } ?? "realtime works again")
+    }
+
+    private func checked(_ check: FeedCheck?) {
+        let wasStalled = stalledFeed != nil
+        feedCheck = check
+        guard wasStalled != (stalledFeed != nil) else { return }
+        Debug.note("feed", stalledFeed.map { "realtime stalled, \($0.minutesOld.map { "\($0) min old" } ?? "no recent data")" } ?? "realtime no longer stalled")
     }
 
     #if os(watchOS)
@@ -512,7 +538,8 @@ enum Demo: String {
             }
             // Early enough to still catch the first by going now.
             let now = next.first?.departure.addingTimeInterval(-360) ?? evening
-            return (now, TripEnds(home), nil, Realtime(asOf: now.addingTimeInterval(-20), calls: calls))
+            let age: TimeInterval = UserDefaults.standard.bool(forKey: "stale") ? 720 : 20
+            return (now, TripEnds(home), nil, Realtime(asOf: now.addingTimeInterval(-age), calls: calls))
         // Commute plans the next morning from here.
         case .ahead: return (evening, TripEnds(Self.toWork), nil, nil)
         case .change: return (evening, TripEnds(from: Self.toWork.origin, to: "116"), nil, nil)

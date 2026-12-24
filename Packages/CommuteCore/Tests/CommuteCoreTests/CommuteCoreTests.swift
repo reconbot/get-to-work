@@ -39,3 +39,33 @@ import Testing
         #expect(Freshness(asOf: nil, now: now).label == "Scheduled only")
     }
 }
+
+@Suite struct FeedCheckTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
+
+    @Test(arguments: [(20, nil), (300, nil), (301, 5), (720, 12), (3_600, 60)] as [(TimeInterval, Int?)])
+    func aFeedThatStoppedUpdatingIsStalled(age: TimeInterval, minutes: Int?) {
+        let expected = minutes.map { StalledFeed(minutesOld: $0) }
+        #expect(FeedCheck(at: now, newest: ago(age)).stalled(at: now) == expected)
+    }
+
+    @Test func dataTooOldToUseHasNoAge() {
+        #expect(FeedCheck(at: now, newest: ago(3_601)).stalled(at: now) == StalledFeed(minutesOld: nil))
+    }
+
+    @Test func anAnswerWithNoDataIsStalled() {
+        #expect(FeedCheck(at: now, newest: nil).stalled(at: now) == StalledFeed(minutesOld: nil))
+    }
+
+    @Test func theAgeKeepsCountingBetweenChecks() {
+        #expect(FeedCheck(at: ago(60), newest: ago(700)).stalled(at: now) == StalledFeed(minutesOld: 11))
+    }
+
+    /// Back on screen after an hour, the data is old because nobody asked, not because the Feed stalled.
+    @Test func aCheckFromBeforeSaysNothing() {
+        #expect(FeedCheck(at: ago(3_000), newest: ago(3_020)).stalled(at: now) == nil)
+        #expect(FeedCheck(at: ago(3_000), newest: ago(4_000)).stalled(at: now) == nil)
+    }
+}

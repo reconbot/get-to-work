@@ -21,6 +21,17 @@ struct FeedStore: Sendable {
         try? data.write(to: Self.realtimeFile, options: .atomic)
         return realtime
     }
+
+    /// Whether `error`, from `realtime()`, means a server answered without a usable Feed. Any other is the
+    /// connection's.
+    static func isAnswer(_ error: any Error) -> Bool { (error as? URLError).map { $0.code == .badServerResponse } ?? true }
+
+    /// Whether the phone reaches another server, so `error` isn't the connection's. The error alone
+    /// can't say: a tunnel, a train's Wi-Fi sign-in page and a dead server can all give the same one.
+    static func isOnline(despite error: any Error) async -> Bool {
+        guard (error as? URLError)?.code != .notConnectedToInternet else { return false }
+        return (try? await URLSession.shared.data(for: NationalWeather.ping)) != nil
+    }
 }
 
 // MARK: - The Schedule

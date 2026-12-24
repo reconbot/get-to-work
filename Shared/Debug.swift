@@ -82,7 +82,7 @@ extension Commute {
             DebugFact(name: "Version", value: Debug.version),
             DebugFact(name: "Device", value: Debug.system),
             DebugFact(name: "Source", value: FeedStore().feeds.source),
-            DebugFact(name: "Realtime Feed", value: feedProblem ?? freshnessLine),
+            DebugFact(name: "Realtime Feed", value: (feedProblem ?? freshnessLine) + (stalledFeed == nil ? "" : ", stalled")),
             DebugFact(name: "Schedule", value: "\(schedule.days.lowerBound) to \(schedule.days.upperBound), as of \(schedule.asOf?.formatted(.iso8601) ?? "unknown")"),
             DebugFact(name: "Forecast", value: forecastProblem ?? umbrella.map { "As of \($0.asOf.formatted(.iso8601))" } ?? "None for this day"),
             DebugFact(name: "Location", value: Whereabouts.permission),

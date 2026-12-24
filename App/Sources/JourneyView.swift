@@ -79,6 +79,7 @@ struct JourneyView: View {
                 Text(commute.delayLine(ride))
                     .font(.helvetica(15, bold: ride.mayMissChange))
                     .foregroundStyle(ride.mayMissChange ? palette.hurry : palette.faint)
+                if isFollowing, let warning = commute.feedWarning { WarningLabel(text: warning).padding(.top, 4) }
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 20)

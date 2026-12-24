@@ -118,9 +118,17 @@ extension Commute {
 
     var freshnessLine: String {
         guard schedule.covers(now) else { return "Timetable out of date" }
-        // The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
-        let isPlannedOnly = plannedStart != nil && !upcoming.contains(where: \.isLive)
         return Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now).label
+    }
+
+    /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
+    private var isPlannedOnly: Bool { plannedStart != nil && !upcoming.contains(where: \.isLive) }
+
+    /// Set while you're online and the live data is old, which a dead spot doesn't explain.
+    var feedWarning: String? {
+        guard let stalledFeed, schedule.covers(now), !isPlannedOnly else { return nil }
+        guard let minutes = stalledFeed.minutesOld else { return "No recent train data from the server. Delays and track changes may be missing." }
+        return "Train data from the server is \(minutes) min old. Delays and tracks may have changed."
     }
 
     /// Set once the Schedule is old enough to be missing service changes.

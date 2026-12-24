@@ -114,3 +114,7 @@ _Avoid_: Weather verdict, rain alert
 **Freshness**:
 How current the data behind an answer is: live, a stated age, or Schedule only.
 _Avoid_: Staleness, last updated
+
+**Stalled**:
+What the Realtime Feed is when you're online but its latest data is over five minutes old, or missing. The app warns you, which it doesn't in a dead spot: there the Freshness says enough.
+_Avoid_: Stale, down, offline

@@ -11,7 +11,7 @@ struct WatchBoardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if let warning = commute.scheduleWarning {
+                ForEach([commute.feedWarning, commute.scheduleWarning].compactMap(\.self), id: \.self) { warning in
                     Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                 }
                 if let ride = commute.ride {

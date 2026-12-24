@@ -15,6 +15,13 @@ public enum NationalWeather {
         return request(URL(string: "https://\(host)/points/\(short(coordinate.latitude)),\(short(coordinate.longitude))")!)
     }
 
+    /// Any answer proves there's a connection: over HTTPS, a Wi-Fi sign-in page can't fake one.
+    public static var ping: URLRequest {
+        var ping = request(URL(string: "https://\(host)/")!)
+        ping.httpMethod = "HEAD"
+        return ping
+    }
+
     /// Where a grid square's hourly forecast is, and the list of weather stations near it.
     public struct Sources: Sendable, Hashable, Codable {
         public let forecastHourly: URL
