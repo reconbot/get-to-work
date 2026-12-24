@@ -1,20 +1,17 @@
 # Get to Work
 
-iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in and live data fetched from the MTA. An AWS mirror of the MTA feeds is written but not deployed (ADR 0005, 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
+iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in and live data fetched from the MTA. A build given a Mirror's address and key reads that instead (ADR 0002, 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
 
 - `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
 - `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
 - `scripts/schedule.sh` packs the live Schedule into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
-- `infra/lambdas`: TypeScript that copies feeds and nothing more (ADR 0002). `src/mirror.ts` and CommuteCore's `Feeds.swift` share a contract: change them together.
-- `infra/mirror`: Terraform that CI validates; only a manual run of the Infra workflow applies it. `infra/bootstrap` is applied by hand, and holds CI's own permissions: a new AWS service in `mirror` needs a grant there first.
+- `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
 Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness. `Feeds` is the only code that may name an MTA address: reading the MTA directly is a stopgap for one install, and the Mirror must replace it before anyone else gets the app (ADR 0006).
 
 Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`
 - `swiftc -frontend -parse App/Sources/*.swift Watch/Sources/*.swift Widget/*/*.swift Shared/*.swift` for syntax. The apps build only with Xcode, so on Linux CI is their first build. With no Swift toolchain, unpack the swift.org release for the distro to `/opt/swift`.
-- in `infra/lambdas`: `npm run typecheck && npm test && npm run build`
-- `terraform fmt -check -recursive infra`, and `terraform validate` in the stack you changed
 
 `-demo board`, `nearby`, `riding`, `change`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs them (`scripts/screenshots.sh`) and shows them in a comment on the PR; look at it after a UI change.
 

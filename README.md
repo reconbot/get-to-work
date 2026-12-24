@@ -10,9 +10,6 @@ It works with no connection. The whole Metro-North timetable is inside the app, 
 | --- | --- |
 | `App/`, `Watch/`, `Shared/` | The SwiftUI apps |
 | `Packages/CommuteCore/` | Commute logic, a plain Swift package |
-| `infra/lambdas/` | For later: TypeScript Lambdas that copy the MTA feeds to S3 |
-| `infra/mirror/` | For later: Terraform for the bucket, CloudFront and the Lambdas |
-| `infra/bootstrap/` | For later: Terraform run once by hand, for the state bucket and CI roles |
 | `project.yml` | XcodeGen project spec; the `.xcodeproj` is generated |
 | `scripts/` | Pack the timetable, take screenshots, read crash logs |
 | `docs/adr/` | Decisions |

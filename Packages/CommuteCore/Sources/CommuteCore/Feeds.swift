@@ -17,12 +17,15 @@ public struct Feeds: Sendable, Equatable {
         clientKey: nil
     )
 
-    /// The paths are infra/lambdas/src/mirror.ts's keys. Nil when `host` isn't one.
+    /// These paths are the Mirror's, so they can't change here alone. Nil without both a host and a key.
     public static func mirror(host: String, clientKey: String) -> Feeds? {
-        guard !host.isEmpty, let base = URL(string: "https://\(host)/") else { return nil }
+        guard !host.isEmpty, !clientKey.isEmpty, let base = URL(string: "https://\(host)/") else { return nil }
         return Feeds(realtimeURL: base.appendingPathComponent("realtime/mnr.pb"),
                      scheduleURL: base.appendingPathComponent("static/gtfsmnr.zip"), clientKey: clientKey)
     }
+
+    /// Where they come from, for the debug report.
+    public var source: String { clientKey == nil ? "MTA" : "Mirror" }
 
     public var realtime: URLRequest { request(realtimeURL) }
 
