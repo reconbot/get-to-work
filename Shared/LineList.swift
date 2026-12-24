@@ -10,7 +10,7 @@ extension EnvironmentValues {
 }
 
 extension Palette {
-    /// Smaller print, still readable over the water.
+    /// Smaller print, still readable on a card.
     var faint: Color { text.opacity(0.65) }
 
     /// The stretch already behind you. Opaque, so two rows of it meet without a seam.
@@ -26,7 +26,7 @@ extension Palette {
 
     #if os(watchOS)
     /// Dark on the Watch's own black, which has no edge around the screen.
-    static let watch = Palette(ground: .black, water: dark.water, text: dark.text, hurry: dark.hurry, warning: dark.warning,
+    static let watch = Palette(ground: .black, card: dark.card, text: dark.text, hurry: dark.hurry, warning: dark.warning,
                                next: dark.next, ring: .black, line: dark.line)
     #endif
 

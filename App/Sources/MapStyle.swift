@@ -68,27 +68,7 @@ private struct MapList: ViewModifier {
         content
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background { Water() }
             .background(palette.ground)
             .tint(palette.text)
-    }
-}
-
-/// The map's pale water, in the lower right corner behind a list.
-struct Water: View {
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        GeometryReader { space in
-            let side = min(space.size.width, space.size.height * 0.5)
-            Path { path in
-                path.move(to: CGPoint(x: space.size.width, y: space.size.height - side))
-                path.addLine(to: CGPoint(x: space.size.width, y: space.size.height))
-                path.addLine(to: CGPoint(x: space.size.width - side, y: space.size.height))
-            }
-            .fill(palette.water)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
     }
 }
