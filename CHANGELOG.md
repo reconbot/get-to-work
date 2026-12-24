@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/reconbot/get-to-work/compare/v0.7.0...v0.8.0) (2026-12-24)
+
+
+### Features
+
+* warn when the live train data has stalled ([#8](https://github.com/reconbot/get-to-work/issues/8)) ([de00a75](https://github.com/reconbot/get-to-work/commit/de00a750895dcb6259ff1ee7392a7baf91ab514b))
+
 ## [0.7.0](https://github.com/reconbot/get-to-work/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
