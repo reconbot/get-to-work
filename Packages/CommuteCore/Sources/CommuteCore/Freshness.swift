@@ -24,7 +24,7 @@ public enum Freshness: Sendable, Equatable {
     }
 }
 
-/// The Realtime Feed when it can be reached but has nothing recent. The MTA stamps a new one about
+/// The Realtime Feed when the phone is online but there's nothing recent. The MTA stamps a new one about
 /// twice a minute, so this isn't a slow moment: something between the trains and us has stopped.
 public struct StalledFeed: Sendable, Equatable {
     /// Nil when there's no data, or none recent enough to use.
@@ -33,8 +33,8 @@ public struct StalledFeed: Sendable, Equatable {
     public init(minutesOld: Int?) { self.minutesOld = minutesOld }
 }
 
-/// One request for the Realtime Feed that got an answer, good or bad. A request that got none is a
-/// dead spot, which says nothing about the Feed.
+/// One request for the Realtime Feed, good or bad, made while the phone was online. A request that
+/// failed in a dead spot says nothing about the Feed, so it makes no check.
 public struct FeedCheck: Sendable, Equatable {
     private let time: Date
     private let newest: Date?

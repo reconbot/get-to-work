@@ -47,9 +47,9 @@ final class Commute {
 
     /// Why the last fetch of the Realtime Feed failed, or nil when it worked.
     private(set) var feedProblem: String?
-    /// The last request the Realtime Feed answered, or nil when the latest got no answer.
+    /// The last request for the Realtime Feed, or nil when that failed for want of a connection.
     private var feedCheck: FeedCheck?
-    /// Set while the Realtime Feed can be reached but has nothing recent.
+    /// Set while the phone is online but the Realtime Feed has nothing recent.
     var stalledFeed: StalledFeed? { feedCheck?.stalled(at: now) }
     /// The same as `feedProblem`, for the forecast.
     private(set) var forecastProblem: String?
@@ -132,6 +132,8 @@ final class Commute {
     /// about twice a minute.
     func keepLive(isOnScreen: Bool = true) async {
         guard !isDemo else { return }
+        /// This is a second request, made because the first failed though the phone is online.
+        var isRetry = false
         while !Task.isCancelled {
             do {
                 let latest = try await store.realtime()
@@ -146,11 +148,18 @@ final class Commute {
                 checked(FeedCheck(at: .now, newest: max(latest.asOf, realtime?.asOf ?? .distantPast)))
             } catch {
                 // A failure is a dead spot as often as not: the last copy stands, with its age.
-                if !Task.isCancelled {
-                    fetched(problem: Debug.describe(error))
-                    checked(FeedStore.isAnswer(error) ? FeedCheck(at: .now, newest: realtime?.asOf) : nil)
+                if !Task.isCancelled { fetched(problem: Debug.describe(error)) }
+                let check = FeedCheck(at: .now, newest: realtime?.asOf), isAnswer = FeedStore.isAnswer(error)
+                var isOnline = isAnswer
+                if !isAnswer, check.stalled(at: .now) != nil { isOnline = await FeedStore.isOnline(despite: error) }
+                if isOnline, !isAnswer, !isRetry {
+                    // The signal may have only just come back, as when leaving a tunnel, so ask again before blaming the server.
+                    isRetry = true
+                    continue
                 }
+                if !Task.isCancelled { checked(isOnline ? check : nil) }
             }
+            isRetry = false
             try? await Task.sleep(for: .seconds(isOnScreen ? 30 : ride?.feedInterval(at: .now) ?? 30))
         }
     }
