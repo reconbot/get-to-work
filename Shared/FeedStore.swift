@@ -3,8 +3,10 @@ import Foundation
 
 /// Fetches the Feeds and keeps the last good copy of each, for the next launch with no connection.
 struct FeedStore: Sendable {
-    /// Swap for `.mirror(host:clientKey:)` once ours is deployed (ADR 0006).
-    var feeds = Feeds.mta
+    /// The Mirror, in a build given its address and key (Config/Base.xcconfig), or the MTA (ADR 0006).
+    var feeds = Feeds.mirror(host: setting("MirrorHost"), clientKey: setting("MirrorClientKey")) ?? .mta
+
+    private static func setting(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
 
     private static let realtimeFile = AppGroup.caches.appending(path: "realtime.pb")
 

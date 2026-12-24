@@ -2,7 +2,7 @@
 
 **Status:** accepted, except that live data now comes straight from the MTA ([ADR 0006](0006-read-the-mta-until-the-mirror-exists.md))
 
-The first build ships with the whole Schedule inside the app and has no server. The Mirror (ADR 0002) waits: its code stays in `infra/`, tested by CI, and nothing deploys it unless someone runs the Infra workflow by hand.
+The first build ships with the whole Schedule inside the app and has no server. The Mirror (ADR 0002) waits.
 
 The MTA terms rule out the app reading the MTA's own servers, so with no Mirror there are no live delays, tracks or cancellations. The app says so on every screen, and shows only planned tracks.
 

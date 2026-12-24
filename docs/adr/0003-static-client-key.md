@@ -6,4 +6,4 @@ The Mirror is public, and a CloudFront Function refuses requests without a clien
 
 App Attest would prove a genuine app, but widgets, the simulator and CI can't attest, and it needs a token-issuing Lambda. We add it only if abuse shows up.
 
-Several keys can be valid at once, so a rotation overlaps the app release that carries the new one: add an ID to `client_key_ids` in `infra/mirror/variables.tf`, ship a release with its key, then remove the old ID.
+Several keys can be valid at once, so a rotation overlaps the app release that carries the new one: accept a new key, ship a release with it, then refuse the old one.

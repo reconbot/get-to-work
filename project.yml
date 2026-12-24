@@ -50,6 +50,8 @@ targets:
         CFBundleDisplayName: Get to Work
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MirrorHost: $(MIRROR_HOST)
+        MirrorClientKey: $(MIRROR_CLIENT_KEY)
         NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, works out how late your train is running, and can fill in your home or work address. While you follow a train it goes on with the screen off, to time your alerts. Only Apple Maps is asked about an address.
         # HTTPS only, so App Store Connect needn't ask about export compliance on every build.
         ITSAppUsesNonExemptEncryption: false
@@ -87,6 +89,8 @@ targets:
         CFBundleDisplayName: Get to Work
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MirrorHost: $(MIRROR_HOST)
+        MirrorClientKey: $(MIRROR_CLIENT_KEY)
         # iOS then offers to extend the app's location permission to the widget.
         NSWidgetWantsLocation: true
         NSExtension:
@@ -117,6 +121,8 @@ targets:
         CFBundleDisplayName: Get to Work
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MirrorHost: $(MIRROR_HOST)
+        MirrorClientKey: $(MIRROR_CLIENT_KEY)
         NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, and works out how late your train is running. Your location stays on this device.
         ITSAppUsesNonExemptEncryption: false
         WKApplication: true

@@ -13,7 +13,9 @@ import Testing
         #expect(feeds.realtime.url?.absoluteString == "https://d1.cloudfront.net/realtime/mnr.pb")
         #expect(feeds.schedule(unless: nil).url?.absoluteString == "https://d1.cloudfront.net/static/gtfsmnr.zip")
         #expect(feeds.realtime.value(forHTTPHeaderField: "x-client-key") == "k")
+        #expect(feeds.source == "Mirror" && Feeds.mta.source == "MTA")
         #expect(Feeds.mirror(host: "", clientKey: "k") == nil)
+        #expect(Feeds.mirror(host: "d1.cloudfront.net", clientKey: "") == nil)
     }
 
     @Test func anUnchangedScheduleIsNotDownloadedAgain() {

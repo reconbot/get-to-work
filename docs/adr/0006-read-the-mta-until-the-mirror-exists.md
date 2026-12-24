@@ -1,10 +1,10 @@
 # 6. Read the MTA's feeds directly until the Mirror exists
 
-**Status:** accepted, until the Mirror is deployed or a second person installs the app, whichever is first
+**Status:** accepted, until the Mirror is deployed
 
-The app has one install, its owner's. It fetches the Realtime Feed and the Schedule from the MTA's own addresses, through `Feeds`, which also knows the Mirror's. Both serve the same bytes, so moving to the Mirror changes one line in `Shared/FeedStore.swift` and nothing about how data is read, cached or shown.
+The app fetches the Realtime Feed and the Schedule from the MTA's own addresses, through `Feeds`, which also knows the Mirror's. Both serve the same bytes, so a build given `MIRROR_HOST` and `MIRROR_CLIENT_KEY` (`Config/Base.xcconfig`) reads the Mirror, one without them reads the MTA, and nothing changes about how data is read, cached or shown.
 
-**This goes against our reading of the [MTA terms](https://www.mta.info/developers/terms-and-conditions)** (ADR 0002). Item 1 says the "MTA prohibits the development of an app that would make the data available to others directly from MTA's server(s)". The owner accepted that for a personal install. Adding any tester, on TestFlight or by sharing an IPA, needs the Mirror first. The source is public, but CI publishes no built app: neither releases nor workflow artifacts carry one.
+**This goes against our reading of the [MTA terms](https://www.mta.info/developers/terms-and-conditions)** (ADR 0002). Item 1 says the "MTA prohibits the development of an app that would make the data available to others directly from MTA's server(s)". The owner accepted that for the short time until the Mirror takes over. At first this ADR also held back testers and built apps until then; since 2026-12-24 it doesn't.
 
 Requests are plain ones: they don't disguise what they are.
 

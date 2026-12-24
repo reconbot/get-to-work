@@ -10,15 +10,6 @@ Config/Local.xcconfig
 .swiftpm/
 DerivedData/
 xcuserdata/
-# Node
-node_modules/
-infra/lambdas/dist/
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-*.auto.tfvars
 # fastlane
 fastlane/report.xml
 fastlane/README.md

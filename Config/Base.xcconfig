@@ -2,4 +2,7 @@
 // same settings to fastlane as environment variables.
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
+// The Mirror's bare host name and client key. Without both, the build reads the MTA (ADR 0006).
+MIRROR_HOST =
+MIRROR_CLIENT_KEY =
 #include? "Local.xcconfig"
