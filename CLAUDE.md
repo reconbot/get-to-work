@@ -21,6 +21,8 @@ Open a PR as a draft, which runs only the Linux job, and mark it ready when it's
 
 This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. Each release carries an unsigned build that anyone can download, so nothing secret may go into one.
 
+`PRIVACY.md` is a public promise, and the app links to it on `main`. A new permission, request, saved fact or server log changes it in the same PR, with its date.
+
 Project memory lives in the repo: decisions in `docs/adr/`, research in `docs/research/`.
 
 Skills (`mattpocock-skills`): `domain-modeling` when a term or decision changes, `codebase-design` when shaping a module interface, `tdd` for features and fixes, `writing-for-agents` for any doc or CLAUDE.md edit.
