@@ -31,6 +31,10 @@ struct PlacesView: View {
                     Text("Addresses are kept on your iPhone and Watch. Apple Maps is asked for the walk.")
                         .font(.helvetica(14))
                         .foregroundStyle(palette.faint)
+                    // App Review asks for this link inside the app, as well as on the App Store (guideline 5.1.1).
+                    Link(destination: URL(string: "https://github.com/reconbot/get-to-work/blob/main/PRIVACY.md")!) {
+                        Label("Privacy policy", systemImage: "hand.raised").font(.helvetica(16)).foregroundStyle(palette.text).frame(minHeight: 44)
+                    }
                     Button("Debug", systemImage: "ladybug") { showsDebug = true }.font(.helvetica(16)).frame(minHeight: 44)
                 }
                 .padding(16)

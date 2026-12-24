@@ -1,0 +1,67 @@
+# Privacy policy
+
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 24, 2026.
+
+Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
+
+"We" is Francis Gulotta, who makes the app.
+
+## What stays on your devices
+
+The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
+
+- **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
+- **Your trips**: the train you're following, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
+- **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
+- **A debug log and crash reports**: what the app did and what went wrong. The log names stations and trains, but not your addresses or position.
+
+**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves a position only if you set home or work with "Use where I am now".
+
+**Contacts.** If you choose an address from Contacts, Apple's contact picker gives the app only the address you pick. The app can't read the rest of your contacts.
+
+If you back up your iPhone, to iCloud or a computer, the backup can include the app's data.
+
+## What leaves your devices
+
+Any service on the internet sees the internet (IP) address a request comes from, which can suggest roughly where you are. The app contacts these:
+
+| Service | What it's sent | Why |
+| --- | --- | --- |
+| **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. Never your location, stations or addresses. | Train times, delays and tracks |
+| **Apple Maps** | The address you search for or pick from Contacts; your position, when you tap "Use where I am now"; the positions of home, work and their stations; and the area of any map you open. | Finding addresses, measuring walks and drawing maps |
+| **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
+
+A copy of the app built from the public source code may get train data straight from the MTA instead of from our server. The MTA is sent nothing more than our server would be.
+
+**How long it's kept.** Our server doesn't log requests, so we have no record of who asked for what. Amazon shows us totals, such as the number of requests and the countries they came from, for up to 60 days. The others follow their own policies: [Amazon Web Services](https://aws.amazon.com/privacy/), [Apple Maps](https://www.apple.com/legal/privacy/data/en/apple-maps/), the [National Weather Service](https://www.weather.gov/privacy), which says it may keep its logs indefinitely, and the [MTA](https://www.mta.info/privacy-policy).
+
+We share your data with no one else. Any service we add that receives it will have to protect it at least as well as this policy does.
+
+## What you may send us
+
+- **Debug reports.** A report goes nowhere until you copy or share it. Besides the log, it names your stations, the train you're following and your device model. Anything you post in a GitHub issue is public.
+- **TestFlight.** If you test the app through TestFlight, Apple collects crash logs, usage and your feedback, and shares them with us, sometimes with your name and email address. Testers can't opt out, except by leaving the test. [Apple explains what it shares and how long it keeps it](https://www.apple.com/legal/privacy/data/en/test-flight/).
+- **App Store.** If you've allowed sharing with app developers, under **Settings → Privacy & Security → Analytics & Improvements**, Apple sends us crash logs and usage figures that don't identify you.
+
+We use these only to fix and improve the app.
+
+## Your choices
+
+- **Location**: turn it off under **Settings → Privacy & Security → Location Services**. You can still pick stations and search for addresses by hand.
+- **Home and work**: remove either one in the app, under **Home and work**. Without them, Apple Maps isn't asked for walks.
+- **Logs and crash reports**: clear them under **Home and work → Debug → Clear logs**.
+- **Everything**: delete the app from your iPhone and Watch, and what it saved there goes too. Backups keep their copy until they're replaced or deleted.
+
+We hold nothing that we could look up by your name, so there's usually nothing for us to delete. To have us delete a debug report or feedback you sent, ask us.
+
+## Children
+
+The app is for anyone who rides the train. It isn't aimed at children, and we don't knowingly collect their data.
+
+## Changes
+
+If this policy changes, the new one is posted here with a new date, and the [history of this page](https://github.com/reconbot/get-to-work/commits/main/PRIVACY.md) shows every earlier version. If the app starts to send or keep more about you, its release notes will say so.
+
+## Contact
+
+Ask a question by [opening an issue on GitHub](https://github.com/reconbot/get-to-work/issues). Issues are public, so leave out anything private.
