@@ -23,3 +23,40 @@ public enum Freshness: Sendable, Equatable {
         }
     }
 }
+
+/// The Realtime Feed when it can be reached but has nothing recent. The MTA stamps a new one about
+/// twice a minute, so this isn't a slow moment: something between the trains and us has stopped.
+public struct StalledFeed: Sendable, Equatable {
+    /// Nil when there's no data, or none recent enough to use.
+    public let minutesOld: Int?
+
+    public init(minutesOld: Int?) { self.minutesOld = minutesOld }
+}
+
+/// One request for the Realtime Feed that got an answer, good or bad. A request that got none is a
+/// dead spot, which says nothing about the Feed.
+public struct FeedCheck: Sendable, Equatable {
+    private let time: Date
+    private let newest: Date?
+
+    private static let limit: TimeInterval = 300
+    /// The app asks every 30 seconds while it's on screen.
+    private static let lifetime: TimeInterval = 120
+    private static let realtimeLifetime: TimeInterval = 3_600
+
+    /// `newest` is the timestamp of the latest Feed we hold after this request, or nil with none.
+    public init(at time: Date, newest: Date?) {
+        self.time = time
+        self.newest = newest
+    }
+
+    /// Nil when the Feed is fine, or this check is too old to say.
+    public func stalled(at now: Date) -> StalledFeed? {
+        guard now.timeIntervalSince(time) <= Self.lifetime else { return nil }
+        guard let newest else { return StalledFeed(minutesOld: nil) }
+        guard time.timeIntervalSince(newest) > Self.limit else { return nil }
+        // The app's clock ticks by the minute, so it can be behind the check.
+        let age = max(now, time).timeIntervalSince(newest)
+        return StalledFeed(minutesOld: age <= Self.realtimeLifetime ? Int(age / 60) : nil)
+    }
+}

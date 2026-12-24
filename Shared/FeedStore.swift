@@ -21,6 +21,10 @@ struct FeedStore: Sendable {
         try? data.write(to: Self.realtimeFile, options: .atomic)
         return realtime
     }
+
+    /// Whether `error`, from `realtime()`, means a server answered without a usable Feed. Any other is the
+    /// connection's.
+    static func isAnswer(_ error: any Error) -> Bool { (error as? URLError).map { $0.code == .badServerResponse } ?? true }
 }
 
 // MARK: - The Schedule

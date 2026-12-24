@@ -53,13 +53,8 @@ struct BoardView: View {
             UmbrellaSign(commute: commute)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if let warning = commute.scheduleWarning {
-                        Label(warning, systemImage: "exclamationmark.triangle.fill")
-                            .font(.helvetica(15, bold: true))
-                            .foregroundStyle(palette.warning)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16)
-                    }
+                    if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
+                    if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
                     if commute.plannedStart == nil, let nearby = commute.nearby { nearbyPanel(nearby) }
                     if let missing = commute.missingEnd { ask(missing) } else if commute.upcoming.isEmpty, commute.departed.isEmpty { empty } else { line }
                     Text(commute.scheduleLine)
@@ -132,8 +127,10 @@ struct BoardView: View {
                     chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
                 }
                 .layoutPriority(1)
+                // Still in sight once the warning has scrolled away.
                 Text(commute.freshnessLine)
-                    .font(.helvetica(13))
+                    .font(.helvetica(13, bold: commute.feedWarning != nil))
+                    .foregroundStyle(commute.feedWarning != nil ? palette.warning : palette.text)
                     .multilineTextAlignment(typeSize > .large ? .leading : .trailing)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
@@ -282,5 +279,18 @@ struct BoardView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Something wrong with the data behind the answers.
+struct WarningLabel: View {
+    let text: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.helvetica(15, bold: true))
+            .foregroundStyle(palette.warning)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

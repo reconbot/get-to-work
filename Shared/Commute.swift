@@ -47,7 +47,11 @@ final class Commute {
 
     /// Why the last fetch of the Realtime Feed failed, or nil when it worked.
     private(set) var feedProblem: String?
-    /// The same for the forecast.
+    /// The last request the Realtime Feed answered, or nil when the latest got no answer.
+    private var feedCheck: FeedCheck?
+    /// Set while the Realtime Feed can be reached but has nothing recent.
+    var stalledFeed: StalledFeed? { feedCheck?.stalled(at: now) }
+    /// The same as `feedProblem`, for the forecast.
     private(set) var forecastProblem: String?
 
     /// Cleared by a swap or a Station pick, so a position fix doesn't undo it.
@@ -84,7 +88,9 @@ final class Commute {
         isDemo = demo != nil
         if let demo {
             (now, ends, ride, realtime) = demo.state(in: schedule)
-            schedule.asOf = now.addingTimeInterval(UserDefaults.standard.bool(forKey: "stale") ? -9 * 86_400 : -3_600)
+            let isStale = UserDefaults.standard.bool(forKey: "stale")
+            schedule.asOf = now.addingTimeInterval(isStale ? -9 * 86_400 : -3_600)
+            if isStale { feedCheck = FeedCheck(at: now, newest: realtime?.asOf) }
             places = demo == .start ? Places() : Demo.places(in: schedule)
             forecasts = demo.forecasts(from: now)
             if demo == .ahead { plannedStart = suggestedStart }
@@ -137,9 +143,13 @@ final class Commute {
                     now = .now
                     refresh()
                 }
+                checked(FeedCheck(at: .now, newest: max(latest.asOf, realtime?.asOf ?? .distantPast)))
             } catch {
                 // A failure is a dead spot as often as not: the last copy stands, with its age.
-                if !Task.isCancelled { fetched(problem: Debug.describe(error)) }
+                if !Task.isCancelled {
+                    fetched(problem: Debug.describe(error))
+                    checked(FeedStore.isAnswer(error) ? FeedCheck(at: .now, newest: realtime?.asOf) : nil)
+                }
             }
             try? await Task.sleep(for: .seconds(isOnScreen ? 30 : ride?.feedInterval(at: .now) ?? 30))
         }
@@ -173,6 +183,13 @@ final class Commute {
         guard problem != feedProblem else { return }
         feedProblem = problem
         Debug.note("feed", problem.map { "realtime failed: \($0)" } ?? "realtime works again")
+    }
+
+    private func checked(_ check: FeedCheck?) {
+        let wasStalled = stalledFeed != nil
+        feedCheck = check
+        guard wasStalled != (stalledFeed != nil) else { return }
+        Debug.note("feed", stalledFeed.map { "realtime stalled, \($0.minutesOld.map { "\($0) min old" } ?? "no recent data")" } ?? "realtime no longer stalled")
     }
 
     #if os(watchOS)
@@ -512,7 +529,8 @@ enum Demo: String {
             }
             // Early enough to still catch the first by going now.
             let now = next.first?.departure.addingTimeInterval(-360) ?? evening
-            return (now, TripEnds(home), nil, Realtime(asOf: now.addingTimeInterval(-20), calls: calls))
+            let age: TimeInterval = UserDefaults.standard.bool(forKey: "stale") ? 720 : 20
+            return (now, TripEnds(home), nil, Realtime(asOf: now.addingTimeInterval(-age), calls: calls))
         // Commute plans the next morning from here.
         case .ahead: return (evening, TripEnds(Self.toWork), nil, nil)
         case .change: return (evening, TripEnds(from: Self.toWork.origin, to: "116"), nil, nil)
