@@ -8,6 +8,8 @@ import SwiftUI
 struct JourneyMap: View {
     let commute: Commute
     let ride: Ride
+    /// Whether the navigation bar has a title to keep clear of.
+    let isTitled: Bool
 
     @State private var position = MapCameraPosition.automatic
     /// Map points across the view, to within a few percent.
@@ -152,30 +154,28 @@ struct JourneyMap: View {
         }
     }
 
-    /// The stretch still to go, as large as it fits: with a margin, and room on the right for names.
+    /// The stretch still to go, as large as it fits clear of the buttons. It can run up beside the back
+    /// button, above the safe area.
     private func frame(in size: CGSize) -> MKMapRect {
-        let journey = commute.journey(ride)
-        var places = ride.stationsAhead(at: commute.now).map(\.coordinate)
-        if let finish = journey.finish { places.append(finish.place.coordinate) }
-        if let start = journey.start, commute.now < journey.departure { places.append(start.place.coordinate) }
+        let journey = commute.journey(ride), width = Double(size.width), height = Double(size.height)
+        var marks = ride.mapMarks(at: commute.now, schedule: commute.schedule, textSize: textSize)
+        if let finish = journey.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
+        if let start = journey.start, commute.now < journey.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
 
-        let points = places.map { MKMapPoint(CLLocationCoordinate2D($0)) }
-        var bounds = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize())) }
-        // Any closer and it's only a street corner.
-        let least = 600 * MKMapPointsPerMeterAtLatitude(places[0].latitude)
-        bounds = bounds.insetBy(dx: min(0, (bounds.width - least) / 2), dy: min(0, (bounds.height - least) / 2))
-
-        // Clear of the location button, which would cover the last Station's name: below it, or beside
-        // it when the panel leaves little height.
-        let fits = [EdgeInsets(top: 72, leading: 28, bottom: 44, trailing: 110), EdgeInsets(top: 20, leading: 28, bottom: 44, trailing: 162)]
-            .map { margin in
-                let width = max(1, size.width - margin.leading - margin.trailing)
-                let height = max(1, size.height - margin.top - margin.bottom)
-                let scale = max(bounds.width / width, bounds.height / height)
-                return MKMapRect(x: bounds.midX - (margin.leading + width / 2) * scale, y: bounds.midY - (margin.top + height / 2) * scale,
-                                 width: max(1, size.width) * scale, height: max(1, size.height) * scale)
-            }
-        return fits[0].width <= fits[1].width ? fits[0] : fits[1]
+        // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
+        var covers = [
+            MapBox(left: 0, top: -60, right: 68, bottom: -2), // back button
+            MapBox(left: width - 68, top: 8, right: width, bottom: 68), // location button
+            MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
+        ]
+        if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
+        if let train = ride.trainPosition(at: commute.now, realtime: commute.realtime, schedule: commute.schedule), !train.isLive {
+            covers.append(MapBox(left: width - 160, top: height - 32, right: width, bottom: height)) // "Train position estimated"
+        }
+        // The status bar ends about 50 above the safe area, which starts under the navigation bar.
+        let fit = MapFit(marks, in: MapBox(left: 8, top: -50, right: width - 8, bottom: height - 6), clearOf: covers, leastMetres: 600)
+        let world = MKMapSize.world.width
+        return MKMapRect(x: fit.left * world, y: fit.top * world, width: max(1, width) * fit.scale * world, height: max(1, height) * fit.scale * world)
     }
 }
 

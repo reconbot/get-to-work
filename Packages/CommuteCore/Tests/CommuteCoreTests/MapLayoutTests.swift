@@ -41,4 +41,12 @@ import Testing
         let marks = Ride(Option(legs: [leg])).stationMarks(at: at("2026-12-23 16:00"), metresPerPoint: 60, textSize: 12)
         #expect(marks.map(\.nameSide) == [.above, .above, .above])
     }
+
+    @Test func fitsTheStretchAheadAndItsNames() {
+        let marks = { home.mapMarks(at: at($0), schedule: schedule, textSize: 12) }
+        let waiting = marks("2026-12-23 17:00"), riding = marks("2026-12-23 17:30")
+        let grandCentral = home.option.legs[0].origin.coordinate
+        #expect(waiting.contains { $0.coordinate == grandCentral && $0.box.right > 80 && $0.box.bottom > $0.box.right / 10 })
+        #expect(riding.allSatisfy { $0.coordinate.metres(to: grandCentral) > 3_000 })
+    }
 }
