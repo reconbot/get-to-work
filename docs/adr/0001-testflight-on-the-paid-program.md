@@ -9,4 +9,4 @@ Nothing holds a signing certificate. The archive is unsigned, and the export sig
 Consequences:
 
 - The API key has to be an Admin team key: developers report [lesser keys are refused](https://developer.apple.com/forums/thread/690676). Apple doesn't document it.
-- An unsigned archive carries no entitlements, and the widget needs one: the App Group it shares with the app. So after archiving, `scripts/entitlements.sh` signs the archive ad hoc with its entitlements, for the export to copy into the real signature, and a release stops before upload if the export lost them. `match` is the fallback.
+- An unsigned archive carries no entitlements, and the widget needs one: the App Group it shares with the app. So after archiving, `scripts/entitlements.sh` signs the archive ad hoc with its entitlements, for the export to copy into the real signature, and `entitlements.sh check` fails if the export lost them. `match` is the fallback.
