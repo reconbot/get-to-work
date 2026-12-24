@@ -68,9 +68,9 @@ jobs:
       # A misnamed environment or value reads as empty, which fastlane reports obscurely.
       - name: Check the publish environment is filled in
         env:
-          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
-          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=0
@@ -96,11 +96,11 @@ jobs:
       - run: echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
       - name: Sign, and upload to TestFlight
         env:
-          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_PATH: ${{ runner.temp }}/asc-key.p8
-          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
           # A push has no inputs, and an empty one equals false here.
           LANE: ${{ github.event_name == 'workflow_dispatch' && !inputs.upload && 'sign' || 'beta' }}
         run: |
