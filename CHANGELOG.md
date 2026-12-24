@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/reconbot/get-to-work/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* read the Mirror in builds that are given its address ([#5](https://github.com/reconbot/get-to-work/issues/5)) ([f0c2a3a](https://github.com/reconbot/get-to-work/commit/f0c2a3ab6858fa938656c4f5b295cbfae0819450))
+
 ## [0.6.0](https://github.com/reconbot/get-to-work/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
