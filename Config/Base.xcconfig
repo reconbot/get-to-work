@@ -1,0 +1,5 @@
+// Copy Local.xcconfig.example to Local.xcconfig (git-ignored) to run on a device. CI passes the
+// same settings to fastlane as environment variables.
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

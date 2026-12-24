@@ -1,0 +1,160 @@
+import CommuteCore
+import SwiftUI
+
+/// The next Trains as stops on a line, or the Ride you're on. The Watch has its own Schedule, so it
+/// needs no phone.
+struct WatchBoardView: View {
+    let commute: Commute
+    @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                if let warning = commute.scheduleWarning {
+                    Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                }
+                if let ride = commute.ride {
+                    WatchRideView(commute: commute, ride: ride)
+                    Button("End journey", role: .destructive) { commute.endRide() }
+                        .buttonStyle(.bordered)
+                        .padding(.vertical, 12)
+                } else if let nearby = commute.nearby {
+                    nearbyPanel(nearby)
+                }
+                trains
+                VStack(spacing: 8) {
+                    Text(commute.scheduleLine).font(.caption2).foregroundStyle(palette.faint).multilineTextAlignment(.center)
+                    Button("Debug", systemImage: "ladybug") { showsDebug = true }.buttonStyle(.bordered)
+                }
+                .padding(.vertical, 12)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(palette.text)
+        .sheet(isPresented: $showsDebug) { NavigationStack { WatchDebugView(commute: commute) } }
+    }
+
+    @ViewBuilder private var trains: some View {
+        let color = palette.line(commute.upcoming.first?.option.legs[0].line ?? "Harlem")
+        let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
+        let start = commute.departed.isEmpty ? color : palette.past
+        header(start)
+        if commute.umbrella != nil || commute.forecastGap != nil {
+            LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
+        }
+        if let missing = commute.missingEnd {
+            LineRow(mark: StopMark(kind: .goNow), above: .line(color), below: .line(color)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(missing.title).font(.system(.headline, weight: .bold)).besideStop()
+                    Text(missing.hint).font(.footnote).foregroundStyle(palette.faint)
+                }
+                .padding(.vertical, 8)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        // You may only get to this once you're on board.
+        if !commute.departed.isEmpty { departedRow }
+        ForEach(Array(commute.upcoming.prefix(12)).byDay) { day in
+            // Today goes without saying.
+            if day.start > commute.now {
+                LineRow(above: .line(color), below: .line(color)) {
+                    Text(day.start.day(from: commute.now)).font(.system(.footnote, weight: .bold)).padding(.vertical, 8).accessibilityAddTraits(.isHeader)
+                }
+            }
+            ForEach(day.outlooks) { outlook in
+                Button { commute.board(outlook.option) } label: {
+                    WatchTrainRow(outlook: outlook, journey: commute.journey(outlook), role: role(of: outlook, in: next))
+                }
+                .accessibilityHint("Follows this train")
+            }
+        }
+    }
+
+    @ViewBuilder private var umbrella: some View {
+        if let umbrella = commute.umbrella {
+            VStack(alignment: .leading, spacing: 3) {
+                if umbrella.isNeeded {
+                    Label(umbrella.title, systemImage: "umbrella.fill")
+                        .font(.system(.footnote, weight: .bold))
+                        .foregroundStyle(palette.ground)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(palette.text, in: .rect(cornerRadius: 8))
+                    Text(umbrella.brief).font(.footnote)
+                } else {
+                    Text("\(umbrella.title). \(umbrella.brief)").font(.footnote).foregroundStyle(palette.faint)
+                }
+                if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityElement(children: .combine)
+        } else if let gap = commute.forecastGap {
+            Text(gap).font(.caption2).foregroundStyle(palette.faint)
+        }
+    }
+
+    private func role(of outlook: Outlook, in next: NextTrains) -> WatchTrainRow.Role {
+        if outlook == next.goNow?.outlook { return .goNow(minutesLeft: next.minutesLeft) }
+        return outlook == next.next?.outlook ? .next : .later
+    }
+
+    /// The line comes in from the edge beside the Trip, which swaps when tapped.
+    private func header(_ color: Color) -> some View {
+        Button { commute.swap() } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Label(commute.destinationLine, systemImage: "arrow.up.arrow.down")
+                    .font(.system(.headline, weight: .bold))
+                    .lineLimit(2)
+                Text(commute.freshnessLine).font(.footnote).foregroundStyle(palette.faint)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.leading, LineRowMetrics.centre + 14 + LineRowMetrics.spacing)
+            .background(alignment: .bottomLeading) { LineBend(way: .arriving, color: color) }
+            .contentShape(.rect)
+        }
+        .accessibilityHint("Swaps direction")
+    }
+
+    /// Side by side, so the next Train stays in sight.
+    private var departedRow: some View {
+        LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
+            HStack(spacing: 6) {
+                Text("Left").font(.footnote).accessibilityHidden(true)
+                ForEach(commute.departed) { outlook in
+                    Button { commute.board(outlook.option) } label: {
+                        Text(outlook.departure.time)
+                            .font(.system(.footnote, weight: .bold))
+                            .strikethrough(outlook.isCanceled)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(palette.chip, in: .capsule)
+                    }
+                    .accessibilityLabel("\(outlook.departure.time), \(outlook.isCanceled ? "canceled" : "left")")
+                    .accessibilityHint("Follows this train")
+                }
+            }
+            .foregroundStyle(palette.faint)
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func nearbyPanel(_ ride: Ride) -> some View {
+        Button { commute.board(ride.option) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Nearby: the \(ride.option.departure.time)", systemImage: "location.fill").font(.system(.footnote, weight: .bold))
+                Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(palette.faint)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(palette.water, in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .accessibilityHint("Follows this train")
+        .padding(.bottom, 8)
+    }
+}

@@ -1,0 +1,234 @@
+import Foundation
+
+/// Every planned Train for the coming months, held as flat columns: 300,000 calls load in
+/// milliseconds and fit on the Watch.
+public struct Schedule: Sendable {
+    public let stations: [Station]
+    /// The days it covers, as `yyyymmdd`.
+    public let days: ClosedRange<Int>
+    /// When this was last known to be the MTA's latest.
+    public var asOf: Date?
+
+    let lines: [String]
+    let headsigns: [String]
+    let numbers: [String]
+    let tracks: [String]
+    /// The courses Trains take. The first is empty, for a Train the Schedule gives none.
+    let paths: [LinePath]
+    /// The services running on each day.
+    let services: [Int: Set<UInt16>]
+    let trains: Trains
+    let calls: Calls
+    /// Pairs of Trains the railroad holds for each other, as `from << 16 | to`.
+    let heldConnections: Set<UInt32>
+    private let stationIndex: [Station.ID: Int]
+
+    /// One row per Train. Its calls are `firstCall[i]..<firstCall[i + 1]`.
+    struct Trains: Sendable {
+        var service: [UInt16] = []
+        var number: [UInt16] = []
+        var headsign: [UInt16] = []
+        var line: [UInt16] = []
+        var isPeak: [UInt16] = []
+        var path: [UInt16] = []
+        var firstCall: [UInt32] = [0]
+        var count: Int { service.count }
+        func calls(of train: Int) -> Range<Int> { Int(firstCall[train])..<Int(firstCall[train + 1]) }
+    }
+
+    /// One row per Train per Station. Times are minutes from the start of the service day, and
+    /// pass 1440 after midnight.
+    struct Calls: Sendable {
+        var station: [UInt16] = []
+        var arrival: [UInt16] = []
+        var departure: [UInt16] = []
+        var track: [UInt16] = []
+        var flags: [UInt16] = []
+    }
+
+    enum Flag {
+        static let noBoarding: UInt16 = 1
+        static let noAlighting: UInt16 = 2
+        /// The timetable's note H.
+        static let mayLeaveEarly: UInt16 = 4
+    }
+
+    public func station(_ id: Station.ID) -> Station? { index(of: id).map { stations[$0] } }
+    func index(of id: Station.ID) -> Int? { stationIndex[id] }
+
+    public static let timeZone = TimeZone(identifier: "America/New_York")!
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }()
+
+    public static func day(of date: Date) -> Int {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return parts.year! * 10_000 + parts.month! * 100 + parts.day!
+    }
+
+    public func covers(_ date: Date) -> Bool { days.contains(Self.day(of: date)) }
+}
+
+// MARK: - The packed file
+
+extension Schedule {
+    /// A property list, because it stores `Data` columns as they are.
+    struct Packed: Codable {
+        var stations: [Station]
+        var lines, headsigns, numbers, tracks: [String]
+        /// Latitude then longitude, in millionths of a degree.
+        var paths: [Data]
+        var services: [[Int]]
+        var trainColumns: [Data]
+        var firstCall: Data
+        var callColumns: [Data]
+        var heldConnections: Data
+        var asOf: Date?
+    }
+
+    enum PackError: Error { case malformed }
+
+    public init(packed data: Data) throws {
+        let packed = try PropertyListDecoder().decode(Packed.self, from: data)
+        guard packed.trainColumns.count == 6, packed.callColumns.count == 5 else { throw PackError.malformed }
+        let train = packed.trainColumns.map { $0.integers(UInt16.self) }
+        let call = packed.callColumns.map { $0.integers(UInt16.self) }
+        try self.init(
+            stations: packed.stations, lines: packed.lines, headsigns: packed.headsigns, numbers: packed.numbers,
+            tracks: packed.tracks, paths: packed.paths.map(LinePath.init(packed:)), daysByService: packed.services,
+            trains: Trains(service: train[0], number: train[1], headsign: train[2], line: train[3], isPeak: train[4], path: train[5],
+                           firstCall: packed.firstCall.integers(UInt32.self)),
+            calls: Calls(station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
+            heldConnections: Set(packed.heldConnections.integers(UInt32.self))
+        )
+        asOf = packed.asOf
+    }
+
+    init(stations: [Station], lines: [String], headsigns: [String], numbers: [String], tracks: [String], paths: [LinePath],
+         daysByService: [[Int]], trains: Trains, calls: Calls, heldConnections: Set<UInt32>) throws {
+        guard let first = daysByService.joined().min(), let last = daysByService.joined().max(),
+              trains.firstCall.count == trains.count + 1, Int(trains.firstCall.last!) == calls.station.count,
+              trains.path.allSatisfy({ $0 < paths.count })
+        else { throw PackError.malformed }
+        self.stations = stations
+        self.lines = lines
+        self.headsigns = headsigns
+        self.numbers = numbers
+        self.tracks = tracks
+        self.paths = paths
+        self.trains = trains
+        self.calls = calls
+        self.heldConnections = heldConnections
+        days = first...last
+        var services: [Int: Set<UInt16>] = [:]
+        for (service, days) in daysByService.enumerated() {
+            for day in days { services[day, default: []].insert(UInt16(service)) }
+        }
+        self.services = services
+        stationIndex = Dictionary(uniqueKeysWithValues: stations.enumerated().map { ($1.id, $0) })
+    }
+
+    public func packed() throws -> Data {
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(Packed(
+            stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
+            paths: paths.map(\.packed), services: daysByService,
+            trainColumns: [trains.service, trains.number, trains.headsign, trains.line, trains.isPeak, trains.path].map(Data.init(integers:)),
+            firstCall: Data(integers: trains.firstCall),
+            callColumns: [calls.station, calls.arrival, calls.departure, calls.track, calls.flags].map(Data.init(integers:)),
+            heldConnections: Data(integers: heldConnections.sorted()),
+            asOf: asOf
+        ))
+    }
+
+    private var daysByService: [[Int]] {
+        var days = [[Int]](repeating: [], count: 1 + Int(services.values.joined().max() ?? 0))
+        for (day, running) in services.sorted(by: { $0.key < $1.key }) {
+            for service in running { days[Int(service)].append(day) }
+        }
+        return days
+    }
+
+    /// Only the Trains of `days`, between every Station, and without the paths a map needs: small
+    /// enough to send to the Watch. Nil when nothing runs on them.
+    public func trimmed(to days: ClosedRange<Int>) -> Schedule? {
+        let kept = daysByService.map { $0.filter(days.contains) }
+        var trains = Trains(), calls = Calls()
+        var newIndex: [Int: Int] = [:]
+        for train in 0..<self.trains.count where !kept[Int(self.trains.service[train])].isEmpty {
+            newIndex[train] = trains.count
+            trains.service.append(self.trains.service[train])
+            trains.number.append(self.trains.number[train])
+            trains.headsign.append(self.trains.headsign[train])
+            trains.line.append(self.trains.line[train])
+            trains.isPeak.append(self.trains.isPeak[train])
+            trains.path.append(0)
+            let range = self.trains.calls(of: train)
+            calls.station += self.calls.station[range]
+            calls.arrival += self.calls.arrival[range]
+            calls.departure += self.calls.departure[range]
+            calls.track += self.calls.track[range]
+            calls.flags += self.calls.flags[range]
+            trains.firstCall.append(UInt32(calls.station.count))
+        }
+        let held = heldConnections.compactMap { pair -> UInt32? in
+            guard let from = newIndex[Int(pair >> 16)], let to = newIndex[Int(pair & 0xFFFF)] else { return nil }
+            return Self.connection(from, to)
+        }
+        var trimmed = try? Schedule(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
+                                    paths: [LinePath([])], daysByService: kept, trains: trains, calls: calls, heldConnections: Set(held))
+        trimmed?.asOf = asOf
+        return trimmed
+    }
+
+    /// From the day before `date`, whose last Trains run past midnight.
+    public func trimmed(from date: Date, days: Int) -> Schedule? {
+        let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
+        return trimmed(to: day(-1)...day(days))
+    }
+
+    /// The Watch's choice between its build's Schedule and the last the iPhone sent, which holds
+    /// fewer days: the newer, as long as it reaches past tomorrow.
+    public func replaced(by other: Schedule?, at now: Date) -> Schedule {
+        guard let other, other.covers(now), other.asOf ?? .distantPast > asOf ?? .distantPast else { return self }
+        let soon = now.addingTimeInterval(2 * 86_400)
+        return other.covers(soon) || !covers(soon) ? other : self
+    }
+
+    /// The MTA adds service changes only about 7 to 10 days ahead (https://www.mta.info/developers),
+    /// so an older copy is missing some.
+    public func daysOld(at now: Date) -> Int? {
+        guard let asOf else { return nil }
+        let days = Int(now.timeIntervalSince(asOf) / 86_400)
+        return days >= 7 ? days : nil
+    }
+}
+
+private extension LinePath {
+    var packed: Data {
+        Data(integers: points.flatMap { [Int32(($0.latitude * 1e6).rounded()), Int32(($0.longitude * 1e6).rounded())] })
+    }
+
+    init(packed: Data) {
+        let values = packed.integers(Int32.self)
+        self.init(stride(from: 0, to: values.count - 1, by: 2).map {
+            Coordinate(latitude: Double(values[$0]) / 1e6, longitude: Double(values[$0 + 1]) / 1e6)
+        })
+    }
+}
+
+/// Little-endian, which is every platform Swift ships this on.
+private extension Data {
+    init<T: FixedWidthInteger>(integers: [T]) {
+        self = integers.withUnsafeBytes { Data($0) }
+    }
+
+    func integers<T: FixedWidthInteger>(_: T.Type) -> [T] {
+        [T](unsafeUninitializedCapacity: count / MemoryLayout<T>.size) { buffer, written in
+            written = copyBytes(to: buffer) / MemoryLayout<T>.size
+        }
+    }
+}

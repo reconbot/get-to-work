@@ -1,0 +1,40 @@
+import CommuteCore
+import Foundation
+
+/// Where the iPhone app keeps what the widget reads too: the Feeds, and home and work. On the Watch,
+/// or in a build signed without the App Group, it's the app's own storage, and a widget there falls
+/// back to the build's Schedule and asks you to open the app.
+enum AppGroup {
+    /// Also in project.yml, and registered with Apple (docs/install.md).
+    private static let id = "group.net.rbrtr.gettowork"
+    /// Nil without the entitlement, where the group's UserDefaults would lose what's written to them.
+    private static let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+
+    static var defaults: UserDefaults { container.flatMap { _ in UserDefaults(suiteName: id) } ?? .standard }
+    static let support = folder("Library/Application Support") ?? .applicationSupportDirectory
+    static let caches = folder("Library/Caches") ?? .cachesDirectory
+    /// False when signing dropped the App Group, which is otherwise invisible: the widget just never learns your Places.
+    static var isShared: Bool { container != nil }
+
+    private static func folder(_ path: String) -> URL? {
+        guard let folder = container?.appending(path: path) else { return nil }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    private static let placesKey = "places", sightingKey = "sighting"
+
+    static var places: Places? {
+        get {
+            // The app's own is where they were before there was a widget.
+            (defaults.data(forKey: placesKey) ?? UserDefaults.standard.data(forKey: placesKey))
+                .flatMap { try? JSONDecoder().decode(Places.self, from: $0) }
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: placesKey) }
+    }
+
+    static var sighting: Sighting? {
+        get { defaults.data(forKey: sightingKey).flatMap { try? JSONDecoder().decode(Sighting.self, from: $0) } }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: sightingKey) }
+    }
+}

@@ -1,0 +1,105 @@
+import Foundation
+
+/// The walk between a Place and its Station, taken to last as long either way.
+public struct Walk: Sendable, Hashable, Codable {
+    public let duration: TimeInterval
+    /// From the Place to the Station.
+    public let path: [Coordinate]
+    /// Timed along real streets, rather than guessed from the distance.
+    public let isMeasured: Bool
+
+    public init(duration: TimeInterval, path: [Coordinate], isMeasured: Bool = true) {
+        self.duration = duration
+        self.path = path
+        self.isMeasured = isMeasured
+    }
+
+    /// For when there's no connection to ask for a route.
+    public static func estimated(from place: Coordinate, to station: Coordinate) -> Walk {
+        // Streets run about 1.3 times the straight line, walked at 3 mph.
+        Walk(duration: place.metres(to: station) * 1.3 / 1.35, path: [place, station], isMeasured: false)
+    }
+
+    /// Rounded up, so it never promises a shorter walk.
+    public var minutes: Int { Int((duration / 60).rounded(.up)) }
+}
+
+/// Home or work: an address, the Station you use for it, and the Walk between them.
+public struct Place: Sendable, Hashable, Codable {
+    public let address: String
+    public let coordinate: Coordinate
+    public let station: Station.ID
+    public var walk: Walk
+
+    public init(address: String, coordinate: Coordinate, station: Station) {
+        self.address = address
+        self.coordinate = coordinate
+        self.station = station.id
+        walk = .estimated(from: coordinate, to: station.coordinate)
+    }
+}
+
+/// Where you live and work, and how early you like to be on the platform.
+public struct Places: Sendable, Hashable, Codable {
+    public var home: Place?
+    public var work: Place?
+    /// The Station taken for home's until you set home.
+    public var standIn: Station.ID?
+    public var minutesToSpare = 3
+
+    public enum Kind: String, Sendable, Codable, CaseIterable, Identifiable {
+        case home, work
+        public var id: Self { self }
+    }
+
+    public init(home: Place? = nil, work: Place? = nil) {
+        self.home = home
+        self.work = work
+    }
+
+    public subscript(kind: Kind) -> Place? {
+        get { kind == .home ? home : work }
+        set { if kind == .home { home = newValue } else { work = newValue } }
+    }
+
+    func kind(at station: Station.ID) -> Kind? { Kind.allCases.first { self[$0]?.station == station } }
+
+    private var target: Station.ID { work?.station ?? Station.grandCentral }
+
+    /// Home to work. The origin is missing until there's a home or a Stand-in away from work.
+    public var usualEnds: TripEnds {
+        let origin = home?.station ?? standIn
+        return TripEnds(from: origin == target ? nil : origin, to: target)
+    }
+
+    public var usualTrip: Trip? { usualEnds.trip }
+
+    /// The Usual Trip, starting at the end nearer to `location`.
+    public func usualEnds(startingNear location: Coordinate?, in schedule: Schedule) -> TripEnds {
+        guard let location else { return usualEnds }
+        if let usualTrip { return TripEnds(usualTrip.starting(near: location, in: schedule)) }
+        let nearest = schedule.stations.min { $0.coordinate.metres(to: location) < $1.coordinate.metres(to: location) }
+        return nearest?.id == target ? usualEnds.reversed : usualEnds
+    }
+
+    /// Takes where you are for home. At work's Station the last Stand-in stays, as the way back.
+    public mutating func standIn(near location: Coordinate, in schedule: Schedule, at now: Date) {
+        guard home == nil, let station = schedule.startingStation(near: location, to: target, at: now), station.id != target else { return }
+        standIn = station.id
+    }
+
+    /// Takes the other end of a Trip you picked to or from work's Station for home.
+    public mutating func standIn(from picked: Trip) {
+        guard home == nil, picked.origin != picked.destination else { return }
+        if picked.destination == target { standIn = picked.origin }
+        if picked.origin == target { standIn = picked.destination }
+    }
+}
+
+extension Schedule {
+    /// The Station to suggest for a new Place: for work, Grand Central when it's a walk away, else the nearest.
+    public func suggestedStation(for kind: Places.Kind, near coordinate: Coordinate) -> Station? {
+        if kind == .work, let terminal = station(Station.grandCentral), terminal.coordinate.metres(to: coordinate) < 2_500 { return terminal }
+        return stations.min { $0.coordinate.metres(to: coordinate) < $1.coordinate.metres(to: coordinate) }
+    }
+}

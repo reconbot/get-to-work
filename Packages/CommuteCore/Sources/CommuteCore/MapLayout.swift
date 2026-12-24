@@ -1,0 +1,91 @@
+import Foundation
+
+/// A Station on the map, and where its name goes when there's room for it.
+public struct StationMark: Sendable, Hashable, Identifiable {
+    /// To the right of the Station, on the side the track doesn't run through.
+    public enum NameSide: Sendable { case above, below }
+
+    public let station: Station
+    /// The line of the first Train that calls there.
+    public let line: String
+    /// Where you board, change or get off.
+    public let isEnd: Bool
+    /// Nil when the name would run into a more important one.
+    public let nameSide: NameSide?
+
+    public var id: Station.ID { station.id }
+}
+
+extension Ride {
+    /// The Stations still to come, after the one last left, which shows where you are between two.
+    public func stationsAhead(at now: Date) -> [Station] {
+        let from: (leg: Int, call: Int)
+        switch progress(at: now) {
+        case .waiting: from = (0, 0)
+        case .changing(_, let leg): from = (leg, 0)
+        case .riding(let leg, _, let stopsLeft): from = (leg, option.legs[leg].calls.count - stopsLeft - 1)
+        case .arrived: from = (option.legs.count - 1, option.legs[option.legs.count - 1].calls.count - 1)
+        }
+        let calls = option.legs[from.leg].calls.dropFirst(from.call) + option.legs.dropFirst(from.leg + 1).flatMap(\.calls)
+        return calls.map(\.station).unique
+    }
+
+    /// Every Station of the Ride for a map with north up. Names win their room in this order: where
+    /// you get off, board and change, then the next Station, then the rest along the way.
+    /// - Parameter textSize: the names' font size, in the same points as `metresPerPoint`.
+    public func stationMarks(at now: Date, metresPerPoint: Double, textSize: Double) -> [StationMark] {
+        let stations = option.legs.flatMap(\.calls).map(\.station).unique
+        let ends = [option.legs[option.legs.count - 1].destination] + option.legs.map(\.origin)
+        var next: [Station] = []
+        if case .riding(_, let station, _) = progress(at: now) { next = [station] }
+
+        var sides: [Station.ID: StationMark.NameSide] = [:]
+        var taken: [NameBox] = []
+        for station in (ends + next + stations).unique {
+            let side = nameSide(of: station, among: stations)
+            let box = NameBox(station, side: side, from: stations[0].coordinate, metresPerPoint: metresPerPoint, textSize: textSize)
+            guard !taken.contains(where: box.overlaps) else { continue }
+            taken.append(box)
+            sides[station.id] = side
+        }
+        return stations.map { station in
+            let leg = option.legs.first { $0.calls.contains { $0.station == station } }!
+            return StationMark(station: station, line: leg.line, isEnd: ends.contains(station), nameSide: sides[station.id])
+        }
+    }
+
+    /// Track running southwest to northeast leaves the lower right clear; northwest to southeast, the upper.
+    private func nameSide(of station: Station, among stations: [Station]) -> StationMark.NameSide {
+        let index = stations.firstIndex(of: station)!
+        let before = stations[max(0, index - 1)], after = stations[min(stations.count - 1, index + 1)]
+        let run = after.coordinate.offset(from: before.coordinate)
+        return run.east * run.north >= 0 ? .below : .above
+    }
+}
+
+/// The room a Station's name takes, in points right of and up from an origin.
+private struct NameBox {
+    let left, right, bottom, top: Double
+
+    init(_ station: Station, side: StationMark.NameSide, from origin: Coordinate, metresPerPoint: Double, textSize: Double) {
+        let (east, north) = station.coordinate.offset(from: origin)
+        let height = textSize * 1.3
+        left = east / metresPerPoint
+        // About the average width of a letter in the system font.
+        right = left + Double(station.name.count) * textSize * 0.6
+        bottom = north / metresPerPoint - (side == .below ? height : 0)
+        top = bottom + height
+    }
+
+    func overlaps(_ other: NameBox) -> Bool {
+        left < other.right && other.left < right && bottom < other.top && other.bottom < top
+    }
+}
+
+private extension Array where Element: Hashable {
+    /// Each element once, where it first appears.
+    var unique: [Element] {
+        var seen: Set<Element> = []
+        return filter { seen.insert($0).inserted }
+    }
+}

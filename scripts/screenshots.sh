@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Boots a simulator and photographs each `-demo` scenario (Shared/Commute.swift) into build/shots.
+# screenshots.sh <built iPhone app>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app=$1
+mkdir -p build/shots
+
+# The newest runtime's device whose name matches.
+pick() { # <platform> <name regex>
+  xcrun simctl list devices available -j | jq -r --arg platform "$1" --arg name "$2" '
+    [.devices | to_entries[] | select(.key | test("\\." + $platform + "-"))
+      | (.key | capture("-(?<a>[0-9]+)-(?<b>[0-9]+)$") | [(.a | tonumber), (.b | tonumber)]) as $v
+      | .value[] | select(.name | test($name)) | {v: $v, udid}] | sort_by(.v) | last | .udid // empty'
+}
+
+boot() { # <udid>
+  local quiet=()
+  while IFS= read -r label; do
+    label="${label%%#*}"; label="${label//[[:space:]]/}"
+    [ -n "$label" ] && quiet+=("--disabledJob=$label")
+  done < .github/simulator-quiet-jobs.txt
+  xcrun simctl boot "$1" "${quiet[@]}"
+  # macOS has no `timeout`; perl's alarm ends a boot that never finishes.
+  perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$1" -b > /dev/null
+}
+
+shoot() { # <udid> <bundle id> <name> <launch arguments...>
+  local udid=$1 id=$2 name=$3
+  shift 3
+  xcrun simctl launch --terminate-running-process "$udid" "$id" "$@" > /dev/null
+  sleep "${settle:-5}"
+  xcrun simctl io "$udid" screenshot "build/shots/$name.png" 2> /dev/null
+}
+
+phone=$(pick iOS '^iPhone [0-9]+ Pro$')
+boot "$phone"
+xcrun simctl install "$phone" "$app"
+shoot "$phone" net.rbrtr.gettowork board-light -demo board
+shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
+shoot "$phone" net.rbrtr.gettowork start-light -demo start
+shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
+shoot "$phone" net.rbrtr.gettowork riding-light -demo riding
+# A slow runner can take longer than usual to draw its first maps.
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding -journey YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-steps-light -demo riding -journey YES -steps YES
+settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES -steps YES
+shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
+shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
+shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
+settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
+shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
+shoot "$phone" net.rbrtr.gettowork when-light -demo ahead -when YES
+settle=9 shoot "$phone" net.rbrtr.gettowork preview-light -demo ahead -preview YES
+shoot "$phone" net.rbrtr.gettowork stale-light -demo board -stale YES
+shoot "$phone" net.rbrtr.gettowork debug-light -demo board -places YES -debug YES
+shoot "$phone" net.rbrtr.gettowork widget -demo widget
+shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
+xcrun simctl ui "$phone" appearance dark
+shoot "$phone" net.rbrtr.gettowork board-dark -demo board
+shoot "$phone" net.rbrtr.gettowork change-dark -demo change
+shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
+shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
+shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
+shoot "$phone" net.rbrtr.gettowork stations-dark -demo board -stations YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -journey YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-steps-dark -demo riding -journey YES -steps YES
+xcrun simctl shutdown "$phone"
+# Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
+sips -Z 1311 build/shots/*.png > /dev/null
+
+watch=$(pick watchOS '^Apple Watch Series')
+if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
+boot "$watch"
+xcrun simctl install "$watch" "$app"/Watch/*.app
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-nearby -demo nearby
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES

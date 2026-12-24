@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "infra/**", "**.md"]
+  pull_request:
+    # ready_for_review starts the Mac job, which drafts skip.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ["docs/**", "infra/**", "**.md", "brand/**", "fastlane/**", ".github/workflows/infra.yml", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  core-linux:
+    name: CommuteCore tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4.4-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: swift test --package-path Packages/CommuteCore
+      # The apps need Xcode to build, but a syntax error can be caught here, before the Mac job starts.
+      - name: Check the apps' syntax
+        run: find . -name '*.swift' -not -path './Packages/*' -print0 | xargs -0 swiftc -frontend -parse
+
+  apps:
+    name: iPhone and Watch apps (macOS)
+    needs: core-linux
+    # Slow, so not on drafts, and only once the Linux job passes. Not on main either: the release
+    # workflow builds that for a device.
+    if: github.event_name != 'push' && !github.event.pull_request.draft
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - run: scripts/schedule.sh
+      - run: xcodegen generate
+      # The scheme embeds the Watch app, so this builds both.
+      - name: Build for the simulators, unsigned
+        run: >
+          xcodebuild build -quiet
+          -project GetToWork.xcodeproj
+          -scheme GetToWork
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build/derived
+          CODE_SIGNING_ALLOWED=NO
+      # Two thirds of this job's time, so not on every push: when a pull request opens or leaves draft.
+      # To take them again, make it a draft and then ready.
+      - name: Screenshots
+        if: github.event.action != 'synchronize'
+        timeout-minutes: 12
+        run: scripts/screenshots.sh build/derived/Build/Products/Debug-iphonesimulator/GetToWork.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && github.event.action != 'synchronize' }}
+        with:
+          name: screenshots
+          path: build/shots/
+          retention-days: 14
+
+  show-screenshots:
+    name: Screenshots on the pull request
+    needs: apps
+    # A fork's token can't write here.
+    if: github.event_name == 'pull_request' && github.event.action != 'synchronize' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: screenshots
+          path: shots
+      - run: scripts/show-screenshots.sh shots

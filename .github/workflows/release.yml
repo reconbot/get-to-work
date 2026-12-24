@@ -1,0 +1,115 @@
+name: release
+# release-please keeps a release PR open; merging that, or a run by hand to pick up a new timetable, goes
+# to TestFlight (ADR 0001). Every other merge that changes the app checks that it still builds for a
+# device. No built app is published: only its owner may install it for now (ADR 0006).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "infra/**", "**.md", "brand/**", ".github/workflows/ci.yml", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to TestFlight. Untick to only test the signing.
+        type: boolean
+        default: true
+
+# Never cancel: a cancelled run can leave a release without its TestFlight build.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
+        id: rp
+
+  device-build:
+    name: Build for a device
+    needs: release-please
+    if: needs.release-please.outputs.created != 'true'
+    runs-on: macos-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - run: scripts/schedule.sh
+      - run: xcodegen generate
+      - run: bundle exec fastlane archive
+
+  testflight:
+    needs: release-please
+    if: ${{ !cancelled() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch') }}
+    # Holds the values below (docs/install.md). Both triggers run on main, tagged releases included,
+    # so its deployment branch rule can be main only.
+    environment: publish
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      # A misnamed environment or value reads as empty, which fastlane reports obscurely.
+      - name: Check the publish environment is filled in
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID DEVELOPMENT_TEAM ASC_KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set in the publish environment"; missing=1; }
+          done
+          case "$ASC_KEY_P8" in
+            ""|*"BEGIN PRIVATE KEY"*) ;;
+            *) echo "::error::ASC_KEY_P8 isn't the text of a .p8 file"; missing=1 ;;
+          esac
+          exit $missing
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - run: scripts/schedule.sh
+      - run: xcodegen generate
+      # App Store Connect refuses a build number it has seen, including from a re-run. The first 100
+      # belong to the private repo this one was copied from.
+      - run: echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      - name: Sign, and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/asc-key.p8
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          # A push has no inputs, and an empty one equals false here.
+          LANE: ${{ github.event_name == 'workflow_dispatch' && !inputs.upload && 'sign' || 'beta' }}
+        run: |
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          bundle exec fastlane "$LANE"
+      # The names of the functions in a crash log, for scripts/symbolicate.sh.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dsyms-testflight-${{ env.BUILD_NUMBER }}
+          path: build/GetToWork.xcarchive/dSYMs
+          retention-days: 90

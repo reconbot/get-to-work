@@ -1,0 +1,33 @@
+.DS_Store
+# Xcode: the project is generated from project.yml
+*.xcodeproj/
+App/Info.plist
+Watch/Info.plist
+Widget/Info.plist
+*.entitlements
+Config/Local.xcconfig
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+# Node
+node_modules/
+infra/lambdas/dist/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.auto.tfvars
+# fastlane
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+*.ipa
+*.dSYM.zip
+*.p8
+vendor/bundle/
+.bundle/
+build/
+# Packed at build time (scripts/schedule.sh)
+Shared/Resources/schedule.packed

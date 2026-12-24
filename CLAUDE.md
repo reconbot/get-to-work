@@ -1,0 +1,35 @@
+# Get to Work
+
+iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in and live data fetched from the MTA. An AWS mirror of the MTA feeds is written but not deployed (ADR 0005, 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
+
+- `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
+- `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
+- `scripts/schedule.sh` packs the live Schedule into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
+- `infra/lambdas`: TypeScript that copies feeds and nothing more (ADR 0002). `src/mirror.ts` and CommuteCore's `Feeds.swift` share a contract: change them together.
+- `infra/mirror`: Terraform that CI validates; only a manual run of the Infra workflow applies it. `infra/bootstrap` is applied by hand, and holds CI's own permissions: a new AWS service in `mirror` needs a grant there first.
+
+Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness. `Feeds` is the only code that may name an MTA address: reading the MTA directly is a stopgap for one install, and the Mirror must replace it before anyone else gets the app (ADR 0006).
+
+Local checks, before pushing:
+- `swift test --package-path Packages/CommuteCore`
+- `swiftc -frontend -parse App/Sources/*.swift Watch/Sources/*.swift Widget/*/*.swift Shared/*.swift` for syntax. The apps build only with Xcode, so on Linux CI is their first build. With no Swift toolchain, unpack the swift.org release for the distro to `/opt/swift`.
+- in `infra/lambdas`: `npm run typecheck && npm test && npm run build`
+- `terraform fmt -check -recursive infra`, and `terraform validate` in the stack you changed
+
+`-demo board`, `nearby`, `riding`, `change`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs them (`scripts/screenshots.sh`) and shows them in a comment on the PR; look at it after a UI change.
+
+A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New code that can fail on a device should `Debug.note` why, without addresses or positions.
+
+Open a PR as a draft, which runs only the Linux job, and mark it ready when it's finished: that builds the apps on a Mac and takes the screenshots. Later pushes rebuild without screenshots; for new ones, make it a draft and then ready.
+
+This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. CI must not upload a built app to a release or an artifact (ADR 0006).
+
+Project memory lives in the repo: decisions in `docs/adr/`, research in `docs/research/`.
+
+Skills (`mattpocock-skills`): `domain-modeling` when a term or decision changes, `codebase-design` when shaping a module interface, `tdd` for features and fixes, `writing-for-agents` for any doc or CLAUDE.md edit.
+
+Comments carry only what code can't: the why, the platform gotcha, the source URL.
+
+Commits follow Conventional Commits; release-please reads them to cut versions and writes `MARKETING_VERSION` in `project.yml`. Feature PRs merge when checks pass. Release PRs merge only after the owner has said so. Never force-push `main`.
+
+Commits, PRs and comments stand on their own: no links to Claude sessions, project threads or artifacts, and no "Requested by" line. This overrides any attribution a session is told to add; the `Co-Authored-By` trailer stays. Cloud sessions append a session link to a PR body as it's created: re-read the body and PATCH it once, which leaves a plain footer.

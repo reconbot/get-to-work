@@ -1,0 +1,72 @@
+import CommuteCore
+import Foundation
+import UserNotifications
+
+/// Hands the Ride's alerts to iOS, which taps the Watch when the iPhone is locked and the Watch is
+/// on your wrist, and buzzes the iPhone otherwise:
+/// https://developer.apple.com/documentation/watchos-apps/taking-advantage-of-notification-forwarding
+@MainActor
+final class AlertCenter: NSObject {
+    private let center = UNUserNotificationCenter.current()
+    /// Kept, so a relaunch in the middle of a Ride repeats nothing.
+    private var plan: AlertPlan
+    private var ride: Ride?
+    private var realtime: Realtime?
+    private static let planKey = "alertPlan"
+
+    override init() {
+        plan = UserDefaults.standard.data(forKey: Self.planKey).flatMap { try? JSONDecoder().decode(AlertPlan.self, from: $0) } ?? AlertPlan()
+        super.init()
+    }
+
+    func update(_ ride: Ride?, realtime: Realtime?, places: Places, position: Coordinate?) {
+        (self.ride, self.realtime) = (ride, realtime)
+        let old = plan
+        let changes = plan.update(ride, realtime: realtime, places: places, position: position, at: .now)
+        guard plan != old else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(plan), forKey: Self.planKey)
+        if !changes.remove.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: changes.remove)
+            Debug.note("alert", "withdrew \(changes.remove.joined(separator: ", "))")
+        }
+        changes.add.forEach(schedule)
+    }
+
+    /// Asks once, and hands over what iOS refused before you allowed it. False when alerts are off.
+    func prepare() async -> Bool {
+        // Without this iOS shows nothing while the app is open.
+        center.delegate = self
+        guard ride != nil else { return await center.notificationSettings().authorizationStatus != .denied }
+        do {
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else { return false }
+        } catch {
+            Debug.note("alert", "can't ask to send alerts", error)
+            return false
+        }
+        let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
+        plan.ahead(of: .now).filter { !pending.contains($0.id) }.forEach(schedule)
+        return true
+    }
+
+    private func schedule(_ alert: JourneyAlert) {
+        guard let ride else { return }
+        let content = UNMutableNotificationContent()
+        (content.title, content.body) = alert.words(for: ride, realtime: realtime)
+        content.sound = .default
+        let wait = alert.at.timeIntervalSinceNow
+        let trigger = wait > 1 ? UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false) : nil
+        // The completion runs off the main thread.
+        center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger)) { @Sendable error in
+            if let error { Debug.note("alert", "iOS refused \(alert.id)", error) }
+        }
+        Debug.note("alert", "\(alert.id) \(wait > 1 ? "at \(alert.at.formatted(.iso8601))" : "now")")
+    }
+}
+
+extension AlertCenter: UNUserNotificationCenterDelegate {
+    // Not the async form: Swift would answer it off the main thread, which UIKit can stop the app for.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler answer: @escaping (UNNotificationPresentationOptions) -> Void) {
+        answer([.banner, .list, .sound])
+    }
+}

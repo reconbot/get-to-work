@@ -1,0 +1,133 @@
+# XcodeGen spec; the .xcodeproj is generated, not committed. Run scripts/schedule.sh, then `xcodegen generate`
+name: GetToWork
+options:
+  bundleIdPrefix: net.rbrtr
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.5.0" # x-release-please-version
+    CURRENT_PROJECT_VERSION: "1"
+    # Xcode's recommended settings; set here so its "Update to recommended settings" stops asking.
+    DEAD_CODE_STRIPPING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+packages:
+  CommuteCore:
+    path: Packages/CommuteCore
+targets:
+  GetToWork:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Assets.xcassets
+      # The line map's colors and words.
+      - Widget/Views
+      - path: Shared
+        excludes: [Resources]
+      # Made by scripts/schedule.sh, which has to run first.
+      - path: Shared/Resources/schedule.packed
+        buildPhase: resources
+    dependencies:
+      - package: CommuteCore
+      - target: GetToWorkWatch
+      - target: GetToWorkWidget
+    # Signed in by scripts/entitlements.sh, since the archive is built unsigned.
+    entitlements:
+      path: App/GetToWork.entitlements
+      properties:
+        com.apple.security.application-groups: [group.net.rbrtr.gettowork]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Get to Work
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, works out how late your train is running, and can fill in your home or work address. While you follow a train it goes on with the screen off, to time your alerts. Only Apple Maps is asked about an address.
+        # HTTPS only, so App Store Connect needn't ask about export compliance on every build.
+        ITSAppUsesNonExemptEncryption: false
+        # location is for RideFollower. fetch is for ScheduleRefresh, which names the same task.
+        UIBackgroundModes: [fetch, location]
+        BGTaskSchedulerPermittedIdentifiers: [net.rbrtr.gettowork.schedule]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.rbrtr.gettowork
+        TARGETED_DEVICE_FAMILY: "1"
+  GetToWorkWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget/Sources
+      - Widget/Views
+      - Shared/AppGroup.swift
+      - Shared/FeedStore.swift
+      - Shared/ForecastStore.swift
+      - Shared/LineColor.swift
+      # Made by scripts/schedule.sh, which has to run first.
+      - path: Shared/Resources/schedule.packed
+        buildPhase: resources
+    dependencies:
+      - package: CommuteCore
+    entitlements:
+      path: Widget/GetToWorkWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.net.rbrtr.gettowork]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Get to Work
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # iOS then offers to extend the app's location permission to the widget.
+        NSWidgetWantsLocation: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.rbrtr.gettowork.widget
+        TARGETED_DEVICE_FAMILY: "1"
+  GetToWorkWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch/Sources
+      - Watch/Assets.xcassets
+      # The line map's colors and words. The rest of Widget/Views is for iPhone widgets.
+      - Widget/Views/Board.swift
+      - Widget/Views/Palette.swift
+      - path: Shared
+        excludes: [Resources]
+      # Made by scripts/schedule.sh, which has to run first.
+      - path: Shared/Resources/schedule.packed
+        buildPhase: resources
+    dependencies:
+      - package: CommuteCore
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Get to Work
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, and works out how late your train is running. Your location stays on this device.
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: net.rbrtr.gettowork
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.rbrtr.gettowork.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+schemes:
+  # Builds the Watch app too, which the iPhone app embeds.
+  GetToWork:
+    build:
+      targets:
+        GetToWork: all

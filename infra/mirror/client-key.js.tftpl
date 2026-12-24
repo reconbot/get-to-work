@@ -1,0 +1,9 @@
+// CloudFront Function (cloudfront-js-2.0), viewer request: refuses requests without a current client
+// key. It stops casual scraping only, since anyone who unpacks the app can read the key (ADR 0003).
+var keys = ${jsonencode(client_keys)};
+
+function handler(event) {
+  var header = event.request.headers['x-client-key'];
+  if (header && keys.includes(header.value)) return event.request;
+  return { statusCode: 403, statusDescription: 'Forbidden' };
+}

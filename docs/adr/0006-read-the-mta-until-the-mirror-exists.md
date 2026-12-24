@@ -1,0 +1,14 @@
+# 6. Read the MTA's feeds directly until the Mirror exists
+
+**Status:** accepted, until the Mirror is deployed or a second person installs the app, whichever is first
+
+The app has one install, its owner's. It fetches the Realtime Feed and the Schedule from the MTA's own addresses, through `Feeds`, which also knows the Mirror's. Both serve the same bytes, so moving to the Mirror changes one line in `Shared/FeedStore.swift` and nothing about how data is read, cached or shown.
+
+**This goes against our reading of the [MTA terms](https://www.mta.info/developers/terms-and-conditions)** (ADR 0002). Item 1 says the "MTA prohibits the development of an app that would make the data available to others directly from MTA's server(s)". The owner accepted that for a personal install. Adding any tester, on TestFlight or by sharing an IPA, needs the Mirror first. The source is public, but CI publishes no built app: neither releases nor workflow artifacts carry one.
+
+Requests are plain ones: they don't disguise what they are.
+
+- **Realtime** is fetched every 30 s while the app is on screen. The last copy is kept with its own timestamp, still used for an hour, and always shown with its age.
+- **Trains are matched by number and scheduled time**, because the two Feeds' trip IDs differ. On 2026-12-23 every one of 4,537 stops in two snapshots matched to the second.
+- **A track is "planned" until the Realtime Feed posts one.** At Grand Central they often differ.
+- **The iPhone also refreshes its Schedule**, at most every six hours. The Watch keeps the one it was built with, since unpacking a new one takes too much memory.
