@@ -11,6 +11,8 @@ struct JourneyMap: View {
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
 
+    private let variant = UserDefaults.standard.integer(forKey: "variant")
+    @Namespace private var scope
     @State private var position = MapCameraPosition.automatic
     /// Map points across the view, to within a few percent.
     @State private var visibleWidth: Double?
@@ -30,6 +32,12 @@ struct JourneyMap: View {
             let mapPointsPerPoint = (visibleWidth ?? frame.width) / max(1, geometry.size.width)
             let latitude = ride.option.legs[0].origin.coordinate.latitude
             map(metresPerPoint: mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude))
+                .modifier(Raised(variant: variant, inset: geometry.safeAreaInsets.top))
+                .overlay(alignment: .topTrailing) {
+                    if variant == 1 { MapUserLocationButton(scope: scope).buttonBorderShape(.circle).padding(16) }
+                    if variant == 3 { MapUserLocationButton(scope: scope).buttonBorderShape(.circle).controlSize(.large).padding(16) }
+                }
+                .mapScope(scope)
                 .onMapCameraChange(frequency: .continuous) {
                     motion.lastMove = .now
                     // Panning only shifts the names, so they're laid out again only for a zoom.
@@ -72,7 +80,7 @@ struct JourneyMap: View {
             return end.place.coordinate.metres(to: station.coordinate) > 40 * metresPerPoint
         }
         // North stays up, which the sides the names go on depend on.
-        return Map(position: $position, interactionModes: [.pan, .zoom]) {
+        return Map(position: $position, interactionModes: [.pan, .zoom], scope: scope) {
             track
             walks(to: ends).annotationTitles(.hidden)
             stations(metresPerPoint: metresPerPoint, train: train).annotationTitles(.hidden)
@@ -85,7 +93,7 @@ struct JourneyMap: View {
             UserAnnotation()
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControls { MapUserLocationButton() }
+        .mapControls { if variant != 1, variant != 3 { MapUserLocationButton() } }
         .overlay(alignment: .bottomTrailing) {
             if let train, !train.isLive {
                 Text("Train position estimated").font(.caption2).foregroundStyle(.secondary).padding(10)
@@ -175,7 +183,20 @@ struct JourneyMap: View {
         // The status bar ends about 50 above the safe area, which starts under the navigation bar.
         let fit = MapFit(marks, in: MapBox(left: 8, top: -50, right: width - 8, bottom: height - 6), clearOf: covers, leastMetres: 600)
         let world = MKMapSize.world.width
-        return MKMapRect(x: fit.left * world, y: fit.top * world, width: max(1, width) * fit.scale * world, height: max(1, height) * fit.scale * world)
+        let lift = variant == 1 || variant == 3 || variant == 4 ? 54.0 : 0
+        return MKMapRect(x: fit.left * world, y: (fit.top - lift * fit.scale) * world, width: max(1, width) * fit.scale * world, height: max(1, height + lift) * fit.scale * world)
+    }
+}
+
+private struct Raised: ViewModifier {
+    let variant: Int
+    let inset: CGFloat
+    func body(content: Content) -> some View {
+        switch variant {
+        case 1, 3, 4: content.safeAreaPadding(.top, max(0, inset - 54)).ignoresSafeArea(.container, edges: .top)
+        case 2: if #available(iOS 26, *) { content.scrollEdgeEffectHidden(true, for: .top) } else { content }
+        default: content
+        }
     }
 }
 

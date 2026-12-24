@@ -36,48 +36,14 @@ shoot() { # <udid> <bundle id> <name> <launch arguments...>
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
 boot "$phone"
 xcrun simctl install "$phone" "$app"
-shoot "$phone" net.rbrtr.gettowork board-light -demo board
-shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
-shoot "$phone" net.rbrtr.gettowork start-light -demo start
-shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
-shoot "$phone" net.rbrtr.gettowork riding-light -demo riding
-# A slow runner can take longer than usual to draw its first maps.
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding -journey YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-steps-light -demo riding -journey YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES -steps YES
-shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
-shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
-shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
-settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
-shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
-shoot "$phone" net.rbrtr.gettowork when-light -demo ahead -when YES
-settle=9 shoot "$phone" net.rbrtr.gettowork preview-light -demo ahead -preview YES
-settle=9 shoot "$phone" net.rbrtr.gettowork preview-steps-light -demo ahead -preview YES -steps YES
-shoot "$phone" net.rbrtr.gettowork stale-light -demo board -stale YES
-shoot "$phone" net.rbrtr.gettowork debug-light -demo board -places YES -debug YES
-shoot "$phone" net.rbrtr.gettowork widget -demo widget
-shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
-xcrun simctl ui "$phone" appearance dark
-shoot "$phone" net.rbrtr.gettowork board-dark -demo board
-shoot "$phone" net.rbrtr.gettowork change-dark -demo change
-shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
-shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
-shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
-shoot "$phone" net.rbrtr.gettowork stations-dark -demo board -stations YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -journey YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-steps-dark -demo riding -journey YES -steps YES
+settle=9 shoot "$phone" net.rbrtr.gettowork v0steps -demo riding -journey YES -steps YES -variant 0
+settle=9 shoot "$phone" net.rbrtr.gettowork v1steps -demo riding -journey YES -steps YES -variant 1
+settle=9 shoot "$phone" net.rbrtr.gettowork v2steps -demo riding -journey YES -steps YES -variant 2
+settle=9 shoot "$phone" net.rbrtr.gettowork v3steps -demo riding -journey YES -steps YES -variant 3
+settle=9 shoot "$phone" net.rbrtr.gettowork v4steps -demo riding -journey YES -steps YES -variant 4
+settle=9 shoot "$phone" net.rbrtr.gettowork v1down -demo riding -journey YES -variant 1
+settle=9 shoot "$phone" net.rbrtr.gettowork v1preview -demo ahead -preview YES -steps YES -variant 1
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
 sips -Z 1311 build/shots/*.png > /dev/null
-
-watch=$(pick watchOS '^Apple Watch Series')
-if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
-boot "$watch"
-xcrun simctl install "$watch" "$app"/Watch/*.app
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-nearby -demo nearby
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
-shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES
+exit 0
