@@ -12,12 +12,11 @@ iOS makes no crash log when it ends the app to free memory, and none is certain 
 
 ## Reading one
 
-Times in the log are UTC. A crash log's frames are offsets into the build, which that build's dSYMs turn into lines of code. The report's `appBuildVersion` is the number in the artifact's name, kept for 90 days on its run of the release workflow:
+Times in the log are UTC. A crash log's frames are offsets into the build, which that build's dSYMs turn into lines of code. The report's `appBuildVersion` is the build number. A release's archive has its dSYMs, and signing it doesn't change them:
 
 ```bash
-gh api 'repos/reconbot/get-to-work/actions/artifacts?per_page=100' --jq '.artifacts[] | select(.name | startswith("dsyms")) | "\(.id) \(.name)"'
-gh api repos/reconbot/get-to-work/actions/artifacts/<id>/zip > dsyms.zip && unzip -q dsyms.zip -d dsyms
-scripts/symbolicate.sh dsyms report.txt
+curl -fL https://github.com/reconbot/get-to-work/releases/download/v<version>/GetToWork.xcarchive.tgz | tar -xz
+scripts/symbolicate.sh GetToWork.xcarchive/dSYMs report.txt
 ```
 
 Builds aren't interchangeable, even at the same commit: wrong dSYMs give wrong lines without an error.

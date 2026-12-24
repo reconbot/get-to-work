@@ -1,23 +1,10 @@
 default_platform(:ios)
 
-# What Config/Local.xcconfig sets on a Mac, from CI's variables.
-def build_settings
-  {
-    "DEVELOPMENT_TEAM" => ENV["DEVELOPMENT_TEAM"],
-    "CURRENT_PROJECT_VERSION" => ENV["BUILD_NUMBER"],
-  }.reject { |_, value| value.to_s.empty? }
-end
-
-# The App Store Connect API key, from the publish environment (docs/install.md).
-def asc_key
-  { path: File.expand_path(ENV.fetch("ASC_KEY_PATH")), id: ENV.fetch("ASC_KEY_ID"), issuer: ENV.fetch("ASC_ISSUER_ID") }
-end
-
 platform :ios do
   desc "Build an unsigned release archive"
   lane :archive do
     # Automatic signing would make a new development certificate on every fresh CI runner, so the
-    # archive is unsigned and the export below signs it. An unsigned archive drops entitlements,
+    # archive is unsigned and exporting it signs it (ADR 0001). An unsigned archive drops entitlements,
     # so entitlements.sh puts them back for the export to copy.
     build_app(
       project: "GetToWork.xcodeproj",
@@ -26,37 +13,8 @@ platform :ios do
       destination: "generic/platform=iOS",
       archive_path: "build/GetToWork.xcarchive",
       skip_package_ipa: true,
-      skip_codesigning: true,
-      xcargs: build_settings
+      skip_codesigning: true
     )
     sh("../scripts/entitlements.sh", "sign", "build/GetToWork.xcarchive")
-  end
-
-  desc "Archive, and sign with Apple's cloud-managed certificate"
-  lane :sign do
-    archive
-    build_app(
-      project: "GetToWork.xcodeproj",
-      scheme: "GetToWork",
-      skip_build_archive: true,
-      archive_path: "build/GetToWork.xcarchive",
-      output_directory: "build",
-      output_name: "GetToWork.ipa",
-      export_method: "app-store-connect",
-      export_options: { signingStyle: "automatic", teamID: ENV.fetch("DEVELOPMENT_TEAM") },
-      export_xcargs: "-allowProvisioningUpdates -authenticationKeyPath #{asc_key[:path].shellescape} " \
-                     "-authenticationKeyID #{asc_key[:id].shellescape} -authenticationKeyIssuerID #{asc_key[:issuer].shellescape}"
-    )
-    sh("../scripts/entitlements.sh", "check", "build/GetToWork.ipa")
-  end
-
-  desc "Sign, and upload to TestFlight"
-  lane :beta do
-    sign
-    upload_to_testflight(
-      api_key: app_store_connect_api_key(key_id: asc_key[:id], issuer_id: asc_key[:issuer], key_filepath: asc_key[:path]),
-      ipa: "build/GetToWork.ipa",
-      skip_waiting_for_build_processing: true
-    )
   end
 end

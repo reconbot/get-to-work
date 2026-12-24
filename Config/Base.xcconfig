@@ -1,5 +1,4 @@
-// Copy Local.xcconfig.example to Local.xcconfig (git-ignored) to run on a device. CI passes the
-// same settings to fastlane as environment variables.
+// Copy Local.xcconfig.example to Local.xcconfig (git-ignored) to run on a device.
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 // The Mirror's bare host name and client key. Without both, the build reads the MTA (ADR 0006).
