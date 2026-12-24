@@ -1,20 +1,22 @@
 name: release
-# release-please keeps a release PR open; merging that, or a run by hand to pick up a new timetable, goes
-# to TestFlight (ADR 0001). Every other merge that changes the app checks that it still builds for a
-# device. No built app is published: only its owner may install it for now (ADR 0006).
+# Every merge that changes the app builds it for a device, unsigned. release-please keeps a release PR
+# open; merging that also attaches the build to the release (ADR 0001).
 
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "infra/**", "**.md", "brand/**", ".github/workflows/ci.yml", ".github/workflows/infra.yml"]
+    paths-ignore: ["docs/**", "**.md", "brand/**", ".github/workflows/ci.yml"]
   workflow_dispatch:
     inputs:
-      upload:
-        description: Upload to TestFlight. Untick to only test the signing.
+      tag:
+        description: Release to build again and replace the build of, such as v0.6.0
+        type: string
+      testflight:
+        description: Sign main and upload it to TestFlight
         type: boolean
-        default: true
+        default: false
 
-# Never cancel: a cancelled run can leave a release without its TestFlight build.
+# Never cancel: a cancelled run can leave a release without its build.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -36,14 +38,16 @@ jobs:
 
   device-build:
     name: Build for a device
-    needs: release-please
-    if: needs.release-please.outputs.created != 'true'
+    if: github.event_name == 'push' || inputs.tag != ''
     runs-on: macos-latest
     timeout-minutes: 25
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
@@ -53,12 +57,36 @@ jobs:
       - run: scripts/schedule.sh
       - run: xcodegen generate
       - run: bundle exec fastlane archive
+      # tar keeps the executable bits and links that an artifact drops.
+      - run: tar -czf GetToWork.xcarchive.tgz -C build GetToWork.xcarchive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: archive
+          path: GetToWork.xcarchive.tgz
+          retention-days: 1
+
+  attach:
+    name: Attach the build to the release
+    # Apart from the build, so that no code but gh runs with a token that can write.
+    needs: [release-please, device-build]
+    if: ${{ !cancelled() && needs.device-build.result == 'success' && (needs.release-please.outputs.created == 'true' || inputs.tag != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: archive
+      - run: gh release upload "$TAG" GetToWork.xcarchive.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
 
   testflight:
-    needs: release-please
-    if: ${{ !cancelled() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch') }}
-    # Holds the values below (docs/install.md). Both triggers run on main, tagged releases included,
-    # so its deployment branch rule can be main only.
+    if: inputs.testflight
+    # Holds the values below (docs/install.md).
     environment: publish
     runs-on: macos-latest
     timeout-minutes: 40
@@ -92,7 +120,7 @@ jobs:
       - run: scripts/schedule.sh
       - run: xcodegen generate
       # App Store Connect refuses a build number it has seen, including from a re-run. The first 100
-      # belong to the private repo this one was copied from.
+      # are already used.
       - run: echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
       - name: Sign, and upload to TestFlight
         env:
@@ -101,12 +129,10 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_PATH: ${{ runner.temp }}/asc-key.p8
           DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
-          # A push has no inputs, and an empty one equals false here.
-          LANE: ${{ github.event_name == 'workflow_dispatch' && !inputs.upload && 'sign' || 'beta' }}
         run: |
           (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
-          bundle exec fastlane "$LANE"
+          bundle exec fastlane beta
       # The names of the functions in a crash log, for scripts/symbolicate.sh.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -2,9 +2,9 @@
 
 **Status:** accepted.
 
-blinkengraphs-ios sideloads unsigned IPAs. This app needs push and Time Sensitive notifications, which only the paid program has, so releases go to TestFlight instead: release-please tags them from Conventional Commits, and CI uploads each with fastlane.
+blinkengraphs-ios sideloads unsigned IPAs. This app needs push and Time Sensitive notifications, which only the paid program has, so releases go to TestFlight instead: release-please tags them from Conventional Commits, and CI attaches an unsigned archive to each. The owner signs and uploads that, so a release needs no Apple key here.
 
-CI holds no signing certificate. It builds an unsigned archive, and the export signs it with Apple's [cloud-managed certificate](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) through an App Store Connect API key. The alternative, fastlane match, stores a certificate and profiles to keep renewed.
+Nothing holds a signing certificate. The archive is unsigned, and the export signs it with Apple's [cloud-managed certificate](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) through an App Store Connect API key. The alternative, fastlane match, stores a certificate and profiles to keep renewed.
 
 Consequences:
 

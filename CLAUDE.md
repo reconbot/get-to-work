@@ -22,7 +22,7 @@ A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New co
 
 Open a PR as a draft, which runs only the Linux job, and mark it ready when it's finished: that builds the apps on a Mac and takes the screenshots. Later pushes rebuild without screenshots; for new ones, make it a draft and then ready.
 
-This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. CI must not upload a built app to a release or an artifact (ADR 0006).
+This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. Each release carries an unsigned build that anyone can download, so nothing secret may go into one.
 
 Project memory lives in the repo: decisions in `docs/adr/`, research in `docs/research/`.
 

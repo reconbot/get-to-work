@@ -3,11 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "infra/**", "**.md"]
+    paths-ignore: ["docs/**", "**.md"]
   pull_request:
     # ready_for_review starts the Mac job, which drafts skip.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ["docs/**", "infra/**", "**.md", "brand/**", "fastlane/**", ".github/workflows/infra.yml", ".github/workflows/release.yml"]
+    paths-ignore: ["docs/**", "**.md", "brand/**", "fastlane/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 concurrency:
