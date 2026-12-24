@@ -4,7 +4,7 @@ import Testing
 
 /// An iPhone's map with the panel up, in points: the safe area starts under the back button.
 @Suite struct MapFitTests {
-    let room = MapBox(left: 8, top: -50, right: 394, bottom: 175)
+    let room = MapBox(left: 8, top: -18, right: 394, bottom: 175)
     let backButton = MapBox(left: 0, top: -60, right: 68, bottom: -2)
     let locationButton = MapBox(left: 334, top: 8, right: 394, bottom: 68)
     let legal = MapBox(left: 0, top: 149, right: 104, bottom: 181)
@@ -37,8 +37,8 @@ import Testing
         let fit = MapFit(marks, in: room, clearOf: covers, leastMetres: 600)
         let height = fit.point(of: marks[0].coordinate).y - fit.point(of: marks[1].coordinate).y
         #expect(isClear(fit, marks))
-        // The room is 225 high, and the dots and the lower name take 29.
-        #expect(height > 180)
+        // The room is 193 high, and the dots and the lower name take 29.
+        #expect(height > 155)
     }
 
     @Test(arguments: [
@@ -58,7 +58,7 @@ import Testing
         let fit = MapFit(marks, in: room, clearOf: covers, leastMetres: 600)
         let north = fit.point(of: Coordinate(latitude: 40.7528 + 600 / 111_320, longitude: -73.9772))
         #expect(isClear(fit, marks))
-        #expect(abs(fit.point(of: marks[0].coordinate).y - north.y - 225) < 5)
+        #expect(abs(fit.point(of: marks[0].coordinate).y - north.y - 193) < 5)
     }
 
     @Test func namesTooLongForTheRoomDontHideTheStations() {
@@ -69,7 +69,7 @@ import Testing
     }
 
     @Test func noRoomYetStillGivesAFrame() {
-        let fit = MapFit([mark(40.7528, -73.9772, named)], in: MapBox(left: 8, top: -50, right: -8, bottom: -6), clearOf: covers, leastMetres: 600)
+        let fit = MapFit([mark(40.7528, -73.9772, named)], in: MapBox(left: 8, top: -18, right: -8, bottom: -6), clearOf: covers, leastMetres: 600)
         #expect(fit.scale.isFinite && fit.scale > 0 && fit.left.isFinite && fit.top.isFinite)
     }
 }
