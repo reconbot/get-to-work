@@ -7,7 +7,7 @@ iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in an
 - `scripts/schedule.sh` packs the live Schedule into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
 - `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
-Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness. `Feeds` is the only code that may name an MTA address: reading the MTA directly is a stopgap for one install, and the Mirror must replace it before anyone else gets the app (ADR 0006).
+Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness. `Feeds` is the only code that may name an MTA address: reading the MTA directly is a stopgap until the Mirror replaces it (ADR 0006).
 
 Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`

@@ -1,14 +1,12 @@
 # Installing
 
-For the owner's devices only until the mirror is deployed: [ADR 0006](adr/0006-read-the-mta-until-the-mirror-exists.md) says why. In TestFlight, don't add other testers.
-
 The timetable is built into the app. The iPhone downloads changes to it, when you open the app and now and then in the background, and sends the Watch the next 30 days. Once a copy is a week old, both apps say so.
 
 ## Without the paid Apple membership
 
 A free Apple ID signs an app for 7 days at a time. After that it stops opening until you install or refresh it.
 
-You need a Mac with Xcode. No built app is published here (ADR 0006).
+You need a Mac with Xcode.
 
 ```bash
 brew install xcodegen
