@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.0](https://github.com/reconbot/get-to-work/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* add a privacy policy and link it from the app ([#11](https://github.com/reconbot/get-to-work/issues/11)) ([9f455c2](https://github.com/reconbot/get-to-work/commit/9f455c2063c2c4b377a9cbfdf784c44b612b8bc5))
+* lead with the next step while you follow a train ([#17](https://github.com/reconbot/get-to-work/issues/17)) ([b8c5f7b](https://github.com/reconbot/get-to-work/commit/b8c5f7baba744674b35347d47af63266ebda67d3))
+* look at a train without following it, and end a journey in one tap ([#15](https://github.com/reconbot/get-to-work/issues/15)) ([05e4577](https://github.com/reconbot/get-to-work/commit/05e45771fd05d5fac1c40e3f1fe7b6c0dd824565))
+
+
+### Bug Fixes
+
+* remove the pale blue shape behind the lists ([#13](https://github.com/reconbot/get-to-work/issues/13)) ([d250a82](https://github.com/reconbot/get-to-work/commit/d250a8294c8b542bb97c01ed7f6c107bc74e14fc))
+* zoom the journey map to fill the space above the panel ([#14](https://github.com/reconbot/get-to-work/issues/14)) ([bb04d32](https://github.com/reconbot/get-to-work/commit/bb04d32337c0b27880d6a77258d30457b636c807))
+
 ## [0.8.0](https://github.com/reconbot/get-to-work/compare/v0.7.0...v0.8.0) (2026-12-24)
 
 
