@@ -63,7 +63,7 @@ struct TrainRow: View {
         .padding(.bottom, isPast ? 10 : 12)
         // The large one is a card, and the rest are ruled off from each other.
         .background {
-            if isLarge { RoundedRectangle(cornerRadius: 14).fill(palette.water).padding(.horizontal, -10) }
+            if isLarge { RoundedRectangle(cornerRadius: 14).fill(palette.card).padding(.horizontal, -10) }
         }
         .overlay(alignment: .bottom) {
             if !isLarge { palette.text.opacity(0.15).frame(height: 1) }
