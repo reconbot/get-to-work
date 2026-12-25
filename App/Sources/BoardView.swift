@@ -11,7 +11,13 @@ struct BoardView: View {
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
+    @State private var scroll = ScrollPosition(edge: .top)
+
     @Environment(\.palette) private var palette
+
+    /// What decides which Trains are listed.
+    private struct Listing: Equatable { let start: Date?, ends: TripEnds }
+    private var listing: Listing { Listing(start: commute.plannedStart, ends: commute.ends) }
 
     enum TripEnd: String, Identifiable {
         case origin = "From", destination = "To"
@@ -36,14 +42,24 @@ struct BoardView: View {
             StationPicker(title: end.rawValue, stations: commute.schedule.stations) { pick($0, for: end) }
         }
         .sheet(isPresented: $picksStart) {
-            StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { commute.plan(from: $0) }
+            StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { start in
+                list { commute.plan(from: start) }
+            }
         }
+        // One day's Trains look much like another's, so a new list left part way down seems not to have changed.
+        .onChange(of: listing) { scroll.scrollTo(edge: .top) }
         // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
             if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
             if UserDefaults.standard.bool(forKey: "preview") { viewing = commute.upcoming.first?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
+        }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "end") else { return }
+            scroll.scrollTo(edge: .bottom)
+            guard UserDefaults.standard.bool(forKey: "tomorrow"), (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            listTomorrow()
         }
     }
 
@@ -64,6 +80,7 @@ struct BoardView: View {
                         .padding(16)
                 }
             }
+            .scrollPosition($scroll)
         }
         .foregroundStyle(palette.text)
         .background(palette.ground)
@@ -121,8 +138,8 @@ struct BoardView: View {
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
                 HStack(spacing: 8) {
-                    chip("Now", isOn: commute.plannedStart == nil) { commute.plan(from: nil) }
-                    chip("Tomorrow", isOn: commute.isPlanningTomorrow) { if !commute.isPlanningTomorrow { commute.planTomorrow() } }
+                    chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
+                    chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
                     chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
                 }
                 .layoutPriority(1)
@@ -141,6 +158,15 @@ struct BoardView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    private func listTomorrow() { list { if !commute.isPlanningTomorrow { commute.planTomorrow() } } }
+
+    /// Asking again for the list already on screen goes back to its top.
+    private func list(_ change: () -> Void) {
+        let old = listing
+        change()
+        if listing == old { withAnimation { scroll.scrollTo(edge: .top) } }
     }
 
     private func round(_ name: String, _ symbol: String, action: @escaping () -> Void) -> some View {
