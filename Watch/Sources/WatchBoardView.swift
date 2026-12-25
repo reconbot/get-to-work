@@ -147,7 +147,7 @@ struct WatchBoardView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(palette.water, in: .rect(cornerRadius: 14))
+            .background(palette.card, in: .rect(cornerRadius: 14))
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
