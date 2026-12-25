@@ -30,7 +30,7 @@ struct NearbyPanel: View {
         .foregroundStyle(palette.text)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.water)
+        .background(palette.card)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }

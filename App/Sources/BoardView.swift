@@ -66,7 +66,6 @@ struct BoardView: View {
             }
         }
         .foregroundStyle(palette.text)
-        .background { Water() }
         .background(palette.ground)
         .tint(palette.line("Harlem"))
         .safeAreaInset(edge: .bottom, spacing: 0) {

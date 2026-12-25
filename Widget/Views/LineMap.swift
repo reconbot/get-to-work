@@ -10,7 +10,6 @@ struct MediumLineMap: View {
 
     var body: some View {
         Scaled(size: CGSize(width: 338, height: 158)) {
-            water
             line.stroke(palette.line(board.line), style: StrokeStyle(lineWidth: 12, lineJoin: .round))
             HStack(spacing: 5) {
                 Text(board.title).font(.sign(13)).foregroundStyle(board.isWarning ? palette.warning : palette.text)
@@ -55,15 +54,6 @@ struct MediumLineMap: View {
             path.addLine(to: CGPoint(x: 300, y: Self.track))
             path.addLine(to: CGPoint(x: 350, y: 63))
         }
-    }
-
-    private var water: some View {
-        Path { path in
-            path.move(to: CGPoint(x: 250, y: 158))
-            path.addLine(to: CGPoint(x: 338, y: 70))
-            path.addLine(to: CGPoint(x: 338, y: 158))
-        }
-        .fill(palette.water)
     }
 }
 

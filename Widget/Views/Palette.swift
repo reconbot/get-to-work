@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The line map's colors: thick lines and black dots on white, as on the subway map.
 struct Palette: Sendable {
-    let ground, water, text: Color
+    let ground, card, text: Color
     /// "Go now", and what's wrong with the next Train.
     let hurry, warning: Color
     /// A Train's dot, and the ring around the next one's.
@@ -10,14 +10,14 @@ struct Palette: Sendable {
     /// By line name.
     let line: @Sendable (String) -> Color
 
-    static let light = Palette(ground: .white, water: Color(red: 0.86, green: 0.92, blue: 0.96), text: Color(white: 0.07),
+    static let light = Palette(ground: .white, card: Color(red: 0.86, green: 0.92, blue: 0.96), text: Color(white: 0.07),
                                hurry: Color(red: 0.70, green: 0.12, blue: 0.16), warning: Color(red: 0.70, green: 0.12, blue: 0.16),
                                next: Color(white: 0.07), ring: .white, line: { Color.line($0) })
 
     private static let night = Color(red: 0.055, green: 0.071, blue: 0.086)
 
     /// The railroad's own line colors are too dark to read on black.
-    static let dark = Palette(ground: night, water: Color(red: 0.082, green: 0.161, blue: 0.231), text: .white,
+    static let dark = Palette(ground: night, card: Color(red: 0.082, green: 0.161, blue: 0.231), text: .white,
                               hurry: Color(red: 1, green: 0.498, blue: 0.541), warning: Color(red: 1, green: 0.69, blue: 0.337),
                               next: .white, ring: night, line: { name in
         switch name {
@@ -28,7 +28,7 @@ struct Palette: Sendable {
     })
 
     /// For the Lock Screen and a clear or tinted Home Screen, where iOS keeps only the opacity.
-    static let monochrome = Palette(ground: .clear, water: .clear, text: .white, hurry: .white, warning: .white,
+    static let monochrome = Palette(ground: .clear, card: .clear, text: .white, hurry: .white, warning: .white,
                                     next: .white, ring: .clear, line: { _ in .white.opacity(0.35) })
 }
 

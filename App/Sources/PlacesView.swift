@@ -42,7 +42,6 @@ struct PlacesView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(palette.text)
-        .background { Water() }
         .background(palette.ground)
         // The title is on the screen, larger than a bar can draw it.
         .navigationTitle("")
