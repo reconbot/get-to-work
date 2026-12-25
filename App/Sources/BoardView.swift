@@ -225,8 +225,8 @@ struct BoardView: View {
             .accessibilityHint("Shows the journey")
     }
 
-    /// Tapping a Train to come makes it the large one, which has the button to open its Journey. One
-    /// that's gone has no countdown to show, so tapping it opens its Journey.
+    /// Tapping a Train to come makes it the large one, and tapping that opens its Journey. One that's
+    /// gone has no countdown to show, so its first tap opens its Journey.
     @ViewBuilder private func row(_ outlook: Outlook, as role: TrainRow.Role) -> some View {
         let option = outlook.option
         // The Ride knows the GPS delay too, so the row agrees with the banner.
@@ -234,13 +234,10 @@ struct BoardView: View {
         let train = TrainRow(outlook: outlook, journey: ride.map { commute.journey($0) } ?? commute.journey(outlook), role: role, now: commute.now, isRiding: ride != nil)
         switch role {
         case .selected:
-            train.accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
-            let track = LineTrack.line(palette.line(option.legs[0].line))
-            LineRow(above: track, below: track) {
-                Button(ride != nil ? "Show your journey" : "Show the journey") { viewing = option }
-                    .buttonStyle(WideButtonStyle(kind: .second))
-                    .padding(.bottom, 16)
-            }
+            Button { viewing = option } label: { train }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isSelected)
+                .accessibilityHint(ride != nil ? "Shows your journey" : "Shows the journey")
         case .past:
             Button { viewing = option } label: { train }.buttonStyle(.plain).accessibilityHint("Shows the journey")
         case .goNow, .later:

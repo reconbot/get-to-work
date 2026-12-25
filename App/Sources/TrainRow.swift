@@ -53,13 +53,22 @@ struct TrainRow: View {
                 Text(ending)
                     .font(.helvetica(isLarge ? 19 : isPast ? 14 : 16, bold: !isPast))
                     .foregroundStyle(outlook.isCanceled ? palette.hurry : isPast ? palette.faint : palette.text)
+                RowChevron(opens: isPast || isLarge)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             if !isPast { details }
         }
-        .padding(.top, isPast ? 7 : isLarge ? 4 : 8)
-        .padding(.bottom, isPast ? 7 : isLarge ? 16 : 12)
+        .padding(.top, isPast ? 10 : isLarge ? 8 : 12)
+        .padding(.bottom, isPast ? 10 : 12)
+        // The large one is a card, and the rest are ruled off from each other.
+        .background {
+            if isLarge { RoundedRectangle(cornerRadius: 14).fill(palette.water).padding(.horizontal, -10) }
+        }
+        .overlay(alignment: .bottom) {
+            if !isLarge { palette.text.opacity(0.15).frame(height: 1) }
+        }
+        .padding(.vertical, isLarge ? 8 : 0)
     }
 
     /// "home 6:32", or what became of the Train instead.
@@ -134,5 +143,19 @@ struct TrainRow: View {
 
     private func small(_ line: String) -> some View {
         Text(line).font(.helvetica(isLarge ? 15 : 14)).foregroundStyle(isLarge ? palette.text : palette.faint)
+    }
+}
+
+/// Marks a row as something to tap: right when that opens the Journey, down when it makes the row larger.
+struct RowChevron: View {
+    let opens: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Image(systemName: opens ? "chevron.right" : "chevron.down")
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(palette.faint)
+            .frame(width: 16)
+            .accessibilityHidden(true)
     }
 }
