@@ -86,6 +86,10 @@ When to walk out of the door for a Train: the Walk before it leaves, and some mi
 A Train before the next one, which you'd catch only by leaving now and giving up your minutes to spare. The widget shows one only when it gets you there sooner, in place of the minutes until you leave.
 _Avoid_: Previous train, earlier train
 
+**Out of reach**:
+A Train still to leave that you'd miss even by leaving now with no minutes to spare. The lists put it with those gone, unless you're already on your way to the Station or picked it yourself.
+_Avoid_: Missed, too late
+
 **Alert**:
 A tap on the wrist or a buzz of the phone during a Ride: leave now, a posted Track, or your Station is next.
 _Avoid_: Notification, reminder, push
@@ -116,11 +120,11 @@ Whether it was raining at the nearest weather station within the last hour or so
 _Avoid_: Observation, current conditions
 
 **Umbrella**:
-Whether to carry one: rain measured now, or a 40% chance of it in any hour left in the day, at either end of the Trip. Snow alone doesn't count.
+Whether to carry one: rain measured now, or a 40% chance of it in any hour left in the day, at either end of the Trip. Snow alone doesn't count. Without the need for one, the app says nothing.
 _Avoid_: Weather verdict, rain alert
 
 **Freshness**:
-How current the data behind an answer is: live, a stated age, or Schedule only.
+How current the data behind an answer is: live, a stated age, or Schedule only. Live goes without saying.
 _Avoid_: Staleness, last updated
 
 **Stalled**:

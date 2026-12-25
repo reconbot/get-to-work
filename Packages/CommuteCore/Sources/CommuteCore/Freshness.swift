@@ -14,6 +14,9 @@ public enum Freshness: Sendable, Equatable {
         self = age <= 60 ? .live : .aged(minutes: max(1, Int(age / 60)))
     }
 
+    /// Nil while it's live, which goes without saying.
+    public var notice: String? { self == .live ? nil : label }
+
     public var label: String {
         switch self {
         case .live: "Live"

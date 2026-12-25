@@ -38,12 +38,15 @@ struct Board {
     private(set) var isTrackPosted = false
     /// The Leave-by time has gone.
     private(set) var isHurry = false
+    /// When the Train it's for leaves, then those after.
+    private(set) var departs: String?
     private(set) var later: [String] = []
     private(set) var line = "Harlem"
     private(set) var needsUmbrella = false
     /// "from 4:00", when the rain is still to come.
     private(set) var rain: String?
-    let freshness: String
+    /// Nil while it's live.
+    let freshness: String?
     /// What's wrong with the Train, or else where it goes.
     let title: String
     let isWarning: Bool
@@ -61,7 +64,7 @@ struct Board {
         let destination = schedule.station(trip.destination)?.name ?? "Unknown station"
         let countdown = moment.trains.countdown(at: now)
         let train = countdown?.entry.outlook
-        freshness = moment.freshness.label
+        freshness = moment.freshness.notice
         if let canceled = moment.trains.canceled {
             (title, isWarning) = ("\(canceled.option.departure.time) canceled", true)
         } else if let train, train.minutesLate > 0 {
@@ -78,6 +81,7 @@ struct Board {
         guard let countdown, let train else { return }
 
         let leaves = train.departure.time
+        departs = leaves
         let minutes = moment.isByTheMinute ? countdown.minutes : nil
         let words = CountdownWords(countdown, isByTheMinute: moment.isByTheMinute)
         (big, unit, headline) = (words.big, words.unit, words.headline)
@@ -111,7 +115,7 @@ struct Board {
         if let track { lines.append(track) }
         if !later.isEmpty { lines.append("Then " + later.joined(separator: ", ")) }
         if needsUmbrella { lines.append(rain.map { "Take an umbrella, rain likely \($0)" } ?? "Take an umbrella") }
-        return (lines + [freshness]).joined(separator: ". ")
+        return (lines + [freshness].compactMap(\.self)).joined(separator: ". ")
     }
 }
 

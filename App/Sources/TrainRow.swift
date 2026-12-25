@@ -75,6 +75,7 @@ struct TrainRow: View {
     private var ending: String {
         if outlook.isCanceled { return "Canceled" }
         if isPast {
+            guard outlook.hasLeft(at: now) else { return "Leaves \(outlook.departure.countdown(from: now))" }
             let minutes = -outlook.departure.minutes(from: now)
             return minutes > 0 ? "Left \(minutes) min ago" : "Left"
         }

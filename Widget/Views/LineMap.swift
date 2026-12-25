@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How long until you leave, over the line with the Trains after. Drawn on a 338 by 158 grid, an
+/// How long until you leave, over the line with that Train and those after. Drawn on a 338 by 158 grid, an
 /// iPhone 16's medium widget, and scaled to the phone's.
 struct MediumLineMap: View {
     let board: Board
@@ -15,6 +15,7 @@ struct MediumLineMap: View {
                 Text(board.title).font(.sign(13)).foregroundStyle(board.isWarning ? palette.warning : palette.text)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 8)
+                if let freshness = board.freshness { Text(freshness).font(.sign(11, bold: false)).minimumScaleFactor(0.8) }
                 if board.needsUmbrella {
                     Image(systemName: "umbrella.fill").font(.system(size: 16))
                     if let rain = board.rain { Text(rain).font(.sign(13)) }
@@ -35,15 +36,11 @@ struct MediumLineMap: View {
                 }
                 .frame(width: 306, height: 70, alignment: .leading)
                 .position(x: 169, y: 67)
-                Dot(isNext: true, palette: palette).position(x: 34, y: Self.track)
             }
-            ForEach(Array(zip(board.later, [CGFloat(180), 246])), id: \.1) { time, x in
-                Dot(isNext: false, palette: palette).position(x: x, y: Self.track)
+            ForEach(Array(zip([board.departs].compactMap(\.self) + board.later, [CGFloat(34), 140, 246])), id: \.1) { time, x in
+                Dot(isNext: x == 34, palette: palette).position(x: x, y: Self.track)
                 Text(time).font(.sign(14)).position(x: x, y: 137)
             }
-            Text(board.freshness).font(.sign(11, bold: false)).minimumScaleFactor(0.8)
-                .frame(width: 130, alignment: .leading)
-                .position(x: 81, y: 137)
         }
         .foregroundStyle(palette.text)
     }
@@ -82,7 +79,7 @@ struct SmallLineMap: View {
                     Text(board.later.first ?? "").font(.sign(13))
                 }
             }
-            row(y: 139) { Text(board.freshness).font(.sign(11, bold: false)) }
+            if let freshness = board.freshness { row(y: 139) { Text(freshness).font(.sign(11, bold: false)) } }
         }
         .foregroundStyle(palette.text)
     }
@@ -118,7 +115,7 @@ struct LockScreenLine: View {
             HStack(spacing: 6) {
                 Text(board.isWarning || board.later.isEmpty ? board.title : "then \(board.later[0])").font(.sign(12))
                 Spacer(minLength: 0)
-                Text(board.freshness).font(.sign(11, bold: false))
+                if let freshness = board.freshness { Text(freshness).font(.sign(11, bold: false)) }
             }
         }
         .lineLimit(1)
@@ -159,13 +156,15 @@ struct BigNumber: View {
 
 struct Dot: View {
     let isNext: Bool
+    /// On the stretch already behind you.
+    var isPast = false
     let palette: Palette
 
     var body: some View {
         if isNext {
             Circle().fill(palette.next).stroke(palette.ring, lineWidth: 3).frame(width: 19, height: 19)
         } else {
-            Circle().fill(palette.next).frame(width: 8, height: 8)
+            Circle().fill(isPast ? palette.text.opacity(0.6) : palette.stop).frame(width: 8, height: 8)
         }
     }
 }

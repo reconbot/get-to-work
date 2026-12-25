@@ -38,6 +38,7 @@ boot "$phone"
 xcrun simctl install "$phone" "$app"
 shoot "$phone" net.rbrtr.gettowork board-light -demo board
 shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
+shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
 shoot "$phone" net.rbrtr.gettowork start-light -demo start
 shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
 shoot "$phone" net.rbrtr.gettowork riding-light -demo riding
@@ -78,6 +79,7 @@ if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; ex
 boot "$watch"
 xcrun simctl install "$watch" "$app"/Watch/*.app
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-out-of-reach -demo board -later 3
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-nearby -demo nearby
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding

@@ -1,7 +1,7 @@
 import CommuteCore
 import SwiftUI
 
-/// The next Trains for the Trip, as stops on a line, with "Now" between them and those just gone.
+/// The next Trains for the Trip, as stops on a line, with "Now" between them and those too late to catch.
 struct BoardView: View {
     let commute: Commute
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -56,7 +56,7 @@ struct BoardView: View {
                     if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
                     if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
                     if commute.plannedStart == nil, let nearby = commute.nearby { nearbyPanel(nearby) }
-                    if let missing = commute.missingEnd { ask(missing) } else if commute.upcoming.isEmpty, commute.departed.isEmpty { empty } else { line }
+                    if let missing = commute.missingEnd { ask(missing) } else if commute.upcoming.isEmpty, commute.earlier.isEmpty { empty } else { line }
                     Text(commute.scheduleLine)
                         .font(.helvetica(13))
                         .foregroundStyle(palette.faint)
@@ -73,16 +73,16 @@ struct BoardView: View {
         }
     }
 
-    /// Every Train as a stop: those just gone, now, then those to come.
+    /// Every Train as a stop: those just gone or out of reach, now, then those to come.
     @ViewBuilder private var line: some View {
-        let departed = commute.plannedStart == nil ? commute.departed : []
+        let earlier = commute.plannedStart == nil ? commute.earlier : []
         let days = commute.upcoming.byDay
         let color = palette.line(commute.upcoming.first?.option.legs[0].line ?? "Harlem")
         // A time you picked has no Train to hurry for.
         let trains = commute.plannedStart == nil ? NextTrains(commute.upcoming, places: commute.places, at: commute.now) : nil
-        LineBend(way: .arriving, color: departed.isEmpty ? color : palette.past)
-        ForEach(departed) { row($0, as: .past) }
-        if commute.plannedStart == nil { nowRow(above: departed.isEmpty ? color : palette.past, below: color) }
+        LineBend(way: .arriving, color: earlier.isEmpty ? color : palette.past)
+        ForEach(earlier) { row($0, as: .past) }
+        if commute.plannedStart == nil { nowRow(above: earlier.isEmpty ? color : palette.past, below: color) }
         ForEach(days) { day in
             // Today goes without saying, unless you picked a time in it.
             if commute.plannedStart != nil || day.start > commute.now { dayRow(day.start, color: color, isFirst: day == days.first) }
@@ -127,13 +127,15 @@ struct BoardView: View {
                 }
                 .layoutPriority(1)
                 // Still in sight once the warning has scrolled away.
-                Text(commute.freshnessLine)
-                    .font(.helvetica(13, bold: commute.feedWarning != nil))
-                    .foregroundStyle(commute.feedWarning != nil ? palette.warning : palette.text)
-                    .multilineTextAlignment(typeSize > .large ? .leading : .trailing)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .trailing)
+                if let notice = commute.freshnessNotice {
+                    Text(notice)
+                        .font(.helvetica(13, bold: commute.feedWarning != nil))
+                        .foregroundStyle(commute.feedWarning != nil ? palette.warning : palette.text)
+                        .multilineTextAlignment(typeSize > .large ? .leading : .trailing)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .trailing)
+                }
             }
         }
         .buttonStyle(.plain)
@@ -226,7 +228,7 @@ struct BoardView: View {
     }
 
     /// Tapping a Train to come makes it the large one, and tapping that opens its Journey. One that's
-    /// gone has no countdown to show, so its first tap opens its Journey.
+    /// too late to catch has no countdown to show, so its first tap opens its Journey.
     @ViewBuilder private func row(_ outlook: Outlook, as role: TrainRow.Role) -> some View {
         let option = outlook.option
         // The Ride knows the GPS delay too, so the row agrees with the banner.

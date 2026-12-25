@@ -37,8 +37,6 @@ public struct AlertPlan: Sendable, Hashable, Codable {
     static let tolerance: TimeInterval = 15
     /// On a long run to your Station, its name straight after the last stop comes too soon.
     static let nextStopNotice: TimeInterval = 300
-    /// How much nearer the Station than home or work you have to be to count as on your way.
-    static let onYourWay = 250.0
 
     private var option: Option.ID?
     /// Those handed over, which includes those that have gone off.
@@ -88,8 +86,7 @@ public struct AlertPlan: Sendable, Hashable, Codable {
     private func leave(_ ride: Ride, _ outlook: Outlook, realtime: Realtime?, places: Places, position: Coordinate?, at now: Date) -> JourneyAlert? {
         let journey = Journey(ride, realtime: realtime, places: places)
         guard let start = journey.start, let leaveBy = journey.leaveBy, now < journey.departure else { return nil }
-        let station = ride.option.legs[0].origin.coordinate
-        if let position, position.metres(to: station) < start.place.coordinate.metres(to: station) - Self.onYourWay { return nil }
+        if let position, start.isBehind(position, headingFor: ride.option.legs[0].origin) { return nil }
         return JourneyAlert(kind: .leave(from: start.kind, isCanceled: outlook.isCanceled), leg: 0, at: leaveBy)
     }
 

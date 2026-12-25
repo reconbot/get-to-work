@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 24, 2026.
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 25, 2026.
 
 Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
 
@@ -15,7 +15,7 @@ The app saves these on your iPhone, and sends your Watch what it needs, using Ap
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app did and what went wrong. The log names stations and trains, but not your addresses or position.
 
-**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves a position only if you set home or work with "Use where I am now".
+**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves a position only if you set home or work with "Use where I am now".
 
 **Contacts.** If you choose an address from Contacts, Apple's contact picker gives the app only the address you pick. The app can't read the rest of your contacts.
 
