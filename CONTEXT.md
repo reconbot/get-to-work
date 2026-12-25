@@ -46,6 +46,14 @@ _Avoid_: Prediction, estimate
 The Option you're on, with how late it's running. The iPhone and the Watch share it.
 _Avoid_: Active trip
 
+**Aboard**:
+On the Ride's Train, going by where you are and how you're moving. Following a Train doesn't mean you're Aboard: you may have missed it, or be meeting someone. Only then does the app say "you" about a Train.
+_Avoid_: Riding, on board
+
+**Next step**:
+The one thing to do next on a Journey, and when: leave, board, get off or walk. The Watch leads with it.
+_Avoid_: Stage, status, progress
+
 **Nearby**:
 The Option you seem to be on, going by where you are and how you're moving. It becomes the Ride once you choose it.
 _Avoid_: Detected train, suggestion

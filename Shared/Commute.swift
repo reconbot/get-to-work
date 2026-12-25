@@ -19,10 +19,14 @@ final class Commute {
     private(set) var now: Date
     private(set) var ride: Ride? {
         didSet {
+            if ride?.option != oldValue?.option { boarding = Boarding() }
             save()
             updateAlerts()
+            shareWithWidget()
         }
     }
+    /// Whether you're on the Ride's Train, as far as this device can tell.
+    private var boarding = Boarding() { didSet { if boarding.presence != oldValue.presence { shareWithWidget() } } }
     /// Where `ride` came from, here or on the other device. It outlasts a Ride that ends by itself,
     /// so the other device can't bring that one back.
     private var choice: Choice?
@@ -95,6 +99,7 @@ final class Commute {
             forecasts = demo.forecasts(from: now)
             if demo == .ahead { plannedStart = suggestedStart }
             if demo == .nearby { (nearby, nearbySeenAt, ride) = (ride, now, nil) }
+            if demo == .riding { boarding = Boarding(UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) }
         } else {
             ride = UserDefaults.standard.data(forKey: Self.rideKey).flatMap { try? JSONDecoder().decode(Ride.self, from: $0) }
             choice = UserDefaults.standard.data(forKey: Self.choiceKey).flatMap { try? JSONDecoder().decode(Choice.self, from: $0) }
@@ -288,7 +293,7 @@ final class Commute {
         guard !isDemo else { return }
         if fix.accuracy <= 100 { lastFix = fix }
         if ride != nil {
-            if fix.accuracy <= 200 { ride?.observe(fix.coordinate, at: fix.time) }
+            follow(fix)
             return
         }
         #if os(iOS)
@@ -311,6 +316,24 @@ final class Commute {
             start(near: fix.coordinate)
             if fix.accuracy <= 200 { settlesUntil = .distantPast }
         }
+    }
+
+    /// Finds whether you're on the Ride's Train, and by GPS how late it is. Not from where you are when
+    /// that's somewhere else: standing at a Station it has left would count as running later and later.
+    private func follow(_ fix: Fix) {
+        guard let ride else { return }
+        var latest = boarding
+        latest.update(fix, on: ride, realtime: realtime, in: schedule)
+        if latest.presence != boarding.presence { Debug.note("location", "train you follow: \(latest.presence?.rawValue ?? "can't tell")") }
+        // Fixes come every second, and each change redraws what's on screen.
+        if latest != boarding { boarding = latest }
+        if boarding.presence != .elsewhere, fix.accuracy <= 200 { self.ride?.observe(fix.coordinate, at: fix.time) }
+    }
+
+    /// Nil when nothing says either way.
+    func presence(on ride: Ride) -> Boarding.Presence? {
+        if ride.option == self.ride?.option { return boarding.presence }
+        return ride.option == nearby?.option ? .aboard : nil
     }
 
     private func start(near location: Coordinate) {
@@ -382,7 +405,9 @@ final class Commute {
     }
 
     func board(_ option: Option) {
+        let isAboard = nearby?.option == option
         ride = preview(option)
+        if isAboard { boarding = Boarding(.aboard) }
         nearby = nil
         chose()
         #if os(iOS)
@@ -465,6 +490,17 @@ final class Commute {
         gone = outlooks.filter { $0.hasLeft(at: now) }
         upcoming = outlooks.filter { !$0.hasLeft(at: now) }
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
+    }
+
+    /// Tells the widget only what it would show differently, because a new delay can come every second.
+    private func shareWithWidget() {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let old = AppGroup.following, minutes = { (ride: Ride) in ride.arrival.time }
+        guard old?.ride.option != ride?.option || old?.presence != boarding.presence || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
+        AppGroup.following = ride.map { Following(ride: $0, presence: boarding.presence) }
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     private func updateAlerts() {
@@ -560,7 +596,8 @@ enum Demo: String {
             // Four minutes late out of the first stop.
             let stop = option.legs[0].calls[1]
             let now = stop.departure.addingTimeInterval(240)
-            ride.observe(stop.station.coordinate, at: now)
+            // From where you are, so there's nothing to go by when that's somewhere else.
+            if !UserDefaults.standard.bool(forKey: "elsewhere") { ride.observe(stop.station.coordinate, at: now) }
             return (now, TripEnds(home), ride, nil)
         }
     }

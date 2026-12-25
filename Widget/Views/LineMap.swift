@@ -25,7 +25,7 @@ struct MediumLineMap: View {
 
             if !board.big.isEmpty {
                 HStack(spacing: 14) {
-                    BigNumber(board: board, size: 68).layoutPriority(1)
+                    BigNumber(big: board.big, unit: board.unit, size: 68).layoutPriority(1)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(board.headline).font(.sign(17)).foregroundStyle(board.isHurry ? palette.hurry : palette.text)
                         Text(board.detail).font(.sign(14, bold: false))
@@ -67,7 +67,7 @@ struct SmallLineMap: View {
             line.stroke(palette.line(board.line), style: StrokeStyle(lineWidth: 12, lineJoin: .round))
             if !board.big.isEmpty {
                 Dot(isNext: true, palette: palette).position(x: 22, y: 38)
-                row(y: 38) { BigNumber(board: board, size: board.unit.isEmpty ? 42 : 60) }
+                row(y: 38) { BigNumber(big: board.big, unit: board.unit, size: board.unit.isEmpty ? 42 : 60) }
                 row(y: 73) { Text(board.headline).font(.sign(14)).foregroundStyle(board.isHurry ? palette.hurry : palette.text) }
                 row(y: 88) { Text(board.detail).font(.sign(12, bold: false)) }
                 row(y: 102) { Text(board.track ?? "").font(.sign(12, bold: board.isTrackPosted)) }
@@ -108,7 +108,7 @@ struct LockScreenLine: View {
         VStack(alignment: .leading, spacing: 1) {
             if !board.big.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    BigNumber(board: board, size: 32).layoutPriority(1)
+                    BigNumber(big: board.big, unit: board.unit, size: 32).layoutPriority(1)
                     Spacer(minLength: 0)
                     if board.needsUmbrella { Image(systemName: "umbrella.fill").font(.system(size: 14)) }
                     if let track = board.track { Text(track).font(.sign(12, bold: board.isTrackPosted)) }
@@ -129,14 +129,14 @@ struct LockScreenLine: View {
 
 /// The number and little else, in the Lock Screen's round spot.
 struct LockScreenCount: View {
-    let board: Board
+    let big, caption: String
 
     var body: some View {
         ZStack {
             Circle().fill(.white.opacity(0.15))
             VStack(spacing: -2) {
-                Text(board.big.isEmpty ? "–" : board.big, tightenedBy: 1).font(.sign(30))
-                Text(board.shortCaption).font(.sign(11))
+                Text(big.isEmpty ? "–" : big, tightenedBy: 1).font(.sign(30))
+                Text(caption).font(.sign(11))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -145,19 +145,19 @@ struct LockScreenCount: View {
     }
 }
 
-private struct BigNumber: View {
-    let board: Board
+struct BigNumber: View {
+    let big, unit: String
     let size: CGFloat
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(board.big, tightenedBy: size / 24).font(.sign(size))
-            if !board.unit.isEmpty { Text(board.unit).font(.sign(max(14, size / 3))) }
+            Text(big, tightenedBy: size / 24).font(.sign(size))
+            if !unit.isEmpty { Text(unit).font(.sign(max(14, size / 3))) }
         }
     }
 }
 
-private struct Dot: View {
+struct Dot: View {
     let isNext: Bool
     let palette: Palette
 
@@ -171,7 +171,7 @@ private struct Dot: View {
 }
 
 /// Lays its content out at `size` and scales it to fill the space: widgets differ by phone.
-private struct Scaled<Content: View>: View {
+struct Scaled<Content: View>: View {
     let size: CGSize
     @ViewBuilder let content: Content
 
