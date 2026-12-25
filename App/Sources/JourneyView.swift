@@ -24,7 +24,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing)
                     .safeAreaPadding(.bottom, isOpen ? openHeight : closedHeight)
                     // The map animates to its new frame itself, which needs the final size straight away.
                     .animation(nil, value: isOpen)
