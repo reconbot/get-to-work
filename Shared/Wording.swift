@@ -68,6 +68,10 @@ extension Commute {
         return nil
     }
 
+    func nextStep(_ ride: Ride) -> NextStepWords {
+        NextStepWords(ride, journey: journey(ride), realtime: realtime, presence: presence(on: ride), at: now)
+    }
+
     /// What to do now.
     func progressLine(_ ride: Ride) -> String {
         let journey = journey(ride)
@@ -79,7 +83,7 @@ extension Commute {
         case .walkingToTrain:
             return "Walk to \(ride.option.legs[0].origin.name). \(waitingLine(Outlook(ride.option, realtime: realtime)))"
         case .walkingFromTrain:
-            if let finish = journey.finish { return "\(finish.place.walk.line) to \(finish.kind.rawValue)" }
+            if presence(on: ride) != .elsewhere, let finish = journey.finish { return "\(finish.place.walk.line) to \(finish.kind.rawValue)" }
         case .onTrain, .arrived: break
         }
         return trainLine(ride)
@@ -88,6 +92,7 @@ extension Commute {
     private func trainLine(_ ride: Ride) -> String {
         switch ride.progress(at: now) {
         case .waiting: waitingLine(Outlook(ride.option, realtime: realtime))
+        case .riding(_, let next, _) where presence(on: ride) == .elsewhere: "You're not on this train. Its next stop is \(next.name)"
         case .riding(_, let next, let stopsLeft):
             stopsLeft == 1 ? "Get off at the next stop, \(next.name)" : "\(stopsLeft) stops left, next is \(next.name)"
         case .changing(let station, let leg):

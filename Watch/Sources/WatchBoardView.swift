@@ -1,22 +1,34 @@
 import CommuteCore
 import SwiftUI
 
-/// The next Trains as stops on a line, or the Ride you're on. The Watch has its own Schedule, so it
+/// The next Trains as stops on a line, or in their place the Ride you're on. The Watch has its own Schedule, so it
 /// needs no phone.
 struct WatchBoardView: View {
     let commute: Commute
+    /// The Train you're looking at without following it.
+    @State private var viewing: Option?
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
 
     var body: some View {
+        NavigationStack {
+            Group {
+                if let ride = commute.ride { WatchRideView(commute: commute, ride: ride) } else { board }
+            }
+            .navigationDestination(item: $viewing) { WatchRideView(commute: commute, ride: commute.preview($0)) }
+        }
+        // A Train followed on the iPhone takes over from one you're only looking at.
+        .onChange(of: commute.ride?.option) { _, new in if new != nil { viewing = nil } }
+        .onAppear { if UserDefaults.standard.bool(forKey: "preview") { viewing = commute.upcoming.first?.option } }
+    }
+
+    private var board: some View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach([commute.feedWarning, commute.scheduleWarning].compactMap(\.self), id: \.self) { warning in
                     Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                 }
-                if let ride = commute.ride {
-                    WatchRideView(commute: commute, ride: ride).padding(.bottom, 12)
-                } else if let nearby = commute.nearby {
+                if let nearby = commute.nearby {
                     nearbyPanel(nearby)
                 }
                 trains
@@ -60,10 +72,10 @@ struct WatchBoardView: View {
                 }
             }
             ForEach(day.outlooks) { outlook in
-                Button { commute.board(outlook.option) } label: {
+                Button { viewing = outlook.option } label: {
                     WatchTrainRow(outlook: outlook, journey: commute.journey(outlook), role: role(of: outlook, in: next))
                 }
-                .accessibilityHint("Follows this train")
+                .accessibilityHint("Shows the journey")
             }
         }
     }
@@ -120,7 +132,7 @@ struct WatchBoardView: View {
             HStack(spacing: 6) {
                 Text("Left").font(.footnote).accessibilityHidden(true)
                 ForEach(commute.departed) { outlook in
-                    Button { commute.board(outlook.option) } label: {
+                    Button { viewing = outlook.option } label: {
                         Text(outlook.departure.time)
                             .font(.system(.footnote, weight: .bold))
                             .strikethrough(outlook.isCanceled)
@@ -130,7 +142,7 @@ struct WatchBoardView: View {
                             .background(palette.chip, in: .capsule)
                     }
                     .accessibilityLabel("\(outlook.departure.time), \(outlook.isCanceled ? "canceled" : "left")")
-                    .accessibilityHint("Follows this train")
+                    .accessibilityHint("Shows the journey")
                 }
             }
             .foregroundStyle(palette.faint)

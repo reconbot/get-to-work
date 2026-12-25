@@ -28,16 +28,19 @@ extension Ride {
         }
     }
 
-    /// What's still to come, short enough for a small screen: of a long run of Stations the Train
-    /// only passes through, the next one and how many more.
+    /// What's still to come, with each long run of Stations the Train only passes through folded into
+    /// one step. The one it's coming to is always named.
     public func stepsAhead(at now: Date) -> [RideStep] {
         let ahead = stops(at: now).filter { !$0.isPassed }
         var steps: [RideStep] = []
         var index = 0
         while index < ahead.count {
             let passing = ahead[index...].prefix { $0.kind == .pass }
-            if passing.count > 2 {
-                steps += [.stop(ahead[index]), .more(passing.count - 1, leg: ahead[index].leg)]
+            if index > 0, passing.count > 2 {
+                steps.append(.more(Array(passing)))
+                index += passing.count
+            } else if passing.count > 3 {
+                steps += [.stop(ahead[index]), .more(Array(passing.dropFirst()))]
                 index += passing.count
             } else {
                 steps.append(.stop(ahead[index]))
@@ -50,12 +53,13 @@ extension Ride {
 
 public enum RideStep: Sendable, Hashable, Identifiable {
     case stop(RideStop)
-    case more(Int, leg: Int)
+    /// Never empty.
+    case more([RideStop])
 
     public var id: String {
         switch self {
         case .stop(let stop): stop.id
-        case .more(_, let leg): "more-\(leg)"
+        case .more(let stops): "more-\(stops[0].leg)"
         }
     }
 }

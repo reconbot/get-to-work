@@ -45,7 +45,12 @@ import Testing
         let ride = Ride(local), now = local.departure
         let ahead = ride.stops(at: now).filter { !$0.isPassed }
         try #require(ahead.count > 3)
-        #expect(ride.stepsAhead(at: now) == [.stop(ahead[0]), .more(ahead.count - 2, leg: 0), .stop(ahead[ahead.count - 1])])
+        #expect(ride.stepsAhead(at: now) == [.stop(ahead[0]), .more(Array(ahead[1..<(ahead.count - 1)])), .stop(ahead[ahead.count - 1])])
+    }
+
+    @Test func beforeItLeavesTheWholeRunIsShortened() {
+        let stops = Ride(local).stops(at: .distantPast)
+        #expect(Ride(local).stepsAhead(at: .distantPast) == [.stop(stops[0]), .more(Array(stops[1..<5])), .stop(stops[5])])
     }
 
     @Test func aFewStopsAreAllNamed() throws {

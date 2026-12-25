@@ -5,23 +5,26 @@ struct EndJourneyButton: View {
     let end: () -> Void
 
     var body: some View {
-        Button(action: end) { EndJourneyLabel(font: font) }
+        Button(action: end) { JourneyButtonLabel(kind: .end, font: font) }
             .buttonStyle(.plain)
             .accessibilityLabel("End journey")
     }
 }
 
-struct EndJourneyLabel: View {
+/// Follow and End, which take turns in one spot.
+struct JourneyButtonLabel: View {
+    enum Kind { case follow, end }
+    let kind: Kind
     let font: Font
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Text("End")
+        Text(kind == .end ? "End" : "Follow")
             .font(font)
-            .foregroundStyle(palette.hurry)
+            .foregroundStyle(kind == .end ? palette.hurry : palette.ground)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .background(palette.chip, in: .capsule)
+            .background(kind == .end ? palette.chip : palette.text, in: .capsule)
             // A tap just outside the pill counts too.
             .padding(.vertical, 4)
             .contentShape(.rect)

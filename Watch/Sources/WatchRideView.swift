@@ -1,43 +1,108 @@
 import CommuteCore
 import SwiftUI
 
-/// The Ride as a line: where the Train is, the stops still to come, and the Walk at the end.
+/// A Ride on the wrist: the next step as one big number, then the Stations to come a turn of the crown
+/// away. It's the one you're on, or a preview of another that you can follow from here.
 struct WatchRideView: View {
     let commute: Commute
     let ride: Ride
+    /// For CI's screenshots, which can't turn the crown.
+    @State private var page = UserDefaults.standard.integer(forKey: "page")
     @Environment(\.palette) private var palette
+    @Environment(\.dismiss) private var dismiss
 
-    private var journey: Journey { commute.journey(ride) }
+    private var isFollowing: Bool { commute.ride?.option == ride.option }
+    private var line: String { ride.option.legs[currentLeg].line }
+
+    private var currentLeg: Int {
+        switch ride.progress(at: commute.now) {
+        case .waiting: 0
+        case .riding(let leg, _, _): leg
+        case .changing(_, let leg): leg
+        case .arrived: ride.option.legs.count - 1
+        }
+    }
+
+    private var getsOffNext: Bool {
+        guard case .riding(_, _, let stopsLeft) = ride.progress(at: commute.now) else { return false }
+        return stopsLeft == 1 && commute.presence(on: ride) != .elsewhere
+    }
 
     var body: some View {
-        let steps = ride.stepsAhead(at: commute.now)
-        let hasLeft = ride.stops(at: commute.now).contains { $0.isPassed }
-        let behind: LineTrack = hasLeft ? .line(palette.past) : .none
+        TabView(selection: $page) {
+            nextStep
+                .containerBackground(for: .tabView) {
+                    // Darker than the line, for white words over it.
+                    if getsOffNext { ZStack { Color.line(line); Color.black.opacity(0.3) } } else { palette.ground }
+                }
+                .tag(0)
+            ScrollView { stations }
+                .containerBackground(palette.ground, for: .tabView)
+                .tag(1)
+        }
+        .tabViewStyle(.verticalPage)
+        .foregroundStyle(palette.text)
+        .toolbar {
+            if isFollowing {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { commute.endRide() } label: { Text("End").fontWeight(.bold).foregroundStyle(getsOffNext ? palette.text : palette.hurry) }
+                        .accessibilityLabel("End journey")
+                }
+            }
+        }
+    }
+
+    private var nextStep: some View {
+        let words = commute.nextStep(ride)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(words.big).font(.system(size: 70, weight: .bold)).monospacedDigit()
+                if !words.unit.isEmpty { Text(words.unit).font(.system(.title3, weight: .bold)) }
+            }
+            .lineLimit(1)
+            Text(words.detail).font(.footnote).lineLimit(2)
+            Text(words.warning ?? commute.delayLine(ride))
+                .font(.footnote)
+                .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
+                .lineLimit(2)
+            if !isFollowing {
+                Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Follow this train")
+                    .padding(.top, 6)
+            }
+        }
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+    }
+
+    /// The board turns into the Ride underneath.
+    private func follow() {
+        commute.board(ride.option)
+        dismiss()
+    }
+
+    private var isLate: Bool { (ride.delay(at: commute.now)?.seconds ?? 0) >= 60 }
+
+    @ViewBuilder private var stations: some View {
+        let journey = commute.journey(ride), stops = ride.stops(at: commute.now), ahead = stops.filter { !$0.isPassed }
+        let isWalking = journey.finish != nil && commute.presence(on: ride) != .elsewhere
         VStack(spacing: 0) {
-            LineRow(above: behind, below: behind) {
-                HStack(spacing: 4) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(destination) at").font(.headline)
-                        Text(journey.arrival.time).font(.system(.largeTitle, weight: .bold))
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 0)
-                    EndJourneyButton(font: .system(.footnote, weight: .bold)) { commute.endRide() }
+            if let warning = commute.feedWarning {
+                Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
+            }
+            if case .riding = ride.progress(at: commute.now) {
+                LineRow(mark: StopMark(kind: .train, line: line), above: .line(palette.past), below: .line(palette.line(line))) {
+                    Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).padding(.vertical, 8)
                 }
             }
-            LineRow(mark: StopMark(kind: .train, line: line(steps.first)), above: behind, below: before(steps.first)) {
-                VStack(alignment: .leading, spacing: 1) {
-                    if let doing { Text(doing).font(.system(.headline, weight: .bold)).besideStop() }
-                    Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(isTrouble ? palette.warning : palette.faint)
-                }
-                .padding(.vertical, 8)
+            ForEach(Array(ahead.enumerated()), id: \.element.id) { index, stop in
+                row(stop, above: stop.id == stops.first?.id ? .none : stop.kind == .board ? .walk : .line(color(stop)),
+                    below: index + 1 < ahead.count ? (ahead[index + 1].kind == .board ? .walk : .line(color(stop))) : isWalking ? .walk : .none)
             }
-            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                row(step, above: before(step), below: index + 1 < steps.count ? before(steps[index + 1]) : walk)
-            }
-            if let finish = journey.finish {
+            if isWalking, let finish = journey.finish {
                 LineRow(above: .walk, below: .walk) {
                     Text(finish.place.walk.line).font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8)
                 }
@@ -48,53 +113,14 @@ struct WatchRideView: View {
         }
     }
 
-    /// "Home at", or a Station's name when it isn't home or work.
-    private var destination: String {
-        journey.finish?.kind.name ?? ride.option.legs[ride.option.legs.count - 1].destination.name
-    }
+    private func color(_ stop: RideStop) -> Color { palette.line(ride.option.legs[stop.leg].line) }
 
-    /// What to do now, unless that's only to sit there while the stops below go by.
-    private var doing: String? {
-        guard case .riding(_, _, let stopsLeft) = ride.progress(at: commute.now) else { return commute.progressLine(ride) }
-        return stopsLeft == 1 ? "Get off next" : nil
-    }
-
-    private var isTrouble: Bool {
-        let outlook = Outlook(ride.option, realtime: commute.realtime)
-        return outlook.isCanceled || ride.mayMissChange || (ride.delay(at: commute.now)?.seconds ?? 0) >= 60
-    }
-
-    private var walk: LineTrack { journey.finish == nil ? .none : .walk }
-
-    private func line(_ step: RideStep?) -> String {
-        let leg = switch step {
-        case .stop(let stop): stop.leg
-        case .more(_, let leg): leg
-        case nil: ride.option.legs.count - 1
-        }
-        return ride.option.legs[leg].line
-    }
-
-    /// What brings you to a step: its Train, or your own feet to where you board.
-    private func before(_ step: RideStep?) -> LineTrack {
-        switch step {
-        case .stop(let stop) where stop.kind == .board: stop.leg == 0 && journey.start == nil ? .none : .walk
-        case nil: walk
-        default: .line(palette.line(line(step)))
-        }
-    }
-
-    @ViewBuilder private func row(_ step: RideStep, above: LineTrack, below: LineTrack) -> some View {
-        switch step {
-        case .more(let count, _):
-            LineRow(mark: StopMark(kind: .minor), above: above, below: below) {
-                Text("\(count) more stops").font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 4)
-            }
-        case .stop(let stop) where stop.kind == .board && stop.leg > 0:
+    @ViewBuilder private func row(_ stop: RideStop, above: LineTrack, below: LineTrack) -> some View {
+        if stop.kind == .board, stop.leg > 0 {
             LineRow(mark: StopMark(kind: .goNow), above: above, below: below) {
                 entry("Change to the \(ride.option.legs[stop.leg].departure.time)", stop.time, isMain: true)
             }
-        case .stop(let stop):
+        } else {
             LineRow(mark: StopMark(kind: stop.kind == .pass ? .minor : .next), above: above, below: below) {
                 entry(stop.station.name, stop.time, isMain: stop.kind != .pass)
             }
@@ -108,7 +134,7 @@ struct WatchRideView: View {
             Text(time.time).monospacedDigit().layoutPriority(1)
         }
         .font(isMain ? .system(.headline, weight: .bold) : .footnote)
-        .padding(.vertical, isMain ? 8 : 4)
+        .padding(.vertical, isMain ? 8 : 5)
         .accessibilityElement(children: .combine)
     }
 }

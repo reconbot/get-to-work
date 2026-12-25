@@ -107,6 +107,7 @@ targets:
       - Watch/Assets.xcassets
       # The line map's colors and words. The rest of Widget/Views is for iPhone widgets.
       - Widget/Views/Board.swift
+      - Widget/Views/NextStepWords.swift
       - Widget/Views/Palette.swift
       - path: Shared
         excludes: [Resources]
