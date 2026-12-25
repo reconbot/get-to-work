@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/reconbot/get-to-work/compare/v0.9.0...v0.9.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* stop location when you're not following a train ([#18](https://github.com/reconbot/get-to-work/issues/18)) ([d97db81](https://github.com/reconbot/get-to-work/commit/d97db812c0577a7a1796bfd6a6636ff23484b121))
+
 ## [0.9.0](https://github.com/reconbot/get-to-work/compare/v0.8.0...v0.9.0) (2026-12-25)
 
 
