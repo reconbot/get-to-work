@@ -36,6 +36,17 @@ public struct Boarding: Sendable, Hashable {
         }
     }
 
+    /// Whether `fix` can say how late the Train is: from on it, or from the platform it's yet to leave.
+    /// Anywhere else near the track, staying put would look like a Train running later and later.
+    public func measuresDelay(_ fix: Fix, of ride: Ride) -> Bool {
+        guard fix.accuracy <= 200, let leg = ride.currentLeg(at: fix.time) else { return false }
+        switch presence {
+        case .aboard: return true
+        case .elsewhere: return false
+        case nil: return fix.coordinate.metres(to: ride.option.legs[leg].origin.coordinate) <= Ride.platformRadius
+        }
+    }
+
     private func isElsewhere(_ fix: Fix, from ride: Ride, leg: Option.Leg, realtime: Realtime?, in schedule: Schedule) -> Bool {
         // A bus has no track to be away from, and the Feed doesn't place it.
         if leg.isBus { return false }

@@ -29,7 +29,7 @@ public struct Ride: Sendable, Hashable, Codable {
     /// A position measures the delay only once the Realtime Feed has been quiet this long.
     static let realtimeLifetime: TimeInterval = 180
     /// About a platform's length, in metres.
-    static let endRadius = 300.0
+    static let platformRadius = 300.0
 
     public init(_ option: Option) {
         self.option = option
@@ -41,7 +41,7 @@ public struct Ride: Sendable, Hashable, Codable {
     /// The delay `arrival` counts, or while on an earlier Train, that Train's.
     public func delay(at now: Date) -> Delay? { delays[currentLeg(at: now) ?? 0] }
 
-    private func currentLeg(at now: Date) -> Int? { option.legs.lastIndex { $0.departure <= now } }
+    func currentLeg(at now: Date) -> Int? { option.legs.lastIndex { $0.departure <= now } }
 
     /// A call as this Ride is running, by its leg's delay.
     public func expected(_ call: Option.Call, leg: Int) -> Option.Call {
@@ -84,7 +84,7 @@ public struct Ride: Sendable, Hashable, Codable {
     public mutating func observe(_ position: Coordinate, at now: Date) {
         // Off the Train, being near the track would count as running later and later.
         guard hasReachedEnd != true, let leg = currentLeg(at: now) else { return }
-        if leg == option.legs.count - 1, position.metres(to: option.legs[leg].destination.coordinate) <= Self.endRadius {
+        if leg == option.legs.count - 1, position.metres(to: option.legs[leg].destination.coordinate) <= Self.platformRadius {
             hasReachedEnd = true
             // You may be meeting someone, so being there first doesn't make the Train early.
             if now < arrival { return }

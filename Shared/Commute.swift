@@ -327,7 +327,7 @@ final class Commute {
         if latest.presence != boarding.presence { Debug.note("location", "train you follow: \(latest.presence?.rawValue ?? "can't tell")") }
         // Fixes come every second, and each change redraws what's on screen.
         if latest != boarding { boarding = latest }
-        if boarding.presence != .elsewhere, fix.accuracy <= 200 { self.ride?.observe(fix.coordinate, at: fix.time) }
+        if boarding.measuresDelay(fix, of: ride) { self.ride?.observe(fix.coordinate, at: fix.time) }
     }
 
     /// Nil when nothing says either way.

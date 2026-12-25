@@ -91,7 +91,6 @@ extension Commute {
             DebugFact(name: "Ride", value: ride.map { "Train \($0.option.legs.map(\.train).joined(separator: ", ")), \(delayLine($0))" } ?? "None"),
         ]
         #if os(iOS)
-        facts.append(DebugFact(name: "Background location", value: RideFollower.mayBeRunning ? "On, or left on" : "Off"))
         facts.append(DebugFact(name: "Alerts", value: alertsAreOff ? "Off in Settings" : "Allowed, or not asked yet"))
         #endif
         for kind in Places.Kind.allCases {
