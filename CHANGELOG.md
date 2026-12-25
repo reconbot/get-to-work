@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/reconbot/get-to-work/compare/v0.9.1...v0.9.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* declare UserDefaults in Apple's privacy manifest ([#20](https://github.com/reconbot/get-to-work/issues/20)) ([0c3a710](https://github.com/reconbot/get-to-work/commit/0c3a710a45275e5b327521c04266f44b8ada8a05))
+
 ## [0.9.1](https://github.com/reconbot/get-to-work/compare/v0.9.0...v0.9.1) (2026-12-25)
 
 
