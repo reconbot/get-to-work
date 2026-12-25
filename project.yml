@@ -28,6 +28,10 @@ targets:
     sources:
       - App/Sources
       - App/Assets.xcassets
+      # Each target declares its own UserDefaults use: CA92.1 is its own, 1C8F.1 the App Group's, which the
+      # Watch hasn't got. https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
       # The line map's colors and words.
       - Widget/Views
       - path: Shared
@@ -70,6 +74,8 @@ targets:
     sources:
       - Widget/Sources
       - Widget/Views
+      - path: Widget/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - Shared/AppGroup.swift
       - Shared/FeedStore.swift
       - Shared/ForecastStore.swift
@@ -105,6 +111,8 @@ targets:
     sources:
       - Watch/Sources
       - Watch/Assets.xcassets
+      - path: Watch/PrivacyInfo.xcprivacy
+        buildPhase: resources
       # The line map's colors and words. The rest of Widget/Views is for iPhone widgets.
       - Widget/Views/Board.swift
       - Widget/Views/NextStepWords.swift
