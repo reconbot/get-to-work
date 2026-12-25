@@ -13,6 +13,7 @@ Consequences:
 
 - "While Using" location permission is enough, but the app has to be on screen to start. A Train chosen on the Watch gets its scheduled alerts, and no Track alert until the iPhone app is opened.
 - It costs battery and shows iOS's location indicator, from up to three hours before the Train until it arrives.
+- iOS can [keep the session](https://developer.apple.com/videos/play/wwdc2023/10180/), and its indicator, after the app ends during a Ride. `RideFollower` saves that it started, and the next run with no Ride to follow takes the session over and ends it.
 - `CLLocationUpdate.liveUpdates` [stops while you stand still](https://developer.apple.com/forums/thread/810433), as you do when waiting for a Track, so `RideFollower` uses `CLLocationManager` with automatic pausing off.
 - Focus modes can silence alerts. Time Sensitive notifications would get through, but need an entitlement, which the unsigned archive can't carry (ADR 0001).
 - The debug log's `alert` and `follow` lines say what was scheduled, and when iOS paused the app anyway.

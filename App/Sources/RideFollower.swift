@@ -14,6 +14,16 @@ final class RideFollower: NSObject {
     private weak var commute: Commute?
     private var isOnScreen = false
 
+    /// Whether a session was started and never ended. iOS keeps one after the app
+    /// ends, with its blue mark. Builds before this was saved may have left one, so not knowing counts.
+    /// https://developer.apple.com/videos/play/wwdc2023/10180/
+    static var mayBeRunning: Bool {
+        get { UserDefaults.standard.object(forKey: runningKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: runningKey) }
+    }
+    private static let runningKey = "backgroundSession"
+
+    private var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
     private var isNeeded: Bool { commute?.ride?.needsFollowing(at: .now) ?? false }
 
     func appeared(_ commute: Commute) {
@@ -26,7 +36,9 @@ final class RideFollower: NSObject {
 
     func disappeared() {
         isOnScreen = false
-        guard session != nil, let commute, work.isEmpty else { return }
+        // One left by an earlier run does nothing off screen but show the mark.
+        guard session != nil else { return stop() }
+        guard let commute, work.isEmpty else { return }
         Debug.note("follow", "going on in the background")
         work = [
             Task { await commute.keepTime() },
@@ -38,8 +50,9 @@ final class RideFollower: NSObject {
     private func startOrStop() {
         guard isNeeded else { return stop() }
         // Only a session started on screen lasts into the background.
-        guard session == nil, isOnScreen, [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return }
+        guard session == nil, isOnScreen, isAllowed else { return }
         session = CLBackgroundActivitySession()
+        Self.mayBeRunning = true
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         // A pause while you wait on the platform would end it for good.
@@ -52,11 +65,17 @@ final class RideFollower: NSObject {
 
     private func stop() {
         cancelWork()
+        if session == nil, Self.mayBeRunning, isAllowed {
+            // A new one takes over the one iOS kept, which nothing else can end.
+            session = CLBackgroundActivitySession()
+            Debug.note("follow", "ending what an earlier run may have left")
+        }
         guard session != nil else { return }
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         session?.invalidate()
         session = nil
+        Self.mayBeRunning = false
         Debug.note("follow", "stopped")
     }
 
