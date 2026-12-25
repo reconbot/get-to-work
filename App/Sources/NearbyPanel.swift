@@ -11,7 +11,11 @@ struct NearbyPanel: View {
         let journey = commute.journey(ride)
         let last = ride.option.legs[ride.option.legs.count - 1].destination
         VStack(alignment: .leading, spacing: 4) {
-            Label("Nearby: your train, the \(ride.option.departure.time)", systemImage: "location.fill").font(.helvetica(15, bold: true))
+            HStack {
+                Label("Nearby: your train, the \(ride.option.departure.time)", systemImage: "location.fill").font(.helvetica(15, bold: true))
+                Spacer(minLength: 8)
+                RowChevron(opens: true)
+            }
             HStack(alignment: .firstTextBaseline) {
                 Text("\(journey.finish?.kind.name ?? "Arrives") \(journey.arrival.time)", tightenedBy: 1.5)
                     .font(.helvetica(42, bold: true))

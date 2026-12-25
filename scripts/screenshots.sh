@@ -44,6 +44,7 @@ shoot "$phone" net.rbrtr.gettowork riding-light -demo riding
 # A slow runner can take longer than usual to draw its first maps.
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding -journey YES
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-steps-light -demo riding -journey YES -steps YES
+settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES -steps YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
 shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES

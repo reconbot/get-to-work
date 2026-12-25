@@ -2,7 +2,7 @@ import CommuteCore
 import SwiftUI
 
 /// A Journey door to door: the map, and a panel over it with when you arrive, which pulls up to show
-/// every step on the way. It's the one you're on, or a preview of a later one that you can follow
+/// every step on the way. It's the one you're on, or a preview of another that you can follow
 /// from here.
 struct JourneyView: View {
     let commute: Commute
@@ -54,7 +54,10 @@ struct JourneyView: View {
     /// What shows without pulling the panel up.
     private var closedPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            summary
+            // Over the summary and not in it, because that's a button itself.
+            summary.overlay(alignment: .topTrailing) {
+                if isFollowing { endButton.padding(.top, 19).padding(.trailing, 16) }
+            }
             if !isFollowing {
                 VStack(alignment: .leading, spacing: 6) {
                     Button("Follow this train") { commute.board(ride.option) }.buttonStyle(WideButtonStyle())
@@ -70,16 +73,32 @@ struct JourneyView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { closedHeight = $0 }
     }
 
+    private static let endFont = Font.helvetica(17, bold: true)
+
+    private var endButton: some View {
+        EndJourneyButton(font: Self.endFont) {
+            dismiss()
+            commute.endRide()
+        }
+    }
+
     private var summary: some View {
         Button { isOpen.toggle() } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity).padding(.bottom, 4)
-                Text(commute.arrivalLine(ride), tightenedBy: 1).font(.helvetica(34, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+                HStack(spacing: 8) {
+                    Text(commute.arrivalLine(ride), tightenedBy: 1).font(.helvetica(34, bold: true)).lineLimit(1).minimumScaleFactor(0.5)
+                    // Keeps the space that the real one is drawn over.
+                    if isFollowing {
+                        Spacer(minLength: 0)
+                        EndJourneyLabel(font: Self.endFont).frame(height: 0).hidden()
+                    }
+                }
                 Text(commute.progressLine(ride)).font(.helvetica(17))
                 Text(commute.delayLine(ride))
                     .font(.helvetica(15, bold: ride.mayMissChange))
                     .foregroundStyle(ride.mayMissChange ? palette.hurry : palette.faint)
-                if isFollowing, let warning = commute.feedWarning { WarningLabel(text: warning).padding(.top, 4) }
+                if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning).padding(.top, 4) }
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 20)
@@ -131,7 +150,7 @@ struct JourneyView: View {
                         entry(finish.kind.name, journey.arrival, isMain: true)
                     }
                 }
-                if isFollowing { ending }
+                if isFollowing { notes }
             }
             .padding(.vertical, 8)
         }
@@ -191,7 +210,8 @@ struct JourneyView: View {
         if case .riding(let leg, _, _) = ride.progress(at: commute.now) {
             let train = ride.option.legs[leg]
             LineRow(mark: StopMark(kind: .train, line: train.line), above: .line(palette.past), below: .line(palette.line(train.line))) {
-                Text("You, on the \(train.departure.time) to \(train.headsign)").font(.helvetica(15, bold: true)).padding(.vertical, 10)
+                let isYours = isFollowing || commute.nearby?.option == ride.option
+                Text("\(isYours ? "You, on the" : "The") \(train.departure.time) to \(train.headsign)").font(.helvetica(15, bold: true)).padding(.vertical, 10)
             }
         }
     }
@@ -232,13 +252,8 @@ struct JourneyView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var ending: some View {
+    private var notes: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button("End journey", role: .destructive) {
-                dismiss()
-                commute.endRide()
-            }
-            .buttonStyle(WideButtonStyle(kind: .destructive))
             if commute.alertsAreOff, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Link("Turn on alerts in Settings", destination: settings).font(.helvetica(15, bold: true)).underline()
             }

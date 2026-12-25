@@ -368,7 +368,7 @@ final class Commute {
     var suggestedStart: Date { min(places.suggestedStart(for: trip, after: now), plannableTimes.upperBound) }
     var plannableTimes: ClosedRange<Date> { now...max(now, schedule.end) }
 
-    /// Too far off to be a Train you're catching now, so choosing it shouldn't replace your Ride.
+    /// Too far off for the Realtime Feed to say much about.
     func isAhead(_ option: Option) -> Bool { option.departure.timeIntervalSince(now) > 10_800 }
 
     func swap() { choose(ends.reversed) }
@@ -382,12 +382,17 @@ final class Commute {
     }
 
     func board(_ option: Option) {
-        ride = nearby.flatMap { $0.option == option ? $0 : nil } ?? started(option)
+        ride = preview(option)
         nearby = nil
         chose()
         #if os(iOS)
         Task { await keepScheduleCurrent() }
         #endif
+    }
+
+    /// The Ride that following an Option would start. Following nothing: that's `board`.
+    func preview(_ option: Option) -> Ride {
+        nearby.flatMap { $0.option == option ? $0 : nil } ?? started(option)
     }
 
     private func started(_ option: Option) -> Ride {

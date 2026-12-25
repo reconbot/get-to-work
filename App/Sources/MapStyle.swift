@@ -9,17 +9,16 @@ extension Font {
 
 /// The one thing to do on a screen, across its width.
 struct WideButtonStyle: ButtonStyle {
-    enum Kind { case main, second, destructive }
+    enum Kind { case main, second }
     var kind = Kind.main
     @Environment(\.palette) private var palette
 
     func makeBody(configuration: Configuration) -> some View {
-        let color = kind == .destructive ? palette.hurry : palette.text
         configuration.label
             .font(.helvetica(18, bold: true))
-            .foregroundStyle(kind == .main ? palette.ground : color)
+            .foregroundStyle(kind == .main ? palette.ground : palette.text)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background { if kind == .main { Capsule().fill(color) } else { Capsule().strokeBorder(color, lineWidth: 2.5) } }
+            .background { if kind == .main { Capsule().fill(palette.text) } else { Capsule().strokeBorder(palette.text, lineWidth: 2.5) } }
             .contentShape(.capsule)
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
