@@ -16,4 +16,4 @@ It works with no connection. The whole Metro-North timetable is inside the app, 
 
 Train data comes from the MTA. The MTA doesn't endorse this app or guarantee the data. Forecasts come from the [National Weather Service](https://www.weather.gov/documentation/services-web-api).
 
-The code is under the [MIT license](LICENSE).
+The [privacy policy](PRIVACY.md) says what the app keeps and sends. The code is under the [MIT license](LICENSE).
