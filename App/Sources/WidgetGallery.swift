@@ -6,11 +6,23 @@ import SwiftUI
 /// can't be scripted to put a widget on its Home Screen.
 struct WidgetGallery: View {
     private let schedule = FeedStore.savedSchedule()
-    private let isSecondPage = UserDefaults.standard.integer(forKey: "page") == 2
+    private let page = UserDefaults.standard.integer(forKey: "page")
 
     var body: some View {
         VStack(spacing: 14) {
-            if isSecondPage {
+            if page == 3 {
+                medium(ride(at: -40), .light)
+                medium(ride(at: 12, late: 4), .dark)
+                HStack(spacing: 22) {
+                    small(ride(at: 12), .light)
+                    small(ride(at: 12, presence: .elsewhere), .dark)
+                }
+                medium(ride(at: 12, presence: .elsewhere), .light)
+                HStack(spacing: 22) {
+                    LockScreenRide(board: ride(at: 12)).foregroundStyle(.white).frame(width: 160, height: 72)
+                    LockScreenCount(big: ride(at: 12).words.big, caption: ride(at: 12).words.unit).foregroundStyle(.white).frame(width: 72, height: 72)
+                }
+            } else if page == 2 {
                 medium(board(17, 15, canceling: true), .light)
                 medium(board(17, 15, late: 4), .dark)
                 HStack(spacing: 22) {
@@ -22,7 +34,7 @@ struct WidgetGallery: View {
                 HStack(spacing: 22) {
                     lockScreen(board(17, 15, rains: true))
                     ForEach([15, 25], id: \.self) { minute in
-                        LockScreenCount(board: board(17, minute)).foregroundStyle(.white).frame(width: 72, height: 72)
+                        LockScreenCount(big: board(17, minute).big, caption: board(17, minute).shortCaption).foregroundStyle(.white).frame(width: 72, height: 72)
                     }
                 }
             } else {
@@ -42,6 +54,27 @@ struct WidgetGallery: View {
 
     private func medium(_ board: Board, _ palette: Palette) -> some View {
         MediumLineMap(board: board, palette: palette).frame(width: 338, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
+    }
+
+    private func medium(_ board: RideBoard, _ palette: Palette) -> some View {
+        MediumRideMap(board: board, palette: palette).frame(width: 338, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
+    }
+
+    private func small(_ board: RideBoard, _ palette: Palette) -> some View {
+        SmallRideMap(board: board, palette: palette).frame(width: 158, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
+    }
+
+    /// The demo's Ride, some minutes after it leaves.
+    private func ride(at minutes: Double, late: Double = 0, presence: Boarding.Presence? = .aboard) -> RideBoard {
+        let option = Demo.riding.state(in: schedule).ride!.option
+        var ride = Ride(option)
+        let now = option.departure.addingTimeInterval(minutes * 60), leg = option.legs[0]
+        let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60, track: leg.track)
+        let realtime = Realtime(asOf: now.addingTimeInterval(-20), calls: Dictionary(uniqueKeysWithValues: leg.calls.map {
+            (Realtime.Key(train: leg.train, station: $0.station.id, scheduled: $0.departure), call)
+        }))
+        ride.update(from: realtime)
+        return RideBoard(ride, realtime: realtime, places: Demo.places(in: schedule), presence: minutes < 0 ? nil : presence, at: now)
     }
 
     private func small(_ board: Board, _ palette: Palette) -> some View {

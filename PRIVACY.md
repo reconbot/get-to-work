@@ -11,7 +11,7 @@ Get to Work has no accounts, ads, analytics or tracking. Your addresses, your lo
 The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
 
 - **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
-- **Your trips**: the train you're following, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
+- **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app did and what went wrong. The log names stations and trains, but not your addresses or position.
 

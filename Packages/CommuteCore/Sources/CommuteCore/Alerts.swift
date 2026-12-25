@@ -116,9 +116,11 @@ public struct AlertPlan: Sendable, Hashable, Codable {
 }
 
 extension Ride {
+    static let followedAhead: TimeInterval = 10_800
+
     /// While there may be a delay or a Track to hear about, so it's worth the battery to run off
     /// screen. Not all night for a Train you chose the evening before.
-    public func needsFollowing(at now: Date) -> Bool { now < arrival && option.departure.timeIntervalSince(now) <= 10_800 }
+    public func needsFollowing(at now: Date) -> Bool { now < arrival && option.departure.timeIntervalSince(now) <= Self.followedAhead }
 
     /// The Realtime Feed changes about twice a minute, but only a Train you're about to board needs all of it.
     public func feedInterval(at now: Date) -> TimeInterval {

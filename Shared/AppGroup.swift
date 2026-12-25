@@ -22,7 +22,7 @@ enum AppGroup {
         return folder
     }
 
-    private static let placesKey = "places", sightingKey = "sighting"
+    private static let placesKey = "places", sightingKey = "sighting", followingKey = "following"
 
     static var places: Places? {
         get {
@@ -36,5 +36,10 @@ enum AppGroup {
     static var sighting: Sighting? {
         get { defaults.data(forKey: sightingKey).flatMap { try? JSONDecoder().decode(Sighting.self, from: $0) } }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: sightingKey) }
+    }
+
+    static var following: Following? {
+        get { defaults.data(forKey: followingKey).flatMap { try? JSONDecoder().decode(Following.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: followingKey) }
     }
 }

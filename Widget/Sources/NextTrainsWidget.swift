@@ -10,10 +10,10 @@ struct GetToWorkWidgets: WidgetBundle {
 struct NextTrainsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "nextTrains", provider: Provider()) { entry in
-            NextTrainsView(board: entry.board)
+            NextTrainsView(content: entry.content)
         }
         .configurationDisplayName("Next trains")
-        .description("How long until you have to leave for your next train, and the trains after it.")
+        .description("How long until you have to leave for your next train, and the trains after it. While you follow a train, how long until you get there.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
         // The line runs to the widget's edges.
         .contentMarginsDisabled()
@@ -22,7 +22,7 @@ struct NextTrainsWidget: Widget {
 
 struct NextTrainsEntry: TimelineEntry {
     let date: Date
-    let board: Board
+    let content: NextTrainsView.Content
 }
 
 struct Provider: TimelineProvider {
@@ -68,10 +68,16 @@ struct Provider: TimelineProvider {
     }
 
     private func timeline(_ schedule: Schedule, realtime: Realtime?) -> Timeline<NextTrainsEntry> {
-        let timeline = NextTrainsTimeline(from: .now, schedule: schedule, realtime: realtime,
-                                          places: AppGroup.places ?? Places(), sighting: AppGroup.sighting)
+        let now = Date.now, places = AppGroup.places ?? Places(), following = AppGroup.following
+        let followed = following.flatMap { FollowedTimeline(from: now, following: $0, realtime: realtime, places: places) }
+        let rides = followed.map { followed in
+            followed.dates.map { NextTrainsEntry(date: $0, content: .ride(RideBoard(followed.ride, realtime: realtime, places: places, presence: following?.presence, at: $0))) }
+        } ?? []
+        // Then the next Trains again, in case nothing runs this once you've arrived.
+        let timeline = NextTrainsTimeline(from: followed?.end ?? now, schedule: schedule, realtime: realtime, places: places, sighting: AppGroup.sighting)
         let forecasts = ForecastStore.saved()
-        return Timeline(entries: timeline.moments.map { NextTrainsEntry(date: $0.date, board: Board($0, in: schedule, forecasts: forecasts)) },
-                        policy: .after(timeline.refresh))
+        let trains = timeline.moments.map { NextTrainsEntry(date: $0.date, content: .trains(Board($0, in: schedule, forecasts: forecasts))) }
+        // Often while you follow a Train, whose delay is all the news there is.
+        return Timeline(entries: rides + trains, policy: .after(followed == nil ? timeline.refresh : now.addingTimeInterval(900)))
     }
 }

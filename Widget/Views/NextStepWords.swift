@@ -1,7 +1,7 @@
 import CommuteCore
 import Foundation
 
-/// A Ride's next step as one number to read at a glance. The Watch shows it, and so can a widget.
+/// A Ride's next step as one number to read at a glance. The Watch and the widget share it.
 struct NextStepWords {
     /// What the number is: "To Grand Central", "Leave home in".
     let title: String
@@ -53,10 +53,14 @@ struct NextStepWords {
         case .walk(let finish) where presence != .elsewhere:
             title = "Walk to \(finish.rawValue)"
             detail = "\(finish == .home ? "Home" : "Work") at \(step.date.time)"
+        case .arrived where presence != .elsewhere:
+            title = "Arrived at \(journey.finish?.kind.rawValue ?? last)"
+            number = (journey.arrival.time, "")
+            detail = "You're there"
         case .walk, .arrived:
             title = "Arrived at \(last)"
             number = (journey.trainArrival.time, "")
-            detail = presence == .elsewhere ? "The \(legs[0].departure.time) is in" : "You're there"
+            detail = "The \(legs[0].departure.time) is in"
         }
         (big, unit) = number
         self.warning = warning

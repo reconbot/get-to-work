@@ -22,10 +22,11 @@ final class Commute {
             if ride?.option != oldValue?.option { boarding = Boarding() }
             save()
             updateAlerts()
+            shareWithWidget()
         }
     }
     /// Whether you're on the Ride's Train, as far as this device can tell.
-    private var boarding = Boarding()
+    private var boarding = Boarding() { didSet { if boarding.presence != oldValue.presence { shareWithWidget() } } }
     /// Where `ride` came from, here or on the other device. It outlasts a Ride that ends by itself,
     /// so the other device can't bring that one back.
     private var choice: Choice?
@@ -489,6 +490,17 @@ final class Commute {
         gone = outlooks.filter { $0.hasLeft(at: now) }
         upcoming = outlooks.filter { !$0.hasLeft(at: now) }
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
+    }
+
+    /// Tells the widget only what it would show differently, because a new delay can come every second.
+    private func shareWithWidget() {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let old = AppGroup.following, minutes = { (ride: Ride) in ride.arrival.time }
+        guard old?.ride.option != ride?.option || old?.presence != boarding.presence || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
+        AppGroup.following = ride.map { Following(ride: $0, presence: boarding.presence) }
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     private func updateAlerts() {

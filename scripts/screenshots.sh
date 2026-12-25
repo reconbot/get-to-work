@@ -60,6 +60,7 @@ shoot "$phone" net.rbrtr.gettowork stale-light -demo board -stale YES
 shoot "$phone" net.rbrtr.gettowork debug-light -demo board -places YES -debug YES
 shoot "$phone" net.rbrtr.gettowork widget -demo widget
 shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
+shoot "$phone" net.rbrtr.gettowork widget-following -demo widget -page 3
 xcrun simctl ui "$phone" appearance dark
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change

@@ -13,21 +13,10 @@ extension Palette {
     /// Smaller print, still readable on a card.
     var faint: Color { text.opacity(0.65) }
 
-    /// The stretch already behind you. Opaque, so two rows of it meet without a seam.
-    var past: Color {
-        #if os(watchOS)
-        Color(red: 0.294, green: 0.333, blue: 0.373)
-        #else
-        Color(UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0.294, green: 0.333, blue: 0.373, alpha: 1)
-            : UIColor(red: 0.718, green: 0.745, blue: 0.773, alpha: 1) })
-        #endif
-    }
-
     #if os(watchOS)
     /// Dark on the Watch's own black, which has no edge around the screen.
     static let watch = Palette(ground: .black, card: dark.card, text: dark.text, hurry: dark.hurry, warning: dark.warning,
-                               next: dark.next, ring: .black, line: dark.line)
+                               next: dark.next, ring: .black, past: dark.past, line: dark.line)
     #endif
 
     var chip: Color { text.opacity(0.08) }
