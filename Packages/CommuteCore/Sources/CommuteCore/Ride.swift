@@ -6,6 +6,8 @@ public struct Ride: Sendable, Hashable, Codable {
     public let option: Option
     /// One per leg.
     private var delays: [Delay?]
+    /// You've been where the last Train arrives. Optional because Rides saved before it lack it.
+    private var hasReachedEnd: Bool?
 
     public struct Delay: Sendable, Hashable, Codable {
         public enum Source: String, Sendable, Codable { case realtime, position }
@@ -26,6 +28,8 @@ public struct Ride: Sendable, Hashable, Codable {
 
     /// A position measures the delay only once the Realtime Feed has been quiet this long.
     static let realtimeLifetime: TimeInterval = 180
+    /// About a platform's length, in metres.
+    static let endRadius = 300.0
 
     public init(_ option: Option) {
         self.option = option
@@ -78,7 +82,13 @@ public struct Ride: Sendable, Hashable, Codable {
     /// Measures the delay from a position. Keeps the last one when this position can't tell, as in
     /// the Park Avenue tunnel or away from the line.
     public mutating func observe(_ position: Coordinate, at now: Date) {
-        guard let leg = currentLeg(at: now) else { return }
+        // Off the Train, being near the track would count as running later and later.
+        guard hasReachedEnd != true, let leg = currentLeg(at: now) else { return }
+        if leg == option.legs.count - 1, position.metres(to: option.legs[leg].destination.coordinate) <= Self.endRadius {
+            hasReachedEnd = true
+            // You may be meeting someone, so being there first doesn't make the Train early.
+            if now < arrival { return }
+        }
         if let last = delays[leg], last.source == .realtime, now.timeIntervalSince(last.measuredAt) < Self.realtimeLifetime { return }
         guard let planned = option.legs[leg].planned(at: position) else { return }
         let seconds = now.timeIntervalSince(planned.time)

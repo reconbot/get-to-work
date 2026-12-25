@@ -129,6 +129,28 @@ let usualTrip = Trip(from: "74", to: "1")
         #expect(measured != nil && ride.delay(at: at("2026-12-23 19:30")) == measured)
     }
 
+    @Test func beingNearTheTrackAfterYouGetOffMovesNothing() throws {
+        var ride = Ride(home)
+        let whitePlains = schedule.station("74")!.coordinate
+        ride.observe(halfway, at: at("2026-12-23 17:40"))
+        ride.observe(whitePlains, at: at("2026-12-23 17:55"))
+        let arrival = ride.arrival
+        #expect(abs(arrival.timeIntervalSince(at("2026-12-23 17:55"))) < 5)
+        // Home, beside the track and short of the Station.
+        for minute in 58...59 { ride.observe(halfway, at: at("2026-12-23 17:\(minute)")) }
+        #expect(ride.arrival == arrival && !ride.needsFollowing(at: at("2026-12-23 17:59")))
+        // It outlasts a relaunch.
+        ride = try JSONDecoder().decode(Ride.self, from: JSONEncoder().encode(ride))
+        ride.observe(halfway, at: at("2026-12-23 18:10"))
+        #expect(ride.arrival == arrival)
+    }
+
+    @Test func waitingWhereTheTrainArrivesDoesNotMakeItEarly() {
+        var ride = Ride(home)
+        ride.observe(schedule.station("74")!.coordinate, at: at("2026-12-23 17:45"))
+        #expect(ride.arrival == at("2026-12-23 17:48") && ride.needsFollowing(at: at("2026-12-23 17:46")))
+    }
+
     @Test func aLateFirstTrainPutsTheChangeAtRisk() {
         var ride = Ride(options("74", "116", "2026-12-23 06:00", "2026-12-23 09:00")[0])
         let whitePlains = schedule.station("74")!.coordinate
