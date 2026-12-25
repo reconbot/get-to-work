@@ -15,6 +15,14 @@ public struct Journey: Sendable, Hashable {
     public struct End: Sendable, Hashable {
         public let kind: Places.Kind
         public let place: Place
+
+        /// How much nearer the Station than home or work you have to be to count as on your way.
+        private static let onYourWay = 250.0
+
+        /// You've set off: `position` is well on the way from here to the Station.
+        func isBehind(_ position: Coordinate, headingFor station: Station) -> Bool {
+            position.metres(to: station.coordinate) < place.coordinate.metres(to: station.coordinate) - Self.onYourWay
+        }
     }
 
     public enum Stage: Sendable, Hashable { case beforeLeaving, walkingToTrain, onTrain, walkingFromTrain, arrived }

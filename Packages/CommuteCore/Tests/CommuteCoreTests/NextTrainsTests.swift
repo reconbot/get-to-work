@@ -147,6 +147,35 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
     }
 }
 
+@Suite struct OutOfReachTests {
+    private func isOutOfReach(_ outlook: Outlook = mockups[0], at time: String, from position: Coordinate? = nil, places: Places = places) -> Bool {
+        outlook.isOutOfReach(from: position, places: places, at: at(day + time))
+    }
+
+    /// The 5:38 is a 9 minute walk away, and has left by 5:39.
+    @Test(arguments: [("17:26", false), ("17:29", false), ("17:30", true), ("17:38", true), ("17:39", false)])
+    func onceYouCannotWalkToItInTime(time: String, expected: Bool) {
+        #expect(isOutOfReach(at: time) == expected)
+    }
+
+    @Test func aDelayBringsItBack() {
+        #expect(!isOutOfReach(outlook("17:38", "18:13", late: 4), at: "17:32"))
+    }
+
+    @Test func withNoWalkNothingIs() {
+        #expect(!isOutOfReach(at: "17:38", places: Places()))
+    }
+
+    @Test func notOnceYouAreOnYourWay() {
+        let there = grandCentral.coordinate, office = Coordinate(latitude: there.latitude + 0.009, longitude: there.longitude)
+        var work = Place(address: "", coordinate: office, station: grandCentral)
+        work.walk = Walk(duration: 540, path: [])
+        let places = Places(home: places.home, work: work)
+        #expect(!isOutOfReach(at: "17:36", from: there, places: places))
+        #expect(isOutOfReach(at: "17:36", from: office, places: places))
+    }
+}
+
 @Suite struct SightingTests {
     @Test(arguments: [(Places.Kind.home, "00:46"), (.home, "17:00"), (.work, "09:30"), (.work, "18:00")])
     func whereYouWereSeenBeatsTheClock(end: Places.Kind, time: String) {

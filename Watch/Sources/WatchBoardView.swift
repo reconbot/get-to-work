@@ -47,9 +47,9 @@ struct WatchBoardView: View {
     @ViewBuilder private var trains: some View {
         let color = palette.line(commute.upcoming.first?.option.legs[0].line ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
-        let start = commute.departed.isEmpty ? color : palette.past
+        let start = commute.earlier.isEmpty ? color : palette.past
         header(start)
-        if commute.umbrella != nil || commute.forecastGap != nil {
+        if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
             LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
         }
         if let missing = commute.missingEnd {
@@ -63,7 +63,7 @@ struct WatchBoardView: View {
             .accessibilityElement(children: .combine)
         }
         // You may only get to this once you're on board.
-        if !commute.departed.isEmpty { departedRow }
+        if !commute.earlier.isEmpty { earlierRow }
         ForEach(Array(commute.upcoming.prefix(12)).byDay) { day in
             // Today goes without saying.
             if day.start > commute.now {
@@ -83,17 +83,13 @@ struct WatchBoardView: View {
     @ViewBuilder private var umbrella: some View {
         if let umbrella = commute.umbrella {
             VStack(alignment: .leading, spacing: 3) {
-                if umbrella.isNeeded {
-                    Label(umbrella.title, systemImage: "umbrella.fill")
-                        .font(.system(.footnote, weight: .bold))
-                        .foregroundStyle(palette.ground)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(palette.text, in: .rect(cornerRadius: 8))
-                    Text(umbrella.brief).font(.footnote)
-                } else {
-                    Text("\(umbrella.title). \(umbrella.brief)").font(.footnote).foregroundStyle(palette.faint)
-                }
+                Label(umbrella.title, systemImage: "umbrella.fill")
+                    .font(.system(.footnote, weight: .bold))
+                    .foregroundStyle(palette.ground)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(palette.text, in: .rect(cornerRadius: 8))
+                Text(umbrella.brief).font(.footnote)
                 if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
             }
             .lineLimit(1)
@@ -116,7 +112,7 @@ struct WatchBoardView: View {
                 Label(commute.destinationLine, systemImage: "arrow.up.arrow.down")
                     .font(.system(.headline, weight: .bold))
                     .lineLimit(2)
-                Text(commute.freshnessLine).font(.footnote).foregroundStyle(palette.faint)
+                if let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.leading, LineRowMetrics.centre + 14 + LineRowMetrics.spacing)
@@ -127,11 +123,11 @@ struct WatchBoardView: View {
     }
 
     /// Side by side, so the next Train stays in sight.
-    private var departedRow: some View {
+    private var earlierRow: some View {
         LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
             HStack(spacing: 6) {
-                Text("Left").font(.footnote).accessibilityHidden(true)
-                ForEach(commute.departed) { outlook in
+                Text("Earlier").font(.footnote).accessibilityHidden(true)
+                ForEach(commute.earlier) { outlook in
                     Button { viewing = outlook.option } label: {
                         Text(outlook.departure.time)
                             .font(.system(.footnote, weight: .bold))
@@ -141,7 +137,7 @@ struct WatchBoardView: View {
                             .frame(maxWidth: .infinity, minHeight: 36)
                             .background(palette.chip, in: .capsule)
                     }
-                    .accessibilityLabel("\(outlook.departure.time), \(outlook.isCanceled ? "canceled" : "left")")
+                    .accessibilityLabel("\(outlook.departure.time), \(outlook.isCanceled ? "canceled" : outlook.hasLeft(at: commute.now) ? "left" : "too late to catch")")
                     .accessibilityHint("Shows the journey")
                 }
             }

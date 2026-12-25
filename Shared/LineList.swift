@@ -16,7 +16,7 @@ extension Palette {
     #if os(watchOS)
     /// Dark on the Watch's own black, which has no edge around the screen.
     static let watch = Palette(ground: .black, card: dark.card, text: dark.text, hurry: dark.hurry, warning: dark.warning,
-                               next: dark.next, ring: .black, past: dark.past, line: dark.line)
+                               next: dark.next, ring: .black, stop: dark.stop, past: dark.past, line: dark.line)
     #endif
 
     var chip: Color { text.opacity(0.08) }
@@ -47,7 +47,7 @@ struct StopMark: View {
         switch kind {
         case .goNow: Circle().fill(palette.ground).stroke(palette.text, lineWidth: 3).frame(width: 15, height: 15)
         case .next: Circle().fill(palette.next).stroke(palette.ring, lineWidth: 3.5).frame(width: 26, height: 26)
-        case .minor: Circle().fill(palette.next).frame(width: 10, height: 10)
+        case .minor: Circle().fill(palette.stop).frame(width: 10, height: 10)
         case .past: Circle().fill(palette.text.opacity(0.6)).frame(width: 10, height: 10)
         case .canceled:
             Image(systemName: "xmark")

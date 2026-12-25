@@ -121,10 +121,10 @@ extension Commute {
         }
     }
 
-    var freshnessLine: String {
-        guard schedule.covers(now) else { return "Timetable out of date" }
-        return Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now).label
-    }
+    private var freshness: Freshness { Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now) }
+    /// For a debug report, which says so when it's live too.
+    var freshnessLine: String { schedule.covers(now) ? freshness.label : "Timetable out of date" }
+    var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
     private var isPlannedOnly: Bool { plannedStart != nil && !upcoming.contains(where: \.isLive) }
@@ -179,7 +179,7 @@ extension Commute {
 }
 
 extension Umbrella {
-    var title: String { isNeeded ? "Take an umbrella" : "No umbrella" }
+    var title: String { "Take an umbrella" }
 
     /// "Raining now, until about 7:00, 52°". Only a measurement says "raining": a forecast says "likely".
     var detail: String {

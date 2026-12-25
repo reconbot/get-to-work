@@ -7,7 +7,8 @@ struct RideBoard {
     /// What's wrong with the Train, or else which one it is.
     let title: String
     let isWarning: Bool
-    let freshness: String
+    /// Nil while it's live.
+    let freshness: String?
     let line: String
     /// Along the line, from 0 to 1. Nil before it leaves.
     let fraction: Double?
@@ -21,7 +22,7 @@ struct RideBoard {
         let minutes = Int(((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
         title = words.warning ?? (minutes > 1 ? "\(minutes) min late" : "\(leg.departure.time) to \(leg.headsign)")
         isWarning = words.warning != nil || minutes > 1
-        freshness = Freshness(asOf: delay?.measuredAt, now: now).label
+        freshness = Freshness(asOf: delay?.measuredAt, now: now).notice
         line = leg.line
         fraction = ride.fraction(at: now)
         stationCount = ride.stops(at: now).count
@@ -29,7 +30,7 @@ struct RideBoard {
     }
 
     var spoken: String {
-        [title, "\(words.title) \(words.big)\(words.unit.isEmpty ? "" : words.big == "1" ? " minute" : " minutes")", words.detail, freshness].joined(separator: ". ")
+        [title, "\(words.title) \(words.big)\(words.unit.isEmpty ? "" : words.big == "1" ? " minute" : " minutes")", words.detail, freshness].compactMap(\.self).joined(separator: ". ")
     }
 }
 
@@ -66,12 +67,12 @@ struct MediumRideMap: View {
                 let place = x(Double(index) / Double(max(1, board.stationCount - 1)))
                 // Clear of the Train, and only as many as there's room to tell apart.
                 if train.map({ abs($0 - place) > 17 }) ?? true, isEnd || board.stationCount <= 20 {
-                    Dot(isNext: isEnd, palette: palette).position(x: place, y: Self.track)
+                    Dot(isNext: isEnd, isPast: train.map { place < $0 } ?? false, palette: palette).position(x: place, y: Self.track)
                 }
             }
             if let train { TrainDot(line: board.line, palette: palette).position(x: train, y: Self.track) }
             HStack {
-                Text(board.freshness).font(.sign(11, bold: false)).minimumScaleFactor(0.8)
+                if let freshness = board.freshness { Text(freshness).font(.sign(11, bold: false)).minimumScaleFactor(0.8) }
                 Spacer(minLength: 8)
                 Text(board.arrival).font(.sign(14))
             }
@@ -108,7 +109,7 @@ struct SmallRideMap: View {
             row(y: 73) { Text(board.words.title).font(.sign(14)) }
             row(y: 95) { Text(board.words.detail).font(.sign(12, bold: false)).lineLimit(2) }
             row(y: 121) { Text(board.title).font(.sign(12)).foregroundStyle(board.isWarning ? palette.warning : palette.text) }
-            row(y: 139) { Text(board.freshness).font(.sign(11, bold: false)) }
+            if let freshness = board.freshness { row(y: 139) { Text(freshness).font(.sign(11, bold: false)) } }
         }
         .foregroundStyle(palette.text)
     }
@@ -134,7 +135,7 @@ struct LockScreenRide: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 BigNumber(big: board.words.big, unit: board.words.unit, size: 32).layoutPriority(1)
                 Spacer(minLength: 0)
-                Text(board.freshness).font(.sign(11, bold: false))
+                if let freshness = board.freshness { Text(freshness).font(.sign(11, bold: false)) }
             }
             Text(board.words.title).font(.sign(13))
             Text(board.words.warning ?? board.words.detail).font(.sign(12, bold: false))

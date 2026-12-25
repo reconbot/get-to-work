@@ -1,16 +1,15 @@
 import CommuteCore
 import SwiftUI
 
-/// Whether to take an umbrella, across the screen like a service notice. A dry day gets one quiet line.
+/// Whether to take an umbrella, across the screen like a service notice. A dry day goes without
+/// saying, so not knowing gets a quiet line.
 struct UmbrellaSign: View {
     let commute: Commute
     @Environment(\.palette) private var palette
 
     var body: some View {
         if let umbrella = commute.umbrella {
-            if umbrella.isNeeded { notice(umbrella) } else {
-                quiet(["\(umbrella.title). \(umbrella.detail)", commute.forecastAge].compactMap(\.self).joined(separator: ". "))
-            }
+            if umbrella.isNeeded { notice(umbrella) }
         } else if let gap = commute.forecastGap {
             quiet(gap)
         }

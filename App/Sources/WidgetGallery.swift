@@ -24,7 +24,7 @@ struct WidgetGallery: View {
                 }
             } else if page == 2 {
                 medium(board(17, 15, canceling: true), .light)
-                medium(board(17, 15, late: 4), .dark)
+                medium(board(15, 15, late: 4, rains: true, age: 720), .dark)
                 HStack(spacing: 22) {
                     small(board(17, 25), .light)
                     small(board(2, 0, isLive: false), .dark)
@@ -92,7 +92,7 @@ struct WidgetGallery: View {
     }
 
     /// The coming Wednesday, changing the first Train you'd reach with minutes to spare.
-    private func board(_ hour: Int, _ minute: Int, isLive: Bool = true, late: Double = 0, canceling: Bool = false, places: Places? = nil, rains: Bool = false) -> Board {
+    private func board(_ hour: Int, _ minute: Int, isLive: Bool = true, late: Double = 0, canceling: Bool = false, places: Places? = nil, rains: Bool = false, age: TimeInterval = 20) -> Board {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Schedule.timeZone
         let now = calendar.nextDate(after: .now, matching: DateComponents(hour: hour, minute: minute, weekday: 4), matchingPolicy: .nextTime)!
@@ -105,7 +105,7 @@ struct WidgetGallery: View {
             calls[Realtime.Key(train: leg.train, station: leg.origin.id, scheduled: leg.departure)] =
                 .init(arrivalDelay: late * 60, departureDelay: late * 60, track: leg.track, isCanceled: canceling)
         }
-        return Board(moment(isLive ? Realtime(asOf: now.addingTimeInterval(-20), calls: calls) : nil), in: schedule, forecasts: rains ? Demo.board.forecasts(from: now) : [:])
+        return Board(moment(isLive ? Realtime(asOf: now.addingTimeInterval(-age), calls: calls) : nil), in: schedule, forecasts: rains ? Demo.board.forecasts(from: now) : [:])
     }
 }
 #endif

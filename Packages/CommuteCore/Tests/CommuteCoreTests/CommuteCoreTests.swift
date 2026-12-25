@@ -38,6 +38,11 @@ import Testing
     @Test func withoutRealtimeDataItIsTheSchedule() {
         #expect(Freshness(asOf: nil, now: now).label == "Scheduled only")
     }
+
+    @Test func liveGoesWithoutSaying() {
+        #expect(Freshness.live.notice == nil)
+        #expect(Freshness.aged(minutes: 3).notice == "Live 3 min ago" && Freshness.scheduledOnly.notice == "Scheduled only")
+    }
 }
 
 @Suite struct FeedCheckTests {

@@ -84,6 +84,17 @@ public struct Countdown: Sendable, Hashable {
     }
 }
 
+extension Outlook {
+    /// Still to leave, but gone before you could walk to it, even with no minutes to spare. Never so once
+    /// you're on your way: how far you've got isn't known well enough to rule a Train out.
+    public func isOutOfReach(from position: Coordinate?, places: Places, at now: Date) -> Bool {
+        let journey = Journey(self, places: places)
+        guard !hasLeft(at: now), let start = journey.start, let leaveBy = journey.leaveBy else { return false }
+        if let position, start.isBehind(position, headingFor: option.legs[0].origin) { return false }
+        return leaveBy.minute + places.minutesToSpare < now.minute
+    }
+}
+
 extension NextTrains {
     public func countdown(at now: Date) -> Countdown? {
         guard let entry = goNow ?? next else { return nil }

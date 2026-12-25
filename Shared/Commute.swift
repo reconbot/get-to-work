@@ -36,9 +36,9 @@ final class Commute {
     private var lookedAt = Date.distantPast
     /// Every Train that may be running on the Trip, either way. Nil until a position needs it.
     private var running: [Outlook]?
-    private var gone: [Outlook] = []
-    /// The Options just gone, then those still to leave.
-    var departed: [Outlook] { gone.filter { $0.option != nearby?.option }.suffix(2) }
+    private var tooLate: [Outlook] = []
+    /// The last Options to have gone or be out of reach, then those you can still catch.
+    var earlier: [Outlook] { tooLate.filter { $0.option != nearby?.option }.suffix(2) }
     private(set) var upcoming: [Outlook] = []
     /// The Option you made the large one in the list, or nil to leave that to the next Train.
     private(set) var selected: Option?
@@ -291,7 +291,12 @@ final class Commute {
     /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
     func located(at fix: Fix, isFirst: Bool) {
         guard !isDemo else { return }
-        if fix.accuracy <= 100 { lastFix = fix }
+        if fix.accuracy <= 100 {
+            let wasLost = position == nil
+            lastFix = fix
+            // On your way, a Train that looked out of reach may not be.
+            if wasLost { refresh() }
+        }
         if ride != nil {
             follow(fix)
             return
@@ -487,8 +492,14 @@ final class Commute {
         let options = trip.map { schedule.options(for: $0, leaving: first...listing.upperBound) } ?? []
         if let asOf = realtime?.asOf, now.timeIntervalSince(asOf) > Self.realtimeLifetime { realtime = nil }
         let outlooks = options.map { Outlook($0, realtime: realtime) }
-        gone = outlooks.filter { $0.hasLeft(at: now) }
-        upcoming = outlooks.filter { !$0.hasLeft(at: now) }
+        let isTooLate = { [self] (outlook: Outlook) in
+            if outlook.hasLeft(at: now) { return true }
+            // One you picked stays, as you may know better.
+            guard plannedStart == nil, outlook.option != selected, outlook.option != ride?.option else { return false }
+            return outlook.isOutOfReach(from: position, places: places, at: now)
+        }
+        tooLate = outlooks.filter(isTooLate)
+        upcoming = outlooks.filter { !isTooLate($0) }
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
     }
 
@@ -577,8 +588,9 @@ enum Demo: String {
             for (leg, call) in zip(next, [Realtime.Call(arrivalDelay: 240, departureDelay: 240, track: "106"), .init(isCanceled: true), .init()]) {
                 calls[Realtime.Key(train: leg.train, station: leg.origin.id, scheduled: leg.departure)] = call
             }
-            // Early enough to still catch the first by going now.
-            let now = next.first?.departure.addingTimeInterval(-360) ?? evening
+            // Early enough to still catch the first by going now, unless `-later` is a few minutes.
+            let later = UserDefaults.standard.double(forKey: "later") * 60
+            let now = next.first?.departure.addingTimeInterval(later - 360) ?? evening
             let age: TimeInterval = UserDefaults.standard.bool(forKey: "stale") ? 720 : 20
             return (now, TripEnds(home), nil, Realtime(asOf: now.addingTimeInterval(-age), calls: calls))
         // Commute plans the next morning from here.
