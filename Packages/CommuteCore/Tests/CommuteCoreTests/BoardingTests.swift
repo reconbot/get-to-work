@@ -63,6 +63,30 @@ import Testing
         #expect(presence([aboard, fix(east, "17:35"), fix(along(0.6), "17:36", speed: 25), fix(east, "17:37")]) == .aboard)
     }
 
+    /// Follows the Ride by GPS alone, a fix a minute, as the app does.
+    private func arrival(standing position: Coordinate, from start: String, minutes: Int, after first: Fix? = nil) -> Date {
+        var boarding = Boarding(), ride = Ride(home)
+        let fixes = (0...minutes).map { Fix(coordinate: position, accuracy: 10, speed: 0, course: nil, time: at("2026-12-23 \(start)") + Double($0) * 60) }
+        for fix in [first].compactMap(\.self) + fixes {
+            boarding.update(fix, on: ride, realtime: nil, in: schedule)
+            if boarding.measuresDelay(fix, of: ride) { ride.observe(fix.coordinate, at: fix.time) }
+        }
+        return ride.arrival
+    }
+
+    @Test func stayingHomeBesideTheTrackDoesNotMakeTheTrainLate() {
+        #expect(arrival(standing: along(0.5), from: "17:10", minutes: 90) == home.arrival)
+    }
+
+    @Test func waitingOnThePlatformDoes() {
+        #expect(abs(arrival(standing: grandCentral, from: "17:10", minutes: 10).timeIntervalSince(home.arrival) - 660) < 5)
+    }
+
+    @Test func standingStillOnTheTrainDoes() {
+        let late = arrival(standing: along(0.5), from: "17:35", minutes: 10, after: fix(along(0.5), "17:34", speed: 25))
+        #expect(late.timeIntervalSince(home.arrival) > 500)
+    }
+
     @Test func gettingOffKeepsTheLastAnswer() {
         #expect(presence([fix(along(0.5), "17:34", speed: 25), fix(whitePlains, "17:55")]) == .aboard)
     }

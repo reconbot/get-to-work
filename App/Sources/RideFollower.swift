@@ -8,7 +8,7 @@ import CoreLocation
 @MainActor
 final class RideFollower: NSObject {
     private let manager = CLLocationManager()
-    private var session: CLBackgroundActivitySession?
+    private var isFollowing = false
     /// What runs only while the app is off screen. On screen, `Live` does the same work.
     private var work: [Task<Void, Never>] = []
     private weak var commute: Commute?
@@ -24,9 +24,20 @@ final class RideFollower: NSObject {
         startOrStop()
     }
 
+    /// Up to 0.9.0 this held a `CLBackgroundActivitySession`, which iOS keeps after the app ends, with
+    /// its blue mark. Ending one from the background could leave the mark too. A new one takes over
+    /// whatever is left, so this ends it, once: https://developer.apple.com/videos/play/wwdc2023/10180/
+    private func endOldSession() {
+        let key = "endedOldLocationSession"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        CLBackgroundActivitySession().invalidate()
+        UserDefaults.standard.set(true, forKey: key)
+        Debug.note("follow", "ended any session an older version left")
+    }
+
     func disappeared() {
         isOnScreen = false
-        guard session != nil, let commute, work.isEmpty else { return }
+        guard isFollowing, let commute, work.isEmpty else { return }
         Debug.note("follow", "going on in the background")
         work = [
             Task { await commute.keepTime() },
@@ -36,10 +47,12 @@ final class RideFollower: NSObject {
     }
 
     private func startOrStop() {
+        let isAllowed = [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus)
+        if isOnScreen, isAllowed { endOldSession() }
         guard isNeeded else { return stop() }
-        // Only a session started on screen lasts into the background.
-        guard session == nil, isOnScreen, [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return }
-        session = CLBackgroundActivitySession()
+        // Only updates started on screen last into the background.
+        guard !isFollowing, isOnScreen, isAllowed else { return }
+        isFollowing = true
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         // A pause while you wait on the platform would end it for good.
@@ -52,11 +65,10 @@ final class RideFollower: NSObject {
 
     private func stop() {
         cancelWork()
-        guard session != nil else { return }
+        guard isFollowing else { return }
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
-        session?.invalidate()
-        session = nil
+        isFollowing = false
         Debug.note("follow", "stopped")
     }
 
