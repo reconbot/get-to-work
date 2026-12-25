@@ -75,7 +75,7 @@ struct JourneyMap: View {
             walks(to: ends).annotationTitles(.hidden)
             stations(metresPerPoint: metresPerPoint, train: train).annotationTitles(.hidden)
             if let train {
-                Annotation("Your train", coordinate: CLLocationCoordinate2D(train.coordinate)) {
+                Annotation("The train", coordinate: CLLocationCoordinate2D(train.coordinate)) {
                     TrainMarker(train: train, color: palette.line(currentLine), ring: palette.ring)
                 }
                 .annotationTitles(.hidden)
@@ -234,7 +234,7 @@ private struct TrainMarker: View {
         }
         .shadow(color: .black.opacity(0.3), radius: 2)
         .accessibilityElement()
-        .accessibilityLabel(train.isLive ? "Your train" : "Your train, about here")
+        .accessibilityLabel(train.isLive ? "The train" : "The train, about here")
     }
 }
 

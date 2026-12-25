@@ -6,7 +6,7 @@ struct BoardView: View {
     let commute: Commute
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "stations") ? .destination : nil
-    /// The Journey on screen: the Ride's, or a preview of a later one.
+    /// The Journey on screen: the Ride's, or a preview of another.
     @State private var viewing: Option?
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
@@ -27,7 +27,7 @@ struct BoardView: View {
                 .navigationDestination(isPresented: $showsPlaces) { PlacesView(commute: commute) }
                 .navigationDestination(item: $viewing) { option in
                     // Following a preview turns it into the Ride.
-                    JourneyView(commute: commute, ride: commute.ride.flatMap { $0.option == option ? $0 : nil } ?? Ride(option))
+                    JourneyView(commute: commute, ride: commute.ride.flatMap { $0.option == option ? $0 : nil } ?? commute.preview(option))
                 }
         }
         // It also ends by itself, a while after you arrive.
@@ -221,13 +221,13 @@ struct BoardView: View {
     }
 
     private func nearbyPanel(_ ride: Ride) -> some View {
-        Button { open(ride.option) } label: { NearbyPanel(commute: commute, ride: ride) }
+        Button { viewing = ride.option } label: { NearbyPanel(commute: commute, ride: ride) }
             .buttonStyle(.plain)
-            .accessibilityHint(hint(for: ride.option))
+            .accessibilityHint("Shows the journey")
     }
 
-    /// Tapping a Train to come makes it the large one, which has the button to follow it. One that's
-    /// gone has no countdown to show, so tapping it follows it.
+    /// Tapping a Train to come makes it the large one, which has the button to open its Journey. One
+    /// that's gone has no countdown to show, so tapping it opens its Journey.
     @ViewBuilder private func row(_ outlook: Outlook, as role: TrainRow.Role) -> some View {
         let option = outlook.option
         // The Ride knows the GPS delay too, so the row agrees with the banner.
@@ -238,25 +238,15 @@ struct BoardView: View {
             train.accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
             let track = LineTrack.line(palette.line(option.legs[0].line))
             LineRow(above: track, below: track) {
-                Button(ride != nil ? "Show your journey" : commute.isAhead(option) ? "Show the journey" : "Follow this train") { open(option) }
+                Button(ride != nil ? "Show your journey" : "Show the journey") { viewing = option }
                     .buttonStyle(WideButtonStyle(kind: .second))
-                    .accessibilityHint(ride != nil ? "" : hint(for: option))
                     .padding(.bottom, 16)
             }
         case .past:
-            Button { open(option) } label: { train }.buttonStyle(.plain).accessibilityHint(hint(for: option))
+            Button { viewing = option } label: { train }.buttonStyle(.plain).accessibilityHint("Shows the journey")
         case .goNow, .later:
             Button { withAnimation { commute.select(option) } } label: { train }.buttonStyle(.plain).accessibilityHint("Makes this train the large one")
         }
-    }
-
-    private func open(_ option: Option) {
-        if commute.ride?.option != option, !commute.isAhead(option) { commute.board(option) }
-        viewing = option
-    }
-
-    private func hint(for option: Option) -> String {
-        commute.isAhead(option) ? "Shows the journey" : "Follows this train to tell you when you'll arrive"
     }
 
     private func banner(_ ride: Ride) -> some View {

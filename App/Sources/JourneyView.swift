@@ -2,7 +2,7 @@ import CommuteCore
 import SwiftUI
 
 /// A Journey door to door: the map, and a panel over it with when you arrive, which pulls up to show
-/// every step on the way. It's the one you're on, or a preview of a later one that you can follow
+/// every step on the way. It's the one you're on, or a preview of another that you can follow
 /// from here.
 struct JourneyView: View {
     let commute: Commute
@@ -98,7 +98,7 @@ struct JourneyView: View {
                 Text(commute.delayLine(ride))
                     .font(.helvetica(15, bold: ride.mayMissChange))
                     .foregroundStyle(ride.mayMissChange ? palette.hurry : palette.faint)
-                if isFollowing, let warning = commute.feedWarning { WarningLabel(text: warning).padding(.top, 4) }
+                if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning).padding(.top, 4) }
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 20)
@@ -210,7 +210,8 @@ struct JourneyView: View {
         if case .riding(let leg, _, _) = ride.progress(at: commute.now) {
             let train = ride.option.legs[leg]
             LineRow(mark: StopMark(kind: .train, line: train.line), above: .line(palette.past), below: .line(palette.line(train.line))) {
-                Text("You, on the \(train.departure.time) to \(train.headsign)").font(.helvetica(15, bold: true)).padding(.vertical, 10)
+                let isYours = isFollowing || commute.nearby?.option == ride.option
+                Text("\(isYours ? "You, on the" : "The") \(train.departure.time) to \(train.headsign)").font(.helvetica(15, bold: true)).padding(.vertical, 10)
             }
         }
     }
