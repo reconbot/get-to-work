@@ -1,20 +1,13 @@
 import SwiftUI
 
-/// Ends the Ride once you confirm, because that also stops its Alerts.
 struct EndJourneyButton: View {
     let font: Font
     let end: () -> Void
-    @State private var asks = UserDefaults.standard.bool(forKey: "ending")
 
     var body: some View {
-        Button { asks = true } label: { EndJourneyLabel(font: font) }
+        Button(action: end) { EndJourneyLabel(font: font) }
             .buttonStyle(.plain)
             .accessibilityLabel("End journey")
-            .confirmationDialog("End this journey?", isPresented: $asks, titleVisibility: .visible) {
-                Button("End journey", role: .destructive, action: end)
-            } message: {
-                Text("Its alerts stop too.")
-            }
     }
 }
 
