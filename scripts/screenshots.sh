@@ -52,6 +52,7 @@ settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -p
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
 shoot "$phone" net.rbrtr.gettowork when-light -demo ahead -when YES
 settle=9 shoot "$phone" net.rbrtr.gettowork preview-light -demo ahead -preview YES
+settle=9 shoot "$phone" net.rbrtr.gettowork preview-steps-light -demo ahead -preview YES -steps YES
 shoot "$phone" net.rbrtr.gettowork stale-light -demo board -stale YES
 shoot "$phone" net.rbrtr.gettowork debug-light -demo board -places YES -debug YES
 shoot "$phone" net.rbrtr.gettowork widget -demo widget

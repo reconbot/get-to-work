@@ -54,6 +54,24 @@ extension Ride {
         }
     }
 
+    /// What to keep in view on the way: the Stations still to come, with their names, and the track between.
+    public func mapMarks(at now: Date, schedule: Schedule, textSize: Double) -> [MapMark] {
+        let stations = option.legs.flatMap(\.calls).map(\.station).unique
+        let ahead = stationsAhead(at: now)
+        let names = ahead.map { station in
+            let side = nameSide(of: station, among: stations)
+            let name = NameBox(station, side: side, from: station.coordinate, metresPerPoint: 1, textSize: textSize)
+            // The name starts beside the Station's dot.
+            return MapMark(coordinate: station.coordinate, box: MapBox(left: -12, top: min(-12, -name.top), right: 13 + name.right, bottom: max(12, -name.bottom)))
+        }
+        let track = option.legs.flatMap { leg -> [Coordinate] in
+            let calls = leg.calls.map(\.station).filter(ahead.contains)
+            guard let first = calls.first, let last = calls.last, first != last else { return [] }
+            return schedule.path(of: leg).between(first.coordinate, last.coordinate).simplified(tolerance: 200).points
+        }
+        return names + track.map { MapMark($0, radius: 6) }
+    }
+
     /// Track running southwest to northeast leaves the lower right clear; northwest to southeast, the upper.
     private func nameSide(of station: Station, among stations: [Station]) -> StationMark.NameSide {
         let index = stations.firstIndex(of: station)!
@@ -71,8 +89,8 @@ private struct NameBox {
         let (east, north) = station.coordinate.offset(from: origin)
         let height = textSize * 1.3
         left = east / metresPerPoint
-        // About the average width of a letter in the system font.
-        right = left + Double(station.name.count) * textSize * 0.6
+        // Station names in Helvetica average 0.50 to 0.52 a letter, measured from a screenshot.
+        right = left + Double(station.name.count) * textSize * 0.54
         bottom = north / metresPerPoint - (side == .below ? height : 0)
         top = bottom + height
     }
