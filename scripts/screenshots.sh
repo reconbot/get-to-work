@@ -53,6 +53,9 @@ shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
+# Scrolled to the end, then the same with Tomorrow tapped, which goes back to the top.
+settle=9 shoot "$phone" net.rbrtr.gettowork end-light -demo board -end YES
+settle=9 shoot "$phone" net.rbrtr.gettowork end-tomorrow-light -demo board -end YES -tomorrow YES
 shoot "$phone" net.rbrtr.gettowork when-light -demo ahead -when YES
 settle=9 shoot "$phone" net.rbrtr.gettowork preview-light -demo ahead -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork preview-steps-light -demo ahead -preview YES -steps YES
