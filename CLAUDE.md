@@ -21,7 +21,7 @@ Open a PR as a draft, which runs only the Linux job, and mark it ready when it's
 
 This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. Each release carries an unsigned build that anyone can download, so nothing secret may go into one.
 
-`PRIVACY.md` is a public promise, and the app links to it on `main`. A new permission, request, saved fact or server log changes it in the same PR, with its date.
+`PRIVACY.md` is a public promise, and the app links to it on `main`. A new permission, request, saved fact or server log changes it in the same PR, with its date. Data collected, or a [required reason API](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) used, also goes in the `PrivacyInfo.xcprivacy` of each target it's compiled into.
 
 Project memory lives in the repo: decisions in `docs/adr/`, research in `docs/research/`.
 

@@ -54,6 +54,13 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/derived
           CODE_SIGNING_ALLOWED=NO
+      # App Store Connect refuses an upload without them.
+      - name: Check each bundle has its privacy manifest
+        run: |
+          app=build/derived/Build/Products/Debug-iphonesimulator/GetToWork.app
+          for bundle in "$app" "$app"/PlugIns/GetToWorkWidget.appex "$app"/Watch/*.app; do
+            plutil -lint "$bundle/PrivacyInfo.xcprivacy"
+          done
       # Two thirds of this job's time, so not on every push: when a pull request opens or leaves draft.
       # To take them again, make it a draft and then ready.
       - name: Screenshots
