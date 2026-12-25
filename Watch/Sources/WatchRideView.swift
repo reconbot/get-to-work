@@ -66,6 +66,10 @@ struct WatchRideView: View {
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
                 .lineLimit(2)
+            // The other warnings are about the Train, and stand in for this.
+            if words.warning != nil, commute.presence(on: ride) == .elsewhere {
+                Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
+            }
             if !isFollowing {
                 Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
                     .buttonStyle(.plain)

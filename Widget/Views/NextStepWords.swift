@@ -23,7 +23,7 @@ struct NextStepWords {
         var number = count.map { ("\($0)", "min") } ?? (minutes < 1 ? "Now" : step.date.time, "")
         let last = legs[legs.count - 1].destination.name
         // The last Station's own time, when the end of the Journey is further on.
-        let end = journey.finish.map { "\($0.kind.rawValue) \(journey.arrival.time)" }
+        let end = journey.finish.map { "\($0.kind.rawValue)\u{a0}\(journey.arrival.time)" }
         var warning = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "You may miss your change" : nil
 
         switch step.kind {
