@@ -35,12 +35,13 @@ struct JourneyView: View {
                 JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing)
                     .safeAreaPadding(.bottom, isOpen ? openHeight : closedHeight)
                     // The map animates to its new frame itself, which needs the final size straight away.
-                    .animation(nil, value: isOpen)
-                    .animation(nil, value: unfolded)
+                    .modifier(Still(isOpen: isOpen, unfolded: unfolded))
                 VStack(spacing: 0) {
                     closedPanel
-                    // Only while it's in view, so VoiceOver doesn't read what's off the screen.
-                    if isOpen || height > closedHeight { steps }
+                    // Always there, or they'd fade in place while the panel slides away from them.
+                    steps
+                        .opacity(isOpen || height > closedHeight ? 1 : 0)
+                        .accessibilityHidden(!isOpen && height <= closedHeight)
                 }
                 .frame(height: height, alignment: .top)
                 .frame(maxWidth: .infinity)
@@ -54,6 +55,11 @@ struct JourneyView: View {
             .animation(.snappy, value: isOpen)
             .animation(.snappy, value: pull == 0)
             .animation(.snappy, value: unfolded)
+        }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "toggle") else { return }
+            try? await Task.sleep(for: .seconds(10))
+            while !Task.isCancelled { isOpen.toggle(); try? await Task.sleep(for: .seconds(3)) }
         }
         // The panel says the rest, but not which day a preview is for.
         .navigationTitle(isFollowing ? "" : ride.option.departure.day(from: commute.now))
@@ -340,5 +346,15 @@ struct JourneyView: View {
         .foregroundStyle(palette.faint)
         .padding(.horizontal, 20)
         .padding(.top, 20)
+    }
+}
+
+private struct Still: ViewModifier {
+    let isOpen: Bool
+    let unfolded: Set<String>
+    func body(content: Content) -> some View {
+        if [1, 2].contains(UserDefaults.standard.integer(forKey: "variant")) { content } else {
+            content.animation(nil, value: isOpen).animation(nil, value: unfolded)
+        }
     }
 }

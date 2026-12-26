@@ -21,8 +21,6 @@ struct JourneyMap: View {
     @Environment(\.palette) private var palette
 
     private static let timeAlone: Duration = .seconds(1)
-    /// Longer after the location button, which you tapped to look at where you are.
-    private static let timeWithYou: Duration = .seconds(10)
 
     var body: some View {
         GeometryReader { geometry in
@@ -41,20 +39,27 @@ struct JourneyMap: View {
                     // Moving the panel asks for a new fit, even if you'd moved the map.
                     let isResized = old.size != new.size
                     guard isResized ? !isTouched && !isPinched : !position.positionedByUser else { return }
-                    withAnimation(isResized ? .snappy : nil) { position = .rect(frame) }
-                }
-                .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser, followsYou: position.followsUserLocation)) {
-                    guard !isTouched, !isPinched else { return }
-                    if position.followsUserLocation {
-                        try? await Task.sleep(for: Self.timeWithYou)
-                    } else if position.positionedByUser {
-                        // From when it stops, since a flick glides on after the finger lifts.
-                        motion.lastMove = .now
-                        while !Task.isCancelled, .now < motion.lastMove + Self.timeAlone {
-                            try? await Task.sleep(until: motion.lastMove + Self.timeAlone, clock: .continuous)
-                        }
+                    let variant = UserDefaults.standard.integer(forKey: "variant")
+                    if variant == 0 || old == new {
+                        withAnimation(isResized && old != new ? .snappy : nil) { position = .rect(frame) }
+                    } else if variant == 1 {
+                        withAnimation(.snappy) { position = .rect(frame) }
+                    } else if variant == 2 {
+                        position = .rect(frame)
                     } else {
-                        return
+                        if isResized, variant == 3, let shown = position.rect {
+                            // The same view in the new space, whose top and width haven't changed.
+                            position = .rect(MKMapRect(x: shown.minX, y: shown.minY, width: shown.width, height: shown.width * new.size.height / max(1, new.size.width)))
+                        }
+                        Task { withAnimation(.snappy) { position = .rect(frame) } }
+                    }
+                }
+                .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
+                    guard !isTouched, !isPinched, position.positionedByUser else { return }
+                    // From when it stops, since a flick glides on after the finger lifts.
+                    motion.lastMove = .now
+                    while !Task.isCancelled, .now < motion.lastMove + Self.timeAlone {
+                        try? await Task.sleep(until: motion.lastMove + Self.timeAlone, clock: .continuous)
                     }
                     guard !Task.isCancelled else { return }
                     // Framed again, because the clock has moved on since the wait began.
@@ -85,7 +90,8 @@ struct JourneyMap: View {
             UserAnnotation()
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControls { MapUserLocationButton() }
+        // Empty, or MapKit adds its own.
+        .mapControls {}
         .overlay(alignment: .bottomTrailing) {
             if let train, !train.isLive {
                 Text("Train position estimated").font(.caption2).foregroundStyle(.secondary).padding(10)
@@ -164,7 +170,6 @@ struct JourneyMap: View {
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [
             MapBox(left: 0, top: -60, right: 68, bottom: -2), // back button
-            MapBox(left: width - 68, top: 8, right: width, bottom: 68), // location button
             MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
         ]
         if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
@@ -194,7 +199,6 @@ private struct Fit: Equatable {
 private struct Attention: Equatable {
     let isTouched: Bool
     let isMoved: Bool
-    let followsYou: Bool
 }
 
 private struct StationDot: View {
