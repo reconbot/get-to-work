@@ -29,6 +29,7 @@ struct GetToWorkApp: App {
                 Debug.note("feed", "background refresh")
                 await commute.refreshForecast()
                 await commute.keepScheduleCurrent()
+                await commute.planRoutine().value
             }
     }
 }

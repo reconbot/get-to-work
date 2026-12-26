@@ -33,6 +33,21 @@ final class Commute {
         set { change { $0.change(newValue, at: .now) } }
     }
 
+    /// You tapped "Go home" or "Go to work", and the Trains are still being looked for.
+    private(set) var going: Places.Kind?
+    #if os(iOS)
+    var routine = Routine() {
+        didSet {
+            guard routine != oldValue, !isDemo else { return }
+            UserDefaults.standard.set(try? JSONEncoder().encode(routine), forKey: Self.routineKey)
+            planRoutine()
+        }
+    }
+    /// The coming week's, soonest first.
+    private(set) var routineJourneys: [RoutineJourney] = []
+    private var routineSearch: Task<Void, Never>?
+    #endif
+
     /// The last fetched for each Station, however old.
     private(set) var forecasts: Forecasts = [:]
     /// Why the last fetch of the Realtime Feed failed, or nil when it worked.
@@ -52,7 +67,7 @@ final class Commute {
     private var search: CommuteState.Search?
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
-    private static let rideKey = "ride", choiceKey = "choice"
+    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine"
     private let link = WatchLink()
     #if os(iOS)
     /// When the widget was last told which end you're at.
@@ -77,7 +92,15 @@ final class Commute {
         }
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
         show(state)
-        guard !isDemo else { return }
+        guard !isDemo else {
+            #if os(iOS)
+            if demo == .board {
+                (routine.goesToWork, routine.goesHome) = (true, true)
+                planRoutine()
+            }
+            #endif
+            return
+        }
         readSavedFeeds()
         link.choiceArrived = { [weak self] in self?.received($0) }
         if let choice = state.choice { link.send(choice) }
@@ -89,6 +112,8 @@ final class Commute {
         link.send(places)
         link.send(schedule, etag: FeedStore.scheduleETag)
         shareScheduleWithWidget()
+        if let saved = Self.saved(Routine.self, Self.routineKey) { routine = saved }
+        planRoutine()
         #else
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
         // The last run may have crashed before it could send its own.
@@ -119,9 +144,13 @@ final class Commute {
             #if os(iOS)
             link.send(places)
             if state.places.usualTrip != old.places.usualTrip { shareScheduleWithWidget() }
+            planRoutine()
             #endif
         }
         if hasNewRide || hasNewPlaces || hasNewChoice { updateAlerts() }
+        #if os(iOS)
+        if hasNewChoice { remindOfRoutine() }
+        #endif
         if hasNewRide || state.presence != old.presence { shareWithWidget() }
     }
 
@@ -147,6 +176,7 @@ final class Commute {
         set(\.plannableTimes, state.plannableTimes)
         set(\.shownPlaces, state.places)
         set(\.isSearching, state.search != nil)
+        set(\.going, state.going)
         runSearch()
     }
 
@@ -301,9 +331,38 @@ final class Commute {
             replaceSchedule(with: latest)
             link.send(schedule, etag: FeedStore.scheduleETag)
             shareScheduleWithWidget()
+            planRoutine()
         } catch {
             if !Task.isCancelled { Debug.note("feed", "schedule failed", error) }
         }
+    }
+    #endif
+
+    #if os(iOS)
+    /// Finds the coming week's Journeys and hands their reminders to iOS, which sends them with the app
+    /// closed. Runs at every launch, and daily or so in the background, so there's always a week of them.
+    @discardableResult
+    func planRoutine() -> Task<Void, Never> {
+        routineSearch?.cancel()
+        let routine = routine, schedule = schedule, places = places, start = isDemo ? now : .now
+        let search = Task {
+            // Several changes in a row, as when setting a time, need only the last.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let found = await Task.detached(priority: .utility) { routine.journeys(in: schedule, places: places, from: start) }.value
+            guard !Task.isCancelled else { return }
+            routineJourneys = found
+            guard !isDemo else { return }
+            Debug.note("routine", "\(found.count) journeys this week")
+            change { $0.expect(found, at: .now) }
+            remindOfRoutine()
+        }
+        routineSearch = search
+        return search
+    }
+
+    private func remindOfRoutine() {
+        alerts.remind(of: routineJourneys.filter { !$0.isCovered(by: state.choice) })
     }
     #endif
 
@@ -381,6 +440,15 @@ final class Commute {
 
     /// The Ride that following an Option would start. Following nothing: that's `follow`.
     func preview(_ option: Option) -> Ride { Ride(following: option, nearby: nearby, realtime: realtime) }
+
+    /// Starts a Journey there, on the Train that gets in first.
+    func go(to kind: Places.Kind) {
+        change { $0.go(to: kind, at: isDemo ? $0.now : .now) }
+        if !isDemo { Debug.note("follow", "go to \(kind.rawValue)") }
+    }
+
+    /// Both ends are set, so there's somewhere to go.
+    var knowsHomeAndWork: Bool { places.home != nil && places.work != nil && places.usualTrip != nil }
 
     func endRide() {
         change { $0.endRide(at: .now) }

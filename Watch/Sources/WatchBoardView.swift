@@ -31,6 +31,18 @@ struct WatchBoardView: View {
                 if let nearby = commute.nearby {
                     nearbyPanel(nearby)
                 }
+                if let kind = goingTo {
+                    Button { commute.go(to: kind) } label: {
+                        Label(commute.going == nil ? kind.goWords : "Looking for trains", systemImage: kind.symbol)
+                            .font(.system(.headline, weight: .bold))
+                            .foregroundStyle(palette.ground)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(palette.text, in: .capsule)
+                    }
+                    .disabled(commute.going != nil)
+                    .accessibilityHint("Starts a journey on the train that gets in first")
+                    .padding(.bottom, 6)
+                }
                 trains
                 VStack(spacing: 8) {
                     Text(commute.scheduleLine).font(.caption2).foregroundStyle(palette.faint).multilineTextAlignment(.center)
@@ -42,6 +54,12 @@ struct WatchBoardView: View {
         .buttonStyle(.plain)
         .foregroundStyle(palette.text)
         .sheet(isPresented: $showsDebug) { NavigationStack { WatchDebugView(commute: commute) } }
+    }
+
+    /// The end the list is going to. Swapping it gives the other.
+    private var goingTo: Places.Kind? {
+        guard commute.knowsHomeAndWork else { return nil }
+        return Places.Kind.allCases.first { commute.places[$0]?.station == commute.ends.destination }
     }
 
     @ViewBuilder private var trains: some View {

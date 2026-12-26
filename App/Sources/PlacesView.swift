@@ -12,6 +12,7 @@ struct PlacesView: View {
     @State private var ways: [Way]?
     /// An address was just saved, so the Ways may have changed.
     @State private var hasNewAddress = false
+    @State private var showsRoutine = UserDefaults.standard.bool(forKey: "routine-screen")
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     /// The Trains between home and work: the line's name, and where to change.
     @State private var usual: Option?
@@ -29,6 +30,7 @@ struct PlacesView: View {
                 line
                 palette.text.opacity(0.15).frame(height: 2).padding(16)
                 spare
+                if commute.knowsHomeAndWork { routine }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Addresses are kept on your iPhone and Watch. Apple Maps is asked for the walk.")
                         .font(.helvetica(14))
@@ -49,6 +51,7 @@ struct PlacesView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $showsRoutine) { RoutineView(commute: commute) }
         .navigationDestination(isPresented: $showsDebug) { DebugView(commute: commute) }
         // A sheet, not a push: a pushed screen's search field and keyboard outlived it (iOS 26).
         .sheet(item: $editing, onDismiss: addressClosed) { kind in
@@ -162,6 +165,23 @@ struct PlacesView: View {
             step("More time to spare", "plus", by: 1)
         }
         .padding(.horizontal, 16)
+    }
+
+    private var routine: some View {
+        Button { showsRoutine = true } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Reminders to leave").font(.helvetica(20, bold: true))
+                    Text(commute.routine.summary).font(.helvetica(14)).foregroundStyle(palette.faint)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").fontWeight(.bold)
+            }
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
     }
 
     private func step(_ name: String, _ symbol: String, by minutes: Int) -> some View {

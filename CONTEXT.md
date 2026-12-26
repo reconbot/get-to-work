@@ -96,8 +96,12 @@ _Avoid_: Location, address
 The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.
 
 **Journey**:
-You getting somewhere, until you arrive or end it. You start one yourself, or it starts on a schedule, as going to work and going home can. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
+You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
 _Avoid_: Commute, trip
+
+**Routine**:
+The days you go to work and home again, and when you want to be there by. It reminds you to leave for the last Train that does it. On screen it's "Reminders to leave".
+_Avoid_: Schedule, scheduled journey, commute
 
 **Plan**:
 One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey.

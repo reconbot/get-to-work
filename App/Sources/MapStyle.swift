@@ -11,13 +11,14 @@ extension Font {
 struct WideButtonStyle: ButtonStyle {
     enum Kind { case main, second }
     var kind = Kind.main
+    var height: CGFloat = 52
     @Environment(\.palette) private var palette
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.helvetica(18, bold: true))
             .foregroundStyle(kind == .main ? palette.ground : palette.text)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: height)
             .background { if kind == .main { Capsule().fill(palette.text) } else { Capsule().strokeBorder(palette.text, lineWidth: 2.5) } }
             .contentShape(.capsule)
             .opacity(configuration.isPressed ? 0.6 : 1)

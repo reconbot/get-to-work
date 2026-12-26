@@ -43,6 +43,12 @@ public struct CommuteState: Sendable {
     public private(set) var search: Search?
     private var searched: (search: Search, options: [Option])?
     private var edition = 0
+    /// You asked to go there, and the Trains are still being looked for.
+    public private(set) var going: Places.Kind?
+    /// The next Journeys of your Routine. Each starts by itself, if the app is open when it's time.
+    public private(set) var routineJourneys: [RoutineJourney] = []
+    /// When the app last came to the screen.
+    private(set) var openedAt: Date
 
     private var tooLate: [Outlook] = []
     /// The last Options to have gone or be out of reach, then those you can still catch.
@@ -87,6 +93,7 @@ public struct CommuteState: Sendable {
         self.choice = choice
         self.nearby = nearby
         self.now = now
+        openedAt = now
         boarding = Boarding(presence)
         if nearby != nil { nearbySeenAt = now }
         refresh(at: now)
@@ -98,6 +105,7 @@ public struct CommuteState: Sendable {
         now = time
         endFinishedRide()
         switchRide(at: time)
+        startDueJourney(at: time)
         refresh(at: time)
     }
 
@@ -155,6 +163,7 @@ public struct CommuteState: Sendable {
     /// The app came back to the screen: you may have reached the other end since.
     public mutating func returned(at time: Date) {
         followsLocation = true
+        openedAt = time
         if plannedStart != nil, time.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil, at: time) }
         if time.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
     }
@@ -172,6 +181,10 @@ public struct CommuteState: Sendable {
             // Fixes come every second, and what's next takes a search.
             if time.timeIntervalSince(checkedAt) >= 15 { switchRide(at: time) }
             return
+        }
+        if isFirst {
+            startDueJourney(at: time)
+            if ride != nil { return }
         }
         // Fixes come every second, and a Train doesn't change that fast.
         guard plannedStart == nil, isFirst || fix.time.timeIntervalSince(lookedAt) >= 5 else { return }
@@ -257,8 +270,35 @@ public struct CommuteState: Sendable {
         followsLocation = false
         pickedAt = time
         tripBeforeTomorrow = nil
+        going = nil
         show(ends, at: time)
         if let trip { places.standIn(from: trip) }
+    }
+
+    /// Starts a Journey to home or work, on the Option that gets you there first. With a Search to
+    /// wait for, that's once it's `found`.
+    public mutating func go(to kind: Places.Kind, at time: Date) {
+        if let nearby, nearby.option.legs.last?.destination.id == places[kind]?.station { return follow(nearby.option, at: time) }
+        guard let trip = trip(to: kind, at: time) else { return }
+        (plannedStart, tripBeforeTomorrow) = (nil, nil)
+        followsLocation = false
+        now = time
+        going = kind
+        ends = TripEnds(trip)
+        nearby = nil
+        refresh(at: time)
+    }
+
+    public mutating func expect(_ journeys: [RoutineJourney], at time: Date) {
+        routineJourneys = journeys
+        startDueJourney(at: time)
+    }
+
+    private mutating func startDueJourney(at time: Date) {
+        guard let journey = dueJourney(at: time) else { return }
+        let legs = journey.option.legs
+        show(TripEnds(from: legs[0].origin.id, to: legs[legs.count - 1].destination.id), at: time)
+        follow(journey.option, at: time)
     }
 
     public mutating func follow(_ option: Option, at time: Date) {
@@ -266,11 +306,13 @@ public struct CommuteState: Sendable {
         ride = Ride(following: option, nearby: nearby, realtime: realtime)
         if isAboard { boarding = Boarding(.aboard) }
         nearby = nil
+        going = nil
         choice = Choice(ride, at: time)
     }
 
     public mutating func endRide(at time: Date) {
         ride = nil
+        going = nil
         choice = Choice(nil, at: time)
     }
 
@@ -322,6 +364,10 @@ public struct CommuteState: Sendable {
             if isTooLate(outlook, from: position) { tooLate.append(outlook) } else { upcoming.append(outlook) }
         }
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
+        if going != nil, search == nil {
+            going = nil
+            if let best = bestOption(at: time) { follow(best, at: time) }
+        }
     }
 
     /// A Search covers an hour more than the list, so it's repeated hourly rather than every minute.
