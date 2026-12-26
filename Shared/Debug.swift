@@ -40,7 +40,6 @@ enum Debug {
 
     static func phase(_ name: String, isOnScreen: Bool) {
         note("app", name)
-        guard Demo.requested == nil else { return }
         UserDefaults.standard.set(isOnScreen, forKey: onScreenKey)
     }
 
