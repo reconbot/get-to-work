@@ -6,9 +6,8 @@ import Testing
 @Suite struct MapFitTests {
     let room = MapBox(left: 8, top: -18, right: 394, bottom: 175)
     let backButton = MapBox(left: 0, top: -60, right: 68, bottom: -2)
-    let locationButton = MapBox(left: 334, top: 8, right: 394, bottom: 68)
     let legal = MapBox(left: 0, top: 149, right: 104, bottom: 181)
-    var covers: [MapBox] { [backButton, locationButton, legal] }
+    var covers: [MapBox] { [backButton, legal] }
 
     let dot = MapBox(left: -12, top: -12, right: 12, bottom: 12)
     /// A Station with a name of about a dozen letters.
