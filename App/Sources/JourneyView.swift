@@ -32,15 +32,13 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing)
-                    .safeAreaPadding(.bottom, isOpen ? openHeight : closedHeight)
-                    // The map animates to its new frame itself, which needs the final size straight away.
-                    .animation(nil, value: isOpen)
-                    .animation(nil, value: unfolded)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
-                    // Only while it's in view, so VoiceOver doesn't read what's off the screen.
-                    if isOpen || height > closedHeight { steps }
+                    // Always there, or they'd fade in place while the panel slides away from them.
+                    steps
+                        .opacity(isOpen || height > closedHeight ? 1 : 0)
+                        .accessibilityHidden(!isOpen && height <= closedHeight)
                 }
                 .frame(height: height, alignment: .top)
                 .frame(maxWidth: .infinity)
