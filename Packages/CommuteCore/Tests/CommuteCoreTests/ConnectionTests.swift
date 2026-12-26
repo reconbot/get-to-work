@@ -182,4 +182,17 @@ private extension DateFormatter {
         city.train("B", 9, 41, (City.main, 0), (City.pine, 6))
         #expect(city.found.isEmpty)
     }
+
+    @Test func twoAnswersForOneDepartureLeaveTheSimpler() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 5))
+        city.train("B", 8, 10, (City.main, 0), (City.pine, 12))
+        // Changing twice gets you in 2 min sooner, which isn't worth it.
+        city.train("C", 8, 10, (City.main, 0), (City.oak, 3))
+        city.train("B", 8, 17, (City.oak, 0), (City.pine, 3))
+        #expect(city.found == ["8:00 A, 8:10 B > 8:22"])
+        // Four is.
+        city.calls[3].stops[1].minute = 1
+        #expect(city.found == ["8:00 A, 8:10 C, 8:17 B > 8:18"])
+    }
 }
