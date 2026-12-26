@@ -5,11 +5,9 @@ import SwiftUI
 struct BoardView: View {
     let commute: Commute
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "stations") ? .destination : nil
+    @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "search") ? .destination : UserDefaults.standard.bool(forKey: "from") ? .origin : nil
     /// The Journey on screen: the Ride's, or a preview of another.
     @State private var viewing: Option?
-    /// "Go home" is still finding the Train to open.
-    @State private var opensRide = false
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
@@ -21,8 +19,8 @@ struct BoardView: View {
     private struct Listing: Equatable { let start: Date?, ends: TripEnds }
     private var listing: Listing { Listing(start: commute.plannedStart, ends: commute.ends) }
 
-    enum TripEnd: String, Identifiable {
-        case origin = "From", destination = "To"
+    enum TripEnd: Identifiable {
+        case origin, destination
         var id: Self { self }
     }
 
@@ -43,13 +41,8 @@ struct BoardView: View {
             // Ended, or another Train took its place.
             if viewing == old, new == nil || commute.recentSwitch != nil { viewing = new }
         }
-        .onChange(of: commute.going) { _, going in
-            guard opensRide, going == nil else { return }
-            opensRide = false
-            viewing = commute.ride?.option
-        }
         .sheet(item: $picking) { end in
-            StationPicker(title: end.rawValue, schedule: commute.schedule) { pick($0, for: end) }
+            SpotPicker(commute: commute, isStart: end == .origin) { end == .origin ? commute.start(from: $0) : commute.go(to: $0) }
         }
         .sheet(isPresented: $picksStart) {
             StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { start in
@@ -60,6 +53,8 @@ struct BoardView: View {
         .onChange(of: listing) { scroll.scrollTo(edge: .top) }
         // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
+            if let station = UserDefaults.standard.string(forKey: "pick") { commute.go(to: .station(station)) }
+            if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
             if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
@@ -100,7 +95,7 @@ struct BoardView: View {
         .background(palette.ground)
         .tint(palette.line("Harlem"))
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let ride = commute.ride { banner(ride) } else if commute.knowsHomeAndWork { goButtons }
+            if let ride = commute.ride { banner(ride) }
         }
     }
 
@@ -131,23 +126,12 @@ struct BoardView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Button { picking = .destination } label: {
-                        Text(commute.destinationLine).font(.helvetica(28, bold: true)).frame(minHeight: 36)
-                    }
-                    .accessibilityAddTraits(.isHeader)
-                    Button { picking = .origin } label: {
-                        Text(commute.originLine).font(.helvetica(17)).foregroundStyle(palette.faint).frame(minHeight: 32)
-                    }
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                Spacer(minLength: 0)
+                bar
                 round("Home and work", "house") { showsPlaces = true }
-                round("Swap stations", "arrow.up.arrow.down") { withAnimation { commute.swap() } }
             }
+            from
             // Beside the chips the freshness wraps to two lines; large type needs a line of its own.
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
@@ -172,6 +156,69 @@ struct BoardView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    /// Where the list goes. It holds the app's guess until you pick something else.
+    private var bar: some View {
+        let words = commute.destination.map(commute.words)
+        return HStack(spacing: 0) {
+            Button { picking = .destination } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").fontWeight(.bold)
+                    if let words {
+                        Text(words.name).font(.helvetica(21, bold: true)).layoutPriority(1)
+                        Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
+                    } else {
+                        Text("Where to?").font(.helvetica(19)).foregroundStyle(palette.faint)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.leading, 16)
+                .frame(minHeight: 52)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel(words.map { "To \($0.name), \($0.detail)" } ?? "Where to?")
+            .accessibilityHint("Searches for a destination")
+            if commute.destinationPick != nil, let spot = commute.destination {
+                if case .place = spot {} else { StarButton(commute: commute, spot: spot) }
+                clear("Go back to the usual destination") { commute.go(to: nil) }
+            }
+        }
+        .padding(.trailing, 6)
+        .overlay { Capsule().strokeBorder(palette.text, lineWidth: 3).allowsHitTesting(false) }
+    }
+
+    private var from: some View {
+        HStack(spacing: 0) {
+            Button { picking = .origin } label: {
+                HStack(spacing: 6) {
+                    Text("From \(commute.origin.map { commute.words(for: $0).name } ?? "…")").font(.helvetica(17))
+                    if commute.startPick == nil { Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)) }
+                }
+                .foregroundStyle(commute.startPick == nil ? palette.faint : palette.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .accessibilityHint("Picks another start")
+            if commute.startPick != nil { clear("Start from where you are") { commute.start(from: nil) } }
+            Spacer(minLength: 8)
+            Button { withAnimation { commute.swap() } } label: {
+                Image(systemName: "arrow.up.arrow.down").font(.system(size: 18, weight: .bold)).frame(width: 48, height: 44).contentShape(.rect)
+            }
+            .accessibilityLabel("Swap start and destination")
+        }
+        .padding(.leading, 4)
+    }
+
+    private func clear(_ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(palette.faint).frame(width: 40, height: 44).contentShape(.rect)
+        }
+        .accessibilityLabel(name)
     }
 
     private func listTomorrow() { list { if !commute.isPlanningTomorrow { commute.planTomorrow() } } }
@@ -201,10 +248,6 @@ struct BoardView: View {
                 .background(isOn ? palette.text : palette.chip, in: .capsule)
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func pick(_ station: Station.ID, for end: TripEnd) {
-        commute.choose(end == .origin ? commute.ends.picking(origin: station) : commute.ends.picking(destination: station))
     }
 
     /// Drawn like the map's sign for changing trains.
@@ -292,29 +335,6 @@ struct BoardView: View {
         case .goNow, .later:
             Button { withAnimation { commute.select(option) } } label: { train }.buttonStyle(.plain).accessibilityHint("Makes this train the large one")
         }
-    }
-
-    /// The way the list is going comes filled in.
-    private var goButtons: some View {
-        HStack(spacing: 8) {
-            ForEach([Places.Kind.home, .work]) { kind in
-                Button { go(to: kind) } label: {
-                    if commute.going == kind { ProgressView().accessibilityLabel("Looking for trains") } else { Text(kind.goWords) }
-                }
-                .buttonStyle(WideButtonStyle(kind: commute.ends.destination == commute.places[kind]?.station ? .main : .second, height: 46))
-                .accessibilityHint("Starts a journey on the train that gets in first")
-            }
-        }
-        .disabled(commute.going != nil)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(palette.ground)
-        .overlay(alignment: .top) { palette.text.frame(height: 3) }
-    }
-
-    private func go(to kind: Places.Kind) {
-        commute.go(to: kind)
-        if let ride = commute.ride { viewing = ride.option } else { opensRide = commute.going != nil }
     }
 
     private func banner(_ ride: Ride) -> some View {

@@ -71,12 +71,4 @@ import Testing
         #expect(!String(decoding: saved, as: UTF8.self).contains("standIn"))
         #expect(try JSONDecoder().decode(Places.self, from: saved).usualTrip == Trip(from: "80", to: "1"))
     }
-
-    @Test func pickingTheOtherEndSwapsThem() {
-        let ends = TripEnds(usualTrip)
-        #expect(ends.picking(origin: "80") == TripEnds(from: "80", to: "1"))
-        #expect(ends.picking(origin: "1") == ends.reversed && ends.picking(destination: "74") == ends.reversed)
-        #expect(TripEnds(from: nil, to: "1").picking(origin: "80").trip == Trip(from: "80", to: "1"))
-        #expect(TripEnds(from: nil, to: "1").picking(origin: "1") == TripEnds(from: "1", to: nil))
-    }
 }

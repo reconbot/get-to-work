@@ -55,7 +55,7 @@ struct WatchTrainRow: View {
     }
 
     /// "home 6:32".
-    private var arrival: String { "\(plan.finish?.kind.rawValue ?? "arrives") \(plan.arrival.time)" }
+    private var arrival: String { "\(plan.finish?.kind?.rawValue ?? "arrives") \(plan.arrival.time)" }
 
     @ViewBuilder private var details: some View {
         let leaveBy = plan.leaveBy.map { "Leave by \($0.time)" }

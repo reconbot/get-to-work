@@ -46,7 +46,9 @@ final class WatchLink: NSObject {
     }
 
     func send(_ places: Places) {
-        var places = places
+        var places = places.kept
+        // Nothing on the Watch shows them yet.
+        places.saved = []
         // The Watch draws no map, and a context has a size limit.
         for kind in Places.Kind.allCases {
             guard let walk = places[kind]?.walk else { continue }

@@ -170,8 +170,8 @@ struct JourneyView: View {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     if passed.isEmpty, let start, let leaveBy = plan.leaveBy {
-                        LineRow(mark: StopMark(kind: .place(start.kind)), above: .none, below: .walk) {
-                            entry("Leave \(start.kind.rawValue) by", leaveBy, isMain: true)
+                        LineRow(mark: StopMark(kind: .place(start.symbol)), above: .none, below: .walk) {
+                            entry("Leave \(start.nameInSentence) by", leaveBy, isMain: true)
                         }
                         walk(start.place.walk, to: ride.option.legs[0].origin.name)
                     }
@@ -184,9 +184,9 @@ struct JourneyView: View {
                     trainRow
                     ahead(Array(stations.dropFirst(passed.count)), startsLine: passed.isEmpty)
                     if let finish = plan.finish, !isElsewhere {
-                        walk(finish.place.walk, to: finish.kind.rawValue)
-                        LineRow(mark: StopMark(kind: .place(finish.kind)), above: .walk, below: .none) {
-                            entry(finish.kind.name, plan.arrival, isMain: true)
+                        walk(finish.place.walk, to: finish.nameInSentence)
+                        LineRow(mark: StopMark(kind: .place(finish.symbol)), above: .walk, below: .none) {
+                            entry(finish.name, plan.arrival, isMain: true)
                         }
                     }
                 }

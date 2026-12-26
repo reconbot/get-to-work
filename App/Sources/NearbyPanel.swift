@@ -17,7 +17,7 @@ struct NearbyPanel: View {
                 RowChevron(opens: true)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("\(plan.finish?.kind.name ?? "Arrives") \(plan.arrival.time)", tightenedBy: 1.5)
+                Text("\(plan.finish?.name ?? "Arrives") \(plan.arrival.time)", tightenedBy: 1.5)
                     .font(.helvetica(42, bold: true))
                 Spacer(minLength: 8)
                 if plan.finish != nil { Text("\(last.name) \(plan.trainArrival.time)").font(.helvetica(16, bold: true)) }

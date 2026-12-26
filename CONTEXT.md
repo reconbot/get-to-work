@@ -19,12 +19,8 @@ The pair of Stations, origin and destination, that an answer is about.
 _Avoid_: Route, journey, commute
 
 **Usual Trip**:
-The Trip shown first: from home's Station to work's, or its reverse when you start nearer work. Until you set them, work is Grand Central and home is the Stand-in.
+The Trip shown until you pick a Spot to go to: from home's Station to work's, or its reverse when you start nearer work. Until you set them, work is Grand Central and home is the Stand-in.
 _Avoid_: Default trip, default commute
-
-**Way**:
-A pair of Stations, one near home and one near work, suggested from the two addresses. The one you pick makes the Usual Trip, and stays until you change it.
-_Avoid_: Route, suggestion, commute
 
 **Sighting**:
 Which end of the Usual Trip you were last nearer to, and when. The widget starts from there for two hours, then goes by the time of day.
@@ -89,8 +85,12 @@ _Avoid_: Search, future mode
 ### Door to door
 
 **Place**:
-Home or work: an address, and the Station you use for it.
+Home, work or an address you searched for, and the Station you use for it.
 _Avoid_: Location, address
+
+**Spot**:
+Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by where you are. A star saves one. On screen it's a "destination", or "From".
+_Avoid_: Location, stop, favorite
 
 **Walk**:
 The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.

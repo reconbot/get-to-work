@@ -111,8 +111,8 @@ struct WatchRideView: View {
                 LineRow(above: .walk, below: .walk) {
                     Text(finish.place.walk.line).font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8)
                 }
-                LineRow(mark: StopMark(kind: .place(finish.kind)), above: .walk, below: .none) {
-                    entry(finish.kind.name, plan.arrival, isMain: true)
+                LineRow(mark: StopMark(kind: .place(finish.symbol)), above: .walk, below: .none) {
+                    entry(finish.name, plan.arrival, isMain: true)
                 }
             }
         }

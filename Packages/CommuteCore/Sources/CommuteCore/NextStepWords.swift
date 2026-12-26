@@ -39,9 +39,9 @@ public struct NextStepWords: Sendable, Hashable {
         var number = count.map { ("\($0)", "min") } ?? (minutes < 1 ? "Now" : step.date.time, "")
         let last = legs[legs.count - 1].destination.name
         // The last Station's own time, when the end of the Journey is further on.
-        let end = plan.finish.map { "\($0.kind.rawValue)\u{a0}\(plan.arrival.time)" }
+        let end = plan.finish.map { "\($0.nameInSentence)\u{a0}\(plan.arrival.time)" }
         let endTime = if let finish = plan.finish {
-            Time(name: finish.kind.name, date: plan.arrival, detail: "\(last) \(plan.trainArrival.time)")
+            Time(name: finish.name, date: plan.arrival, detail: "\(last) \(plan.trainArrival.time)")
         } else {
             Time(name: last, date: plan.trainArrival, detail: plan.trainArrival.countdown(from: now))
         }
@@ -65,10 +65,10 @@ public struct NextStepWords: Sendable, Hashable {
             times = []
             sentence = detail
         case .leave(let start):
-            title = lead("Leave \(start.rawValue)")
+            title = lead("Leave \(start.nameInSentence)")
             detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
-            times = [Time(name: "Leave \(start.rawValue)", date: step.date, detail: countdown), endTime]
-            sentence = "Leave \(start.rawValue) by \(step.date.clock), \(countdown)"
+            times = [Time(name: "Leave \(start.nameInSentence)", date: step.date, detail: countdown), endTime]
+            sentence = "Leave \(start.nameInSentence) by \(step.date.clock), \(countdown)"
         case .board(let leg):
             let origin = legs[leg].origin.name, track = outlook.trackWords(leg: leg)
             title = lead(leg > 0 ? "Next train" : legs[leg].isBus ? "Bus leaves" : "Train leaves")
@@ -100,19 +100,19 @@ public struct NextStepWords: Sendable, Hashable {
                 title = isNext ? (isLast ? "Get off next" : "Change next") : "To \(station)"
                 detail = (["\(isNext ? station : "Arrives") \(step.date.time)", isLast ? end : nil].compactMap(\.self)).joined(separator: ", ")
                 if isLast {
-                    times = [first] + (plan.finish.map { [Time(name: $0.kind.name, date: plan.arrival, detail: $0.place.walk.line)] } ?? [])
+                    times = [first] + (plan.finish.map { [Time(name: $0.name, date: plan.arrival, detail: $0.place.walk.line)] } ?? [])
                 } else {
                     times = [first, endTime]
                 }
                 sentence = isNext ? "Get off at the next stop, \(nextName)" : "\(ahead.count) stops left, next is \(nextName)"
             }
         case .walk(let finish) where !isElsewhere:
-            title = "Walk to \(finish.rawValue)"
+            title = "Walk to \(finish.nameInSentence)"
             detail = "\(finish.name) at \(step.date.time)"
             times = [endTime]
-            sentence = plan.finish.map { "\($0.place.walk.line) to \(finish.rawValue)" } ?? "Arrived"
+            sentence = plan.finish.map { "\($0.place.walk.line) to \(finish.nameInSentence)" } ?? "Arrived"
         case .arrived where !isElsewhere:
-            title = "Arrived at \(plan.finish?.kind.rawValue ?? last)"
+            title = "Arrived at \(plan.finish?.nameInSentence ?? last)"
             number = (plan.arrival.time, "")
             detail = "You're there"
             times = [endTime]

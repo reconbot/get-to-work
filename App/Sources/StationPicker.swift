@@ -11,9 +11,7 @@ struct StationPicker: View {
     @Environment(\.dismiss) private var dismiss
 
     private var matches: [Station] {
-        schedule.stations
-            .filter { search.isEmpty || $0.name.localizedStandardContains(search) }
-            .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+        schedule.stations(named: search)
     }
 
     var body: some View {
@@ -39,9 +37,15 @@ struct StationPicker: View {
         .task { lines = schedule.linesByStation() }
     }
 
-    /// "Metro-North", or "Subway: 4, 5, 6", as several of its Stations share a name.
     private func detail(_ station: Station) -> String {
-        guard station.system == .subway, let lines = lines[station.id] else { return station.system.name }
-        return "\(station.system.name): \(lines.joined(separator: ", "))"
+        station.detail(lines: lines)
+    }
+}
+
+extension Station {
+    /// "Metro-North", or "Subway: 4, 5, 6", as several of its Stations share a name.
+    func detail(lines: [ID: [String]]) -> String {
+        guard system == .subway, let lines = lines[id] else { return system.name }
+        return "\(system.name): \(lines.joined(separator: ", "))"
     }
 }

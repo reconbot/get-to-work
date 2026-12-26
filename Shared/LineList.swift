@@ -38,7 +38,10 @@ extension View {
 
 /// A stop on the line: a Train in the list, a Station in a Journey.
 struct StopMark: View {
-    enum Kind { case goNow, next, minor, past, canceled, train, place(Places.Kind) }
+    enum Kind { case goNow, next, minor, past, canceled, train
+        /// By its symbol.
+        case place(String)
+    }
     let kind: Kind
     var line = "Harlem"
     @Environment(\.palette) private var palette
@@ -61,8 +64,8 @@ struct StopMark: View {
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
                 .background { Circle().fill(palette.line(line)).stroke(palette.ring, lineWidth: 4) }
-        case .place(let place):
-            Image(systemName: place.symbol)
+        case .place(let symbol):
+            Image(systemName: symbol)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.ground)
                 .frame(width: 28, height: 28)

@@ -11,12 +11,13 @@ Get to Work has no accounts, ads, analytics or tracking. Your addresses, your lo
 The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
 
 - **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
+- **Your destinations**: the stations, places and addresses you star, with where each is and its station, and the last three stations you picked. An address you go to without starring it isn't saved.
 - **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
 - **Your reminders to leave**: the days you go to work and home, and when you want to be there by.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app and its widget did, including when they used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 
-**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves a position only if you set home or work with "Use where I am now".
+**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves your position only if you set home or work with "Use where I am now".
 
 **Contacts.** If you choose an address from Contacts, Apple's contact picker gives the app only the address you pick. The app can't read the rest of your contacts.
 
@@ -29,7 +30,7 @@ Any service on the internet sees the internet (IP) address a request comes from,
 | Service | What it's sent | Why |
 | --- | --- | --- |
 | **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad and for each group of subway lines, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
-| **Apple Maps** | The address you search for or pick from Contacts; your position, when you tap "Use where I am now"; the positions of home, work and their stations; and the area of any map you open. | Finding addresses, measuring walks and drawing maps |
+| **Apple Maps** | What you type when you search for an address or destination, or the address you pick from Contacts; your position, when you tap "Use where I am now"; the positions of home, work and any address you go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
 | **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
 
 A copy of the app built from the public source code may get train data straight from the MTA instead of from our server. The MTA is sent nothing more than our server would be.
@@ -49,7 +50,8 @@ We use these only to fix and improve the app.
 ## Your choices
 
 - **Location**: turn it off under **Settings → Privacy & Security → Location Services**. You can still pick stations and search for addresses by hand.
-- **Home and work**: remove either one in the app, under **Home and work**. Without them, Apple Maps isn't asked for walks.
+- **Home and work**: remove either one in the app, under **Home and work**. Without them, Apple Maps is asked for a walk only when you pick an address.
+- **Saved destinations**: tap the star again to remove one.
 - **Logs and crash reports**: clear them under **Home and work → Debug → Clear logs**.
 - **Everything**: delete the app from your iPhone and Watch, and what it saved there goes too. Backups keep their copy until they're replaced or deleted.
 
