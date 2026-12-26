@@ -123,7 +123,7 @@ extension Umbrella {
 extension JourneyAlert {
     func words(for ride: Ride, realtime: Realtime?, places: Places) -> (title: String, body: String) {
         let train = ride.option.legs[leg]
-        let name = "\(train.departure.clock) to \(train.headsign)"
+        let name = train.name(at: train.departure.clock)
         switch kind {
         case .leave(_, isCanceled: true):
             return ("Your train is canceled", "The \(name) isn't running. Open the app for the next one.")
@@ -135,7 +135,9 @@ extension JourneyAlert {
             let arrival = ride.expected(train.calls[train.calls.count - 1], leg: leg).arrival.clock
             guard leg + 1 < ride.option.legs.count else { return ("\(train.destination.name) is next", "Get off at \(arrival).") }
             let next = ride.option.legs[leg + 1]
-            return ("\(train.destination.name) is next", "Change there at \(arrival) to the \(next.departure.clock) to \(next.headsign).")
+            let onward = next.name(at: next.departure.clock)
+            return ("\(train.destination.name) is next", next.walk == nil
+                ? "Change there at \(arrival) to the \(onward)." : "Get off at \(arrival) and walk to \(next.origin.name) for the \(onward).")
         case .switched(let change):
             let leaveBy = leg == 0 ? Plan(ride, realtime: realtime, places: places).leaveBy : nil
             let then = leaveBy.map { $0 > .now ? "Leave by \($0.clock)." : "Go now." } ?? "It leaves \(train.origin.name)."
@@ -159,9 +161,14 @@ extension Places.Kind {
     var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
 }
 
-/// "Harlem line", or "Harlem line, change at Stamford".
-func lineName(_ line: String, change: Station?) -> String {
-    "\(line) line" + (change.map { ", change at \($0.name)" } ?? "")
+/// "Harlem line", "Babylon Branch" or "4 train", then where you'd change: ", change at Stamford".
+func lineName(_ line: String, system: System, change: Station?) -> String {
+    let name = switch system {
+    case .metroNorth: "\(line) line"
+    case .lirr: line
+    case .subway: "\(line) train"
+    }
+    return name + (change.map { ", change at \($0.name)" } ?? "")
 }
 
 extension Outlook {

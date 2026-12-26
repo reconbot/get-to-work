@@ -61,7 +61,7 @@ public struct NextStepWords: Sendable, Hashable {
         case _ where canceled != nil:
             title = "Pick another train"
             number = ("✕", "")
-            detail = canceled.map { "The \($0.departure.time) to \($0.headsign)" } ?? ""
+            detail = canceled.map { "The \($0.name(at: $0.departure.time))" } ?? ""
             times = []
             sentence = detail
         case .leave(let start):
@@ -75,7 +75,8 @@ public struct NextStepWords: Sendable, Hashable {
             detail = (["The \(step.date.time) from \(origin)", track].compactMap(\.self)).joined(separator: ", ")
             times = [Time(name: leg > 0 ? "Next train leaves" : legs[leg].isBus ? "Bus leaves" : "Train leaves", date: step.date, detail: countdown), endTime]
             if leg > 0 {
-                sentence = "Change at \(origin) to the \(legs[leg].departure.clock) to \(legs[leg].headsign)"
+                let next = legs[leg].name(at: legs[leg].departure.clock)
+                sentence = legs[leg].walk == nil ? "Change at \(origin) to the \(next)" : "Walk to \(origin) for the \(next)"
             } else {
                 var leaves = "Leaves \(origin) \(countdown)"
                 if case .posted(let name) = outlook.legs[0].track { leaves += ", track \(name)" }

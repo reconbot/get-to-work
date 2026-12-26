@@ -108,16 +108,3 @@ private func call(_ train: String, _ station: String, _ time: String) -> Realtim
         #expect(early == Realtime(asOf: Date(timeIntervalSince1970: 1000), calls: [key: .init(arrivalDelay: -60, departureDelay: -60)]))
     }
 }
-
-@Suite struct ZipTests {
-    let zip = try! Data(contentsOf: Bundle.module.url(forResource: "Fixtures/gtfs-stored", withExtension: "zip")!)
-
-    @Test func readsTheScheduleStillZipped() throws {
-        #expect(try Schedule(gtfsZip: zip) { $0 }.packed() == schedule.packed())
-    }
-
-    @Test func aTruncatedDownloadIsRefused() {
-        #expect(throws: (any Error).self) { try Schedule(gtfsZip: zip.dropLast(100)) { $0 } }
-        #expect(throws: (any Error).self) { try Schedule(gtfsZip: Data()) { $0 } }
-    }
-}

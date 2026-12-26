@@ -42,7 +42,7 @@ struct BoardView: View {
             if viewing == old, new == nil || commute.recentSwitch != nil { viewing = new }
         }
         .sheet(item: $picking) { end in
-            StationPicker(title: end.rawValue, stations: commute.schedule.stations) { pick($0, for: end) }
+            StationPicker(title: end.rawValue, schedule: commute.schedule) { pick($0, for: end) }
         }
         .sheet(isPresented: $picksStart) {
             StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { start in
@@ -247,7 +247,7 @@ struct BoardView: View {
 
     private var empty: some View {
         ContentUnavailableView(commute.plannedStart == nil ? "No trains today or tomorrow" : "No trains that day or the next", systemImage: "tram",
-                               description: Text("The app looks for direct trains and trips with one change."))
+                               description: Text("The app looks for direct trains and trips with changes."))
     }
 
     private func nearbyPanel(_ ride: Ride) -> some View {

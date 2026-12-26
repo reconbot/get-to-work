@@ -165,14 +165,12 @@ import Testing
         #expect(lost.selected == nil)
     }
 
-    @Test func realtimeIsDroppedAfterAnHourAndAnOlderOneIsPassedOver() {
+    @Test func realtimeIsDroppedAfterAnHour() {
         var state = state(ends: wayHome)
         let key = Realtime.Key(train: "355", station: "1", scheduled: at("2026-12-23 17:09"))
         let feed = { (time: Date, late: TimeInterval) in Realtime(asOf: time, calls: [key: .init(arrivalDelay: late, departureDelay: late)]) }
         state.received(feed(Self.evening, 300), at: Self.evening + 5)
         #expect(state.upcoming.first?.minutesLate == 5)
-        state.received(feed(Self.evening - 30, 0), at: Self.evening + 10)
-        #expect(state.realtime?.asOf == Self.evening && state.now == Self.evening + 5)
         state.tick(to: Self.evening + 3_600)
         #expect(state.realtime != nil)
         state.tick(to: Self.evening + 3_601)

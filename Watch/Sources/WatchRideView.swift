@@ -123,7 +123,8 @@ struct WatchRideView: View {
     @ViewBuilder private func row(_ stop: RideStop, above: LineTrack, below: LineTrack) -> some View {
         if stop.kind == .board, stop.leg > 0 {
             LineRow(mark: StopMark(kind: .goNow), above: above, below: below) {
-                entry("Change to the \(ride.option.legs[stop.leg].departure.time)", stop.time, isMain: true)
+                let leg = ride.option.legs[stop.leg]
+                entry(leg.system == .subway ? "Change to the \(leg.line) train" : "Change to the \(leg.departure.time)", stop.time, isMain: true)
             }
         } else {
             LineRow(mark: StopMark(kind: stop.kind == .pass ? .minor : .next), above: above, below: below) {
