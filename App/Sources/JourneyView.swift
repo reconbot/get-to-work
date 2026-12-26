@@ -123,14 +123,8 @@ struct JourneyView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if isElsewhere {
-                    Text("You're not on this train, just following it.")
-                        .font(.helvetica(15, bold: true))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.chip, in: .rect(cornerRadius: 10))
-                }
+                if isFollowing, let change = commute.recentSwitch { note("\(change.words), so this is your train now.") }
+                if isElsewhere { note("You're not on this train, just following it.") }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
             .multilineTextAlignment(.leading)
@@ -147,6 +141,15 @@ struct JourneyView: View {
             .onEnded { value in
                 if abs(value.predictedEndTranslation.height) > 60 { isOpen = value.predictedEndTranslation.height < 0 }
             })
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words)
+            .font(.helvetica(15, bold: true))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.chip, in: .rect(cornerRadius: 10))
     }
 
     /// The Train you're on, or the next one you'll board.

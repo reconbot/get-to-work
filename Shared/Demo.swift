@@ -7,7 +7,8 @@ enum Demo: String {
 
     static var requested: Demo? { UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init) }
 
-    private static var isCanceled: Bool { UserDefaults.standard.bool(forKey: "canceled") }
+    private static var isCanceled: Bool { UserDefaults.standard.bool(forKey: "canceled") || isSwitched }
+    private static var isSwitched: Bool { UserDefaults.standard.bool(forKey: "switched") }
 
     private static let toWork = Trip(from: "27", to: Station.grandCentral)
 
@@ -43,7 +44,7 @@ enum Demo: String {
     }
 
     /// What the app starts with. The other launch arguments change one thing each: `-stale`, `-elsewhere`,
-    /// `-later`, `-canceled`.
+    /// `-later`, `-canceled`, and `-switched`, where the app has taken the next Train in its place.
     @MainActor func opening(in schedule: Schedule) -> (CommuteState, Forecasts, FeedCheck?) {
         let (now, ends, ride, realtime) = moment(in: schedule)
         let isStale = UserDefaults.standard.bool(forKey: "stale")
@@ -52,6 +53,11 @@ enum Demo: String {
         let presence: Boarding.Presence? = self == .riding && !Self.isCanceled ? (UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) : nil
         var state = CommuteState(schedule: schedule, realtime: realtime, places: self == .start ? Places() : Self.places(in: schedule), ends: ends,
                                  ride: self == .nearby ? nil : ride, presence: presence, nearby: self == .nearby ? ride : nil, at: now)
+        if Self.isSwitched, let ride, let realtime {
+            state = CommuteState(schedule: schedule, places: state.places, ends: ends, at: now)
+            state.follow(ride.option, at: now)
+            state.received(realtime, at: now)
+        }
         if self == .ahead { state.plan(from: state.suggestedStart, at: now) }
         return (state, forecasts(from: now), isStale ? FeedCheck(at: now, newest: realtime?.asOf) : nil)
     }

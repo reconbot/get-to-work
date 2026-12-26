@@ -8,6 +8,8 @@ public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
         case track(String, isChange: Bool)
         /// You get off at the next Station, to change Trains or for good.
         case nextStop
+        /// Another Train has taken the place of one you can't make.
+        case switched(Switch)
     }
 
     public let kind: Kind
@@ -20,6 +22,7 @@ public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
         case .leave: "leave"
         case .track: "track-\(leg)"
         case .nextStop: "stop-\(leg)"
+        case .switched: "switched"
         }
     }
 }
@@ -49,8 +52,8 @@ public struct AlertPlan: Sendable, Hashable, Codable {
     /// Those still to go off.
     public func ahead(of now: Date) -> [JourneyAlert] { planned.values.filter { $0.at > now } }
 
-    /// `position` is where you are now, if that's known well.
-    public mutating func update(_ ride: Ride?, realtime: Realtime?, places: Places, position: Coordinate?, at now: Date) -> Changes {
+    /// `position` is where you are now, if that's known well. `switched` is set when `ride` took another's place.
+    public mutating func update(_ ride: Ride?, switched: Switch? = nil, realtime: Realtime?, places: Places, position: Coordinate?, at now: Date) -> Changes {
         var changes = Changes()
         if ride?.option.id != option {
             changes.remove = planned.keys.sorted()
@@ -58,6 +61,7 @@ public struct AlertPlan: Sendable, Hashable, Codable {
             option = ride?.option.id
             // You're looking at the Track as you choose the Train.
             if let ride { _ = newTracks(Outlook(ride.option, realtime: realtime), at: now) }
+            if let switched { changes.add.append(JourneyAlert(kind: .switched(switched), leg: switched.leg, at: now)) }
         }
         guard let ride else { return changes }
 

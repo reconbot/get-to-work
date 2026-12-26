@@ -1,6 +1,6 @@
 # 9. A Journey outlives its Trains
 
-**Status:** accepted, not built yet. Until it is, a `Ride` in the code never changes Trains.
+**Status:** accepted. The app switches Trains itself while it runs. Still to come: starting on a schedule, watching from the server, and Journeys over several Systems.
 
 A Journey is you getting somewhere. You start one by hand, or it starts on a schedule, as going to work and going home do. The Trains and where you start are flexible, so they belong to the Journey and not the other way round. A map app can plan the trip; this one also knows when the Trains leave, and reminds you when to.
 
@@ -9,6 +9,8 @@ The app grew the opposite way: you followed a Train, and "End journey" stopped f
 When you can't make your Ride, **the app switches to the next one itself and sends an Alert** with the new Leave-by time. The alternatives were to suggest it and wait for a tap, or only to warn. Both leave the reminders on a Train you can't catch while the phone is in your pocket.
 
 It switches only when it knows: the Train is canceled or Out of reach, it left and you're not Aboard, or you can't make a change. In a tunnel, or with no position, it can't tell, and the Ride stays. A Ride you picked yourself is replaced too. A missed change replaces only what's left of the Ride, since you're still on the first Train.
+
+The next Ride is the one that gets in first, of those that leave after the one you can't make and that you have time to walk to. You've missed a Train only if you're standing or walking near where it starts: further off, you may be on an earlier one, or meeting someone off yours. A second Train counts as missed only once the Realtime Feed has it, since it may wait for the first. A Train you chose too late to walk to stays until it leaves.
 
 **Our server watches the Trains as well**, because iOS can stop the app. The two know different things:
 

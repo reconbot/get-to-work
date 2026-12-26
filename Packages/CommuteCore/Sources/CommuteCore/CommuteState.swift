@@ -53,6 +53,7 @@ public struct CommuteState: Sendable {
     private var settlesUntil = Date.distantPast
     /// The last good position, for whether you're already on your way.
     private var lastFix: Fix?
+    private var checkedAt = Date.distantPast
 
     /// Coming back later than this, you want the next Train again and not the plan, or the one you selected.
     static let planLifetime: TimeInterval = 3_600
@@ -60,6 +61,8 @@ public struct CommuteState: Sendable {
     /// Outlasts a stop between Stations, or a tunnel.
     static let nearbyLifetime: TimeInterval = 300
     static let positionLifetime: TimeInterval = 600
+    /// In metres a second. Faster than this you're in something.
+    static let walkingPace = 3.0
 
     /// `ends` are the usual ones unless given.
     public init(schedule: Schedule, realtime: Realtime? = nil, places: Places = Places(), ends: TripEnds? = nil, ride: Ride? = nil,
@@ -82,6 +85,7 @@ public struct CommuteState: Sendable {
     public mutating func tick(to time: Date) {
         now = time
         endFinishedRide()
+        switchRide(at: time)
         refresh(at: time)
     }
 
@@ -92,6 +96,7 @@ public struct CommuteState: Sendable {
         ride?.update(from: latest)
         nearby?.update(from: latest)
         now = time
+        switchRide(at: time)
         refresh(at: time)
     }
 
@@ -152,6 +157,8 @@ public struct CommuteState: Sendable {
         }
         if let ride {
             observe(fix, on: ride)
+            // Fixes come every second, and what's next takes a search.
+            if time.timeIntervalSince(checkedAt) >= 15 { switchRide(at: time) }
             return
         }
         // Fixes come every second, and a Train doesn't change that fast.
@@ -259,6 +266,24 @@ public struct CommuteState: Sendable {
     private mutating func endFinishedRide() {
         if let ride, now > Plan(ride, realtime: realtime, places: places).arrival.addingTimeInterval(1_800) { self.ride = nil }
     }
+
+    /// Puts the next Train you can make in place of one you can't.
+    private mutating func switchRide(at time: Date) {
+        checkedAt = time
+        guard let ride, let choice, let (new, change) = switched(ride, chosenAt: choice.madeAt, at: time) else { return }
+        let presence = change.leg > 0 && change.reason != .missed ? presence : nil
+        self.ride = new
+        boarding = Boarding(presence)
+        self.choice = Choice(new, at: time, switched: change)
+    }
+
+    /// The Ride took another's place, until you're on the Train that's new.
+    public var recentSwitch: Switch? {
+        guard let ride, let change = choice?.switched, choice?.ride?.option == ride.option else { return nil }
+        return now < ride.expected(ride.option.legs[change.leg].calls[0], leg: change.leg).departure ? change : nil
+    }
+
+    var isMoving: Bool { lastFix?.speed ?? 0 > Self.walkingPace }
 
     private mutating func show(_ ends: TripEnds, at time: Date) {
         guard ends != self.ends else { return }

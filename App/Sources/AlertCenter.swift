@@ -12,6 +12,7 @@ final class AlertCenter: NSObject {
     private var plan: AlertPlan
     private var ride: Ride?
     private var realtime: Realtime?
+    private var places = Places()
     private static let planKey = "alertPlan"
 
     override init() {
@@ -19,10 +20,10 @@ final class AlertCenter: NSObject {
         super.init()
     }
 
-    func update(_ ride: Ride?, realtime: Realtime?, places: Places, position: Coordinate?) {
-        (self.ride, self.realtime) = (ride, realtime)
+    func update(_ ride: Ride?, switched: Switch?, realtime: Realtime?, places: Places, position: Coordinate?) {
+        (self.ride, self.realtime, self.places) = (ride, realtime, places)
         let old = plan
-        let changes = plan.update(ride, realtime: realtime, places: places, position: position, at: .now)
+        let changes = plan.update(ride, switched: switched, realtime: realtime, places: places, position: position, at: .now)
         guard plan != old else { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(plan), forKey: Self.planKey)
         if !changes.remove.isEmpty {
@@ -51,7 +52,7 @@ final class AlertCenter: NSObject {
     private func schedule(_ alert: JourneyAlert) {
         guard let ride else { return }
         let content = UNMutableNotificationContent()
-        (content.title, content.body) = alert.words(for: ride, realtime: realtime)
+        (content.title, content.body) = alert.words(for: ride, realtime: realtime, places: places)
         content.sound = .default
         let wait = alert.at.timeIntervalSinceNow
         let trigger = wait > 1 ? UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false) : nil

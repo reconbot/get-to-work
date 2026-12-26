@@ -98,6 +98,14 @@ public struct Ride: Sendable, Hashable, Codable {
     }
 }
 
+extension Ride {
+    /// Another Option whose first `legs` are those of `old`, with the delays they had.
+    init(_ option: Option, keeping legs: Int, of old: Ride) {
+        self.init(option)
+        for leg in 0..<legs { delays[leg] = old.delays[leg] }
+    }
+}
+
 extension Option.Leg {
     /// When the Schedule puts the Train at `position`, by the nearest point on the straight lines
     /// between its Stations, and which way it's going there, in metres east and north.

@@ -48,8 +48,10 @@ public struct Plan: Sendable, Hashable {
     public var arrival: Date { trainArrival.addingTimeInterval(finish?.place.walk.duration ?? 0) }
 }
 
-private extension Places {
-    func end(at station: Station.ID) -> Plan.End? {
+extension Places {
+    func place(at station: Station.ID) -> Place? { kind(at: station).flatMap { self[$0] } }
+
+    fileprivate func end(at station: Station.ID) -> Plan.End? {
         kind(at: station).flatMap { kind in self[kind].map { Plan.End(kind: kind, place: $0) } }
     }
 }

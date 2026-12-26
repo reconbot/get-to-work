@@ -49,6 +49,7 @@ settle=9 shoot "$phone" net.rbrtr.gettowork journey-map-light -demo riding -jour
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-stations-light -demo riding -journey YES -unfold YES
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-elsewhere-light -demo riding -journey YES -elsewhere YES
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-canceled-light -demo riding -journey YES -canceled YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding -journey YES -switched YES
 settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
@@ -92,6 +93,7 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stations -demo riding -page 1
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-elsewhere -demo riding -elsewhere YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-canceled -demo riding -canceled YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-switched -demo riding -switched YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-look -demo board -preview YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
