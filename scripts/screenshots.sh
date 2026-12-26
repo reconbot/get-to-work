@@ -57,6 +57,7 @@ settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -pre
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork routine-light -demo board -places YES -routine-screen YES
 settle=12 shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
+settle=12 shoot "$phone" net.rbrtr.gettowork ways-riskiest-light -demo board -places YES -ways YES -riskiest YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead

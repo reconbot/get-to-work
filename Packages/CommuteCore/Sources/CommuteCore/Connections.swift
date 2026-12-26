@@ -6,7 +6,7 @@ import Foundation
 /// found, so an Option turns up only if it gets in sooner than every one that leaves after it.
 extension Schedule {
     /// More than three changes is never the way to work.
-    private static let mostLegs = 4
+    static let mostLegs = 4
     /// An extra change has to save this many seconds.
     private static let worthAChange = 180
     /// A departure this long after the window may still make one inside it pointless.
@@ -45,7 +45,7 @@ extension Schedule {
 }
 
 /// Times are seconds since 1970, so that a Train from the day before can meet one of today's.
-private struct ConnectionSearch {
+struct ConnectionSearch {
     struct Leg { var ride: Schedule.Ride, dayStart: Int }
     struct Found { var departure, arrival: Int, legs: [Leg] }
 
@@ -57,7 +57,8 @@ private struct ConnectionSearch {
     private struct Ready { var time = Int.max, via = 0 }
 
     private let schedule: Schedule
-    private let origin, destination, legs: Int
+    private var origin: Int
+    private let destination, legs: Int
     /// The Runs of each Pattern, soonest first. They all take as long, so none overtakes another.
     private var runs: [[Run]]
     /// Every call at each Station, but for Patterns that aren't running.
@@ -146,6 +147,20 @@ private struct ConnectionSearch {
     /// Whether being at `station` by `time` can still beat what's known.
     private func isUseful(_ station: Int, at time: Int, round: Int) -> Bool {
         least[station] < .max && time + least[station] < arrivals[round][destination].time
+    }
+
+    /// When you'd get in from `station` on Trains leaving after `time`, or nil if none do.
+    mutating func soonestArrival(from station: Int, after time: Int) -> Int? {
+        origin = station
+        for round in arrivals.indices {
+            for station in arrivals[round].indices {
+                arrivals[round][station] = Arrival()
+                ready[round][station] = Ready()
+            }
+        }
+        search(from: time + 1)
+        let soonest = arrivals[legs][destination].time
+        return soonest < .max ? soonest : nil
     }
 
     mutating func run(leaving window: ClosedRange<Int>) -> [Found] {

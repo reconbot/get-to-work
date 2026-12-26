@@ -2,6 +2,33 @@
 import Foundation
 import Testing
 
+/// A weekday between two Stations near home, East and West, and Grand Central, for what a missed Train costs.
+/// West's Trains are farther apart.
+private func line(_ extra: [(route: String, stops: [(String, String)])] = []) throws -> Schedule {
+    let folder = URL.temporaryDirectory.appending(path: "ways-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    func write(_ name: String, _ lines: [String]) throws { try Data(lines.joined(separator: "\n").utf8).write(to: folder.appending(path: name + ".txt")) }
+    try write("stops", ["stop_id,stop_name,stop_lat,stop_lon", "1,Grand Central,40.752998,-73.977056", "4,Harlem-125 St,40.805157,-73.939149",
+                        "10,East,41.032589,-73.775208", "11,West,41.032589,-73.785208"])
+    try write("routes", ["route_id,route_long_name", "2,Harlem", "3,New Haven"])
+    try write("calendar_dates", ["service_id,date,exception_type", "WK,20261223,1", "WK,20261224,1"])
+    try write("transfers", ["from_trip_id,to_trip_id,transfer_type"])
+    let east = [("09:00", "09:40"), ("09:20", "10:00"), ("09:50", "10:30"), ("10:20", "11:00")].map { [("10", $0.0), ("1", $0.1)] }
+        + [("19:00", "19:40"), ("19:15", "19:55"), ("20:15", "20:55")].map { [("1", $0.0), ("10", $0.1)] }
+    let west = [("09:00", "09:40"), ("10:40", "11:20")].map { [("11", $0.0), ("1", $0.1)] }
+        + [("19:00", "19:40"), ("20:10", "20:50")].map { [("1", $0.0), ("11", $0.1)] }
+    var trips = ["trip_id,service_id,trip_short_name,trip_headsign,route_id,peak_offpeak"]
+    var calls = ["trip_id,stop_sequence,stop_id,arrival_time,departure_time,track,pickup_type,drop_off_type,note_id"]
+    for (number, train) in ((east + west).map { (route: "2", stops: $0) } + extra).enumerated() {
+        trips.append("t\(number),WK,\(number),Somewhere,\(train.route),0")
+        for (index, stop) in train.stops.enumerated() { calls.append("t\(number),\(index),\(stop.0),\(stop.1):00,\(stop.1):00,1,0,0,") }
+    }
+    try write("trips", trips)
+    try write("stop_times", calls)
+    return try Schedule(gtfs: folder)
+}
+
 @Suite struct WayTests {
     private let now = at("2026-12-23 12:00")
     private let whitePlains = schedule.station("74")!, grandCentral = schedule.station("1")!
@@ -88,5 +115,49 @@ import Testing
         #expect(places.usualTrip == usualTrip)
         #expect(places.home?.walk.isMeasured == false && places.home?.address == "Home")
         #expect(places.work?.walk == work.walk)
+    }
+
+    // MARK: What a missed Train costs
+
+    private func ways(on schedule: Schedule) -> [Way] {
+        let home = Place(address: "", coordinate: schedule.station("10")!.coordinate, station: schedule.station("10")!)
+        let work = Place(address: "", coordinate: schedule.station("1")!.coordinate, station: schedule.station("1")!)
+        return schedule.ways(from: home, to: work, at: at("2026-12-22 12:00"))
+    }
+
+    @Test func missingATrainCostsTheWaitForTheNextBothWays() throws {
+        let way = try #require(ways(on: line()).first { $0.home.id == "10" })
+        // To work 20, 30 and 30 min. The 9:50's next is the 10:20, past the rush. Going home 15 and 60.
+        #expect(way.setback?.usualMinutes == 30 && way.setback?.worstMinutes == 60)
+        #expect(way.setback?.words == "Miss a train: usually 30 min late, 60 min at worst")
+    }
+
+    @Test func missingTheChangeCountsWhenItCostsMore() throws {
+        // Miss the 9:25 and a direct Train gets in 5 min later. Miss its change at Harlem and it's an hour.
+        let schedule = try line([("3", [("10", "09:25"), ("4", "09:40")]), ("2", [("4", "09:45"), ("1", "09:55")]),
+                                 ("2", [("10", "09:26"), ("1", "10:00")]), ("2", [("4", "11:15"), ("1", "11:25")])])
+        let way = try #require(ways(on: schedule).first { $0.home.id == "10" })
+        #expect(way.setback?.worstMinutes == 90)
+    }
+
+    @Test func missingTheLastTrainCostsUntilTheNextDay() throws {
+        // Harlem's only Train is at 9 AM, and it runs again the next day.
+        let schedule = try line([("2", [("4", "09:00"), ("1", "09:10")])])
+        let harlem = Place(address: "", coordinate: schedule.station("4")!.coordinate, station: schedule.station("4")!)
+        let work = Place(address: "", coordinate: schedule.station("1")!.coordinate, station: schedule.station("1")!)
+        let way = try #require(schedule.ways(from: harlem, to: work, at: at("2026-12-22 12:00")).first { $0.home.id == "4" })
+        #expect(way.setback?.worstMinutes == 1_440)
+        #expect(way.setback?.words == "Miss a train: 24 hours late")
+    }
+
+    @Test func onlyAWayClearlyWorseThanTheRestIsTheRiskiest() throws {
+        let ways = try ways(on: line())
+        #expect(ways.first { $0.home.id == "11" }?.setback?.worstMinutes == 100)
+        #expect(ways.riskiest?.home.id == "11")
+        #expect(Array(ways.prefix(1)).riskiest == nil)
+        // With a 9:45 and a 7:25 PM for West too, its worst is the 55 min from 9:45 to 10:40, near East's 60.
+        let closer = try self.ways(on: line([("2", [("11", "09:45"), ("1", "10:25")]), ("2", [("1", "19:25"), ("11", "20:05")])]))
+        #expect(closer.first { $0.home.id == "11" }?.setback?.worstMinutes == 55)
+        #expect(closer.riskiest == nil)
     }
 }

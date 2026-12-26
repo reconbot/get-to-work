@@ -10,9 +10,32 @@ public struct Way: Sendable, Hashable, Identifiable {
     public let line: String
     public let change: Station?
     /// How many Options there are to work in the morning rush.
-    public let count: Int
+    let count: Int
     /// The typical time on the Trains, with any wait to change.
     public let ride: TimeInterval
+    /// What a missed Train costs, if any that runs can be missed.
+    public internal(set) var setback: Setback?
+
+    /// How much later you get in on the next Train, after missing one or its change. By the Schedule
+    /// alone, over the rush to work and the one home.
+    public struct Setback: Sendable, Hashable {
+        /// The middle of them all, and the most.
+        public let usual, worst: TimeInterval
+
+        var usualMinutes: Int { Int((usual / 60).rounded()) }
+        var worstMinutes: Int { Int((worst / 60).rounded()) }
+
+        /// "Miss a train: usually 16 min late, 34 min at worst".
+        public var words: String {
+            let usual = Self.length(usualMinutes), worst = Self.length(worstMinutes)
+            return usual == worst ? "Miss a train: \(usual) late" : "Miss a train: usually \(usual) late, \(worst) at worst"
+        }
+
+        /// The next Train can be tomorrow's.
+        private static func length(_ minutes: Int) -> String {
+            minutes < 120 ? "\(minutes) min" : "\(Int((Double(minutes) / 60).rounded())) hours"
+        }
+    }
 
     public var id: Trip { trip }
     public var trip: Trip { Trip(from: home.id, to: work.id) }
@@ -24,9 +47,24 @@ public struct Way: Sendable, Hashable, Identifiable {
     fileprivate var cost: Double { Double(minutes) + Schedule.rush / 60 / Double(count) / 2 }
 }
 
+extension [Way] {
+    /// The Way whose worst Setback stands out from the others', if one does.
+    public var riskiest: Way? {
+        let ranked = filter { $0.setback != nil }.sorted { $0.setback!.worst > $1.setback!.worst }
+        guard ranked.count > 1, ranked[0].setback!.worst - ranked[1].setback!.worst >= Way.clearlyWorse else { return nil }
+        return ranked[0]
+    }
+}
+
+extension Way {
+    /// Less than this apart, neither is the one to avoid.
+    fileprivate static let clearlyWorse: TimeInterval = 600
+}
+
 extension Schedule {
-    /// 6 to 10 AM.
+    /// 6 to 10 AM, and 4 to 8 PM.
     fileprivate static let rush: TimeInterval = 14_400
+    private static let eveningRushHour = 16
     /// About as far as anyone walks to a Train every day.
     private static let farthestWalk = 2_000.0
 
@@ -40,7 +78,36 @@ extension Schedule {
         let ends = (stationsInReach(of: home.coordinate), stationsInReach(of: work.coordinate))
         let ways = ends.0.flatMap { from in ends.1.compactMap { to in way(from, to, home: home, work: work, on: morning) } }
             .sorted { $0.cost < $1.cost }
-        return ways.filter { $0.minutes <= ways[0].minutes + Self.worstDelay }
+        return addSetbacks(to: ways.filter { $0.minutes <= ways[0].minutes + Self.worstDelay }, on: morning)
+    }
+
+    private func addSetbacks(to ways: [Way], on morning: ClosedRange<Date>) -> [Way] {
+        let evening = Self.calendar.date(bySettingHour: Self.eveningRushHour, minute: 0, second: 0, of: morning.lowerBound)!
+        // Past a day's last Train, the next is tomorrow's.
+        let untilTomorrow = morning.lowerBound...morning.upperBound.addingTimeInterval(86_400)
+        // Setting up a search takes longest, and it depends only on where you're going.
+        var searches: [Station.ID: ConnectionSearch] = [:]
+        return ways.map { way in
+            var costs: [TimeInterval] = []
+            for (trip, rush) in [(way.trip, morning), (way.trip.reversed, evening...evening.addingTimeInterval(Self.rush))] {
+                guard let origin = index(of: trip.origin), let destination = index(of: trip.destination) else { continue }
+                var search = searches.removeValue(forKey: trip.destination)
+                    ?? ConnectionSearch(self, from: origin, to: destination, legs: Self.mostLegs, around: untilTomorrow)
+                costs += options(for: trip, leaving: rush).compactMap { cost(ofMissing: $0, search: &search) }
+                searches[trip.destination] = search
+            }
+            costs.sort()
+            var way = way
+            way.setback = costs.last.map { Way.Setback(usual: costs[costs.count / 2], worst: $0) }
+            return way
+        }
+    }
+
+    /// How much later you get in after missing the Train of `option` that costs the most.
+    private func cost(ofMissing option: Option, search: inout ConnectionSearch) -> TimeInterval? {
+        option.legs.compactMap { leg in
+            index(of: leg.origin.id).flatMap { search.soonestArrival(from: $0, after: Int(leg.departure.timeIntervalSince1970)) }
+        }.max().map { max(0, TimeInterval($0) - option.arrival.timeIntervalSince1970) }
     }
 
     private func way(_ from: Station, _ to: Station, home: Place, work: Place, on morning: ClosedRange<Date>) -> Way? {

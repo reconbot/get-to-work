@@ -26,6 +26,10 @@ _Avoid_: Default trip, default commute
 A pair of Stations, one near home and one near work, suggested from the two addresses. The one you pick makes the Usual Trip, and stays until you change it.
 _Avoid_: Route, suggestion, commute
 
+**Setback**:
+How much later you'd get in on the next Train after missing one, or missing its change. A Way shows its usual and its worst, by the Schedule alone, over the rush to work and the one home. The Way whose worst is 10 minutes or more above every other's is the riskiest.
+_Avoid_: Delay, which is a Train running late; risk
+
 **Sighting**:
 Which end of the Usual Trip you were last nearer to, and when. The widget starts from there for two hours, then goes by the time of day.
 _Avoid_: Last location

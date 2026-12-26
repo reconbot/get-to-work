@@ -27,7 +27,7 @@ struct WayPicker: View {
                     }
                     Text(ways == nil ? "Comparing the ways between home and work…" : ways?.isEmpty == true
                         ? "No trains found between stations near home and work. Pick the stations yourself."
-                        : "Door to door on a weekday morning. Trains are counted from 6 to 10 AM.")
+                        : "Door to door on a weekday morning. Miss a train, and you'd get in that much later on the next. This covers trains to work from 6 to 10 AM and home from 4 to 8 PM, all on time.")
                         .font(.helvetica(14))
                         .foregroundStyle(palette.faint)
                     // For a Station you drive to, or like better.
@@ -54,12 +54,17 @@ struct WayPicker: View {
         }
     }
 
+    /// Few pairs of addresses have one, so `-riskiest` marks the last for CI's screenshots.
+    private var riskiest: Way.ID? { (UserDefaults.standard.bool(forKey: "riskiest") ? ways?.last : ways?.riskiest)?.id }
+
     private func row(_ way: Way) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(way.home.name) to \(way.work.name)").font(.helvetica(18, bold: true))
-                Text("\(lineName(way.line, system: way.home.system, change: way.change)), \(way.count) train\(way.count == 1 ? "" : "s")")
+                Text(lineName(way.line, system: way.home.system, change: way.change))
                 Text("\(way.homeWalk.minutes) min walk, \(way.rideMinutes) min ride, \(way.workWalk.minutes) min walk").foregroundStyle(palette.faint)
+                if let setback = way.setback { Text(setback.words) }
+                if way.id == riskiest { WarningLabel(text: "Riskiest") }
                 if way.trip == current { Label("Your way now", systemImage: "checkmark").font(.helvetica(15, bold: true)) }
             }
             .font(.helvetica(15))
