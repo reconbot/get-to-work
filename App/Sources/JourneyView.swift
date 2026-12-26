@@ -19,9 +19,9 @@ struct JourneyView: View {
 
     private static let passedID = "passed"
 
-    private var journey: Journey { commute.journey(ride) }
+    private var plan: Plan { commute.plan(ride) }
     /// Nil when there's no Train to leave for.
-    private var start: Journey.End? { commute.nextStep(ride).needsAnotherTrain ? nil : journey.start }
+    private var start: Plan.End? { commute.nextStep(ride).needsAnotherTrain ? nil : plan.start }
     private var isFollowing: Bool { commute.ride?.option == ride.option }
     private var isElsewhere: Bool { commute.presence(on: ride) == .elsewhere }
 
@@ -67,7 +67,7 @@ struct JourneyView: View {
             // Over the summary and not in it, because that's a button itself.
             summary.overlay(alignment: .topTrailing) { mainButton.padding(.top, 19).padding(.trailing, 16) }
             if !isFollowing, commute.ride != nil {
-                Text("Following this one ends the journey you're on now.")
+                Text("Following this one replaces the train you're following now.")
                     .font(.helvetica(13))
                     .foregroundStyle(palette.faint)
                     .padding(.horizontal, 20)
@@ -88,7 +88,7 @@ struct JourneyView: View {
                 commute.endRide()
             }
         } else {
-            Button { commute.board(ride.option) } label: { JourneyButtonLabel(kind: .follow, font: Self.buttonFont) }
+            Button { commute.follow(ride.option) } label: { JourneyButtonLabel(kind: .follow, font: Self.buttonFont) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Follow this train")
         }
@@ -168,7 +168,7 @@ struct JourneyView: View {
         return ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    if passed.isEmpty, let start, let leaveBy = journey.leaveBy {
+                    if passed.isEmpty, let start, let leaveBy = plan.leaveBy {
                         LineRow(mark: StopMark(kind: .place(start.kind)), above: .none, below: .walk) {
                             entry("Leave \(start.kind.rawValue) by", leaveBy, isMain: true)
                         }
@@ -182,10 +182,10 @@ struct JourneyView: View {
                     }
                     trainRow
                     ahead(Array(stations.dropFirst(passed.count)), startsLine: passed.isEmpty)
-                    if let finish = journey.finish, !isElsewhere {
+                    if let finish = plan.finish, !isElsewhere {
                         walk(finish.place.walk, to: finish.kind.rawValue)
                         LineRow(mark: StopMark(kind: .place(finish.kind)), above: .walk, below: .none) {
-                            entry(finish.kind.name, journey.arrival, isMain: true)
+                            entry(finish.kind.name, plan.arrival, isMain: true)
                         }
                     }
                 }
@@ -262,7 +262,7 @@ struct JourneyView: View {
         let first = row.stops[0], last = row.stops[row.stops.count - 1]
         let isWalkedTo = isFirst && !row.isPassed && start != nil
         let above: LineTrack = isWalkedTo ? .walk : isFirst ? .none : .line(color(first))
-        let below: LineTrack = last.kind != .alight ? .line(color(last)) : journey.finish == nil || isElsewhere ? .none : .walk
+        let below: LineTrack = last.kind != .alight ? .line(color(last)) : plan.finish == nil || isElsewhere ? .none : .walk
         if row.stops.count > 1 {
             LineRow(above: above, below: below) {
                 VStack(spacing: 10) {

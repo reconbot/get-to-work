@@ -2,7 +2,7 @@ import Foundation
 
 /// Door to door: the Walk to the Train, the Option or Ride, and the Walk at the other end. An end
 /// with no Place set starts or finishes at the Station.
-public struct Journey: Sendable, Hashable {
+public struct Plan: Sendable, Hashable {
     public let start: End?
     public let finish: End?
     /// When the first Train leaves.
@@ -49,8 +49,8 @@ public struct Journey: Sendable, Hashable {
 }
 
 private extension Places {
-    func end(at station: Station.ID) -> Journey.End? {
-        kind(at: station).flatMap { kind in self[kind].map { Journey.End(kind: kind, place: $0) } }
+    func end(at station: Station.ID) -> Plan.End? {
+        kind(at: station).flatMap { kind in self[kind].map { Plan.End(kind: kind, place: $0) } }
     }
 }
 

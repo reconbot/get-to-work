@@ -90,7 +90,7 @@ struct Board {
             isHurry = true
             detail = "for the \(leaves)"
         case .leaving: detail = "for the \(leaves)"
-        case .train: detail = minutes.map { $0 > 0 ? "leaves at \(leaves)" : "at \(leaves)" } ?? "arrives \(countdown.entry.journey.arrival.time)"
+        case .train: detail = minutes.map { $0 > 0 ? "leaves at \(leaves)" : "at \(leaves)" } ?? "arrives \(countdown.entry.plan.arrival.time)"
         }
         shortCaption = !unit.isEmpty ? unit : isHurry ? "go" : countdown.goal == .train ? "train" : "leave"
         later = countdown.later.prefix(2).map(\.outlook.departure.time)

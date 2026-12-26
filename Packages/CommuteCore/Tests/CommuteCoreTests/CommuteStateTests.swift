@@ -114,7 +114,7 @@ import Testing
         var state = state(ends: wayHome, at: at("2026-12-23 17:38"))
         locate(&state, halfway, at("2026-12-23 17:38"), speed: 25)
         let nearby = state.nearby
-        state.board(train, at: at("2026-12-23 17:39"))
+        state.follow(train, at: at("2026-12-23 17:39"))
         #expect(nearby?.delay(at: state.now) != nil && state.ride == nearby)
         #expect(state.presence == .aboard && state.nearby == nil)
         #expect(state.choice == Choice(nearby, at: at("2026-12-23 17:39")))
@@ -122,8 +122,8 @@ import Testing
 
     @Test func aRideEndsHalfAnHourAfterYouArrive() {
         var state = state(ends: wayHome)
-        state.board(train, at: Self.evening)
-        let end = Journey(Ride(train), realtime: nil, places: state.places).arrival + 1_800
+        state.follow(train, at: Self.evening)
+        let end = Plan(Ride(train), realtime: nil, places: state.places).arrival + 1_800
         state.tick(to: end)
         #expect(state.ride != nil)
         state.tick(to: end + 1)

@@ -1,6 +1,6 @@
 # 9. A Journey outlives its Trains
 
-**Status:** accepted, not built yet. Until it is, the code's `Journey` is what we now call a Plan, and its `Ride` never changes Trains.
+**Status:** accepted, not built yet. Until it is, a `Ride` in the code never changes Trains.
 
 A Journey is you getting somewhere. You start one by hand, or it starts on a schedule, as going to work and going home do. The Trains and where you start are flexible, so they belong to the Journey and not the other way round. A map app can plan the trip; this one also knows when the Trains leave, and reminds you when to.
 

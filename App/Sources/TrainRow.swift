@@ -7,7 +7,7 @@ struct TrainRow: View {
     enum Role { case past, goNow(minutesLeft: Int), selected(Countdown?), later }
 
     let outlook: Outlook
-    let journey: Journey
+    let plan: Plan
     let role: Role
     let now: Date
     let isRiding: Bool
@@ -79,7 +79,7 @@ struct TrainRow: View {
             let minutes = -outlook.departure.minutes(from: now)
             return minutes > 0 ? "Left \(minutes) min ago" : "Left"
         }
-        return "\(journey.finish?.kind.rawValue ?? "arrives") \(journey.arrival.time)"
+        return "\(plan.finish?.kind.rawValue ?? "arrives") \(plan.arrival.time)"
     }
 
     @ViewBuilder private var details: some View {
@@ -88,7 +88,7 @@ struct TrainRow: View {
         } else {
             if let count {
                 large(count)
-            } else if isLarge, let leaveBy = journey.leaveBy {
+            } else if isLarge, let leaveBy = plan.leaveBy {
                 Text("Leave by \(leaveBy.time)").font(.helvetica(20, bold: true))
             }
             if outlook.minutesLate != 0, let status = outlook.status {
@@ -96,7 +96,7 @@ struct TrainRow: View {
                     .font(.helvetica(isLarge ? 15 : 14, bold: true))
                     .foregroundStyle(outlook.minutesLate > 0 ? palette.warning : palette.text)
             }
-            small(plan)
+            small(leaving)
             if option.legs[0].mayLeaveEarly {
                 Text("May leave 5 min early").font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
             }
@@ -118,7 +118,7 @@ struct TrainRow: View {
             .layoutPriority(1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(count.headline).font(.helvetica(18, bold: true))
-                if let leaveBy = journey.leaveBy { Text("Leave by \(leaveBy.time)").font(.helvetica(16)) }
+                if let leaveBy = plan.leaveBy { Text("Leave by \(leaveBy.time)").font(.helvetica(16)) }
             }
         }
         .lineLimit(1)
@@ -126,12 +126,12 @@ struct TrainRow: View {
     }
 
     /// "Leave by 5:45, planned track 16". The large Train's leave-by time has a line of its own.
-    private var plan: String {
+    private var leaving: String {
         let leg = option.legs[0]
         var parts: [String] = []
         if case .goNow(let minutes) = role {
             parts.append("\(minutes) min to spare")
-        } else if !isLarge, let leaveBy = journey.leaveBy {
+        } else if !isLarge, let leaveBy = plan.leaveBy {
             parts.append("Leave by \(leaveBy.time)")
         }
         if let track = outlook.trackLine { parts.append(track) }

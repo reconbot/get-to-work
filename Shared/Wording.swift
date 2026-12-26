@@ -4,11 +4,11 @@ import Foundation
 extension Commute {
     /// "Home at 5:58 PM", counting the Walk at the end. A Station's name when it isn't home or work.
     func arrivalLine(_ ride: Ride) -> String {
-        let journey = journey(ride), words = nextStep(ride)
+        let plan = plan(ride), words = nextStep(ride)
         if words.needsAnotherTrain { return words.title }
-        if let finish = journey.finish { return "\(finish.kind.name) at \(journey.arrival.clock)" }
+        if let finish = plan.finish { return "\(finish.kind.name) at \(plan.arrival.clock)" }
         let destination = ride.option.legs[ride.option.legs.count - 1].destination
-        return "\(destination.name) at \(journey.arrival.clock)"
+        return "\(destination.name) at \(plan.arrival.clock)"
     }
 
     var originLine: String { "From \(ends.origin.map { station($0) } ?? "…")" }

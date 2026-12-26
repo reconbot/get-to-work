@@ -5,7 +5,7 @@ import Foundation
 public struct NextTrains: Sendable, Hashable {
     public struct Entry: Sendable, Hashable, Identifiable {
         public let outlook: Outlook
-        public let journey: Journey
+        public let plan: Plan
         public var id: String { outlook.id }
     }
 
@@ -22,15 +22,15 @@ public struct NextTrains: Sendable, Hashable {
 
     /// `outlooks` soonest first, as `Schedule.options` lists them.
     public init(_ outlooks: [Outlook], places: Places, at now: Date) {
-        let entries = outlooks.filter { !$0.hasLeft(at: now) }.map { Entry(outlook: $0, journey: Journey($0, places: places)) }
-        let isInTime = { (entry: Entry) in entry.journey.leaveBy.map { $0.minute >= now.minute } ?? true }
+        let entries = outlooks.filter { !$0.hasLeft(at: now) }.map { Entry(outlook: $0, plan: Plan($0, places: places)) }
+        let isInTime = { (entry: Entry) in entry.plan.leaveBy.map { $0.minute >= now.minute } ?? true }
         let running = entries.filter { !$0.outlook.isCanceled }.sorted { $0.outlook.departure < $1.outlook.departure }
         let comfortable = running.filter(isInTime)
         let next = comfortable.first
         self.next = next
         later = Array(comfortable.dropFirst().prefix(3))
 
-        let left = { (entry: Entry) in places.minutesToSpare + (entry.journey.leaveBy?.minute ?? now.minute) - now.minute }
+        let left = { (entry: Entry) in places.minutesToSpare + (entry.plan.leaveBy?.minute ?? now.minute) - now.minute }
         goNow = running.filter { entry in
             guard !isInTime(entry), left(entry) >= 0 else { return false }
             // Hurrying for a Train that gets in no sooner is bad advice.
@@ -65,7 +65,7 @@ public struct Countdown: Sendable, Hashable {
     public let later: [NextTrains.Entry]
 
     fileprivate init(to entry: NextTrains.Entry, goal: Goal, at now: Date, later: [NextTrains.Entry]) {
-        let date = goal == .train ? entry.outlook.departure : entry.journey.leaveBy ?? entry.outlook.departure
+        let date = goal == .train ? entry.outlook.departure : entry.plan.leaveBy ?? entry.outlook.departure
         let minutes = max(0, date.minute - now.minute)
         (self.entry, self.goal, self.date, self.later) = (entry, goal, date, later)
         self.minutes = minutes < 60 ? minutes : nil
@@ -73,8 +73,8 @@ public struct Countdown: Sendable, Hashable {
 
     /// For any Train still to leave, not only the one to aim for.
     public init(to outlook: Outlook, places: Places, at now: Date) {
-        let entry = NextTrains.Entry(outlook: outlook, journey: Journey(outlook, places: places))
-        let untilLeaving = entry.journey.leaveBy.map { $0.minute - now.minute }
+        let entry = NextTrains.Entry(outlook: outlook, plan: Plan(outlook, places: places))
+        let untilLeaving = entry.plan.leaveBy.map { $0.minute - now.minute }
         let goal: Goal = switch untilLeaving {
         case let minutes? where minutes >= 0: .leaving
         case let minutes? where minutes + places.minutesToSpare >= 0: .goingNow(minutesLeft: minutes + places.minutesToSpare)
@@ -88,8 +88,8 @@ extension Outlook {
     /// Still to leave, but gone before you could walk to it, even with no minutes to spare. Never so once
     /// you're on your way: how far you've got isn't known well enough to rule a Train out.
     public func isOutOfReach(from position: Coordinate?, places: Places, at now: Date) -> Bool {
-        let journey = Journey(self, places: places)
-        guard !hasLeft(at: now), let start = journey.start, let leaveBy = journey.leaveBy else { return false }
+        let plan = Plan(self, places: places)
+        guard !hasLeft(at: now), let start = plan.start, let leaveBy = plan.leaveBy else { return false }
         if let position, start.isBehind(position, headingFor: option.legs[0].origin) { return false }
         return leaveBy.minute + places.minutesToSpare < now.minute
     }
@@ -98,7 +98,7 @@ extension Outlook {
 extension NextTrains {
     public func countdown(at now: Date) -> Countdown? {
         guard let entry = goNow ?? next else { return nil }
-        let goal: Countdown.Goal = if goNow != nil { .goingNow(minutesLeft: minutesLeft) } else { entry.journey.leaveBy == nil ? .train : .leaving }
+        let goal: Countdown.Goal = if goNow != nil { .goingNow(minutesLeft: minutesLeft) } else { entry.plan.leaveBy == nil ? .train : .leaving }
         return Countdown(to: entry, goal: goal, at: now, later: goNow == nil ? later : [next].compactMap(\.self) + later)
     }
 }
@@ -186,7 +186,7 @@ public struct NextTrainsTimeline: Sendable {
 
         // Past that, only when the answer changes.
         for outlook in [live, planned].flatMap(\.values).joined() {
-            let leaveBy = Journey(outlook, places: places).leaveBy
+            let leaveBy = Plan(outlook, places: places).leaveBy
             let lastCall = leaveBy?.addingTimeInterval(Double(places.minutesToSpare) * 60)
             dates.formUnion([leaveBy, lastCall, outlook.departure].compactMap { $0?.nextMinute })
         }

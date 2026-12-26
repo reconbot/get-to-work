@@ -65,9 +65,9 @@ struct JourneyMap: View {
 
     private func map(metresPerPoint: Double) -> some View {
         let train = ride.trainPosition(at: commute.now, realtime: commute.realtime, schedule: commute.schedule)
-        let journey = commute.journey(ride)
+        let plan = commute.plan(ride)
         // Smaller than this, a Place's pin only covers its Station.
-        let ends = [journey.start, journey.finish].compactMap { $0 }.filter { end in
+        let ends = [plan.start, plan.finish].compactMap { $0 }.filter { end in
             guard let station = commute.schedule.station(end.place.station) else { return false }
             return end.place.coordinate.metres(to: station.coordinate) > 40 * metresPerPoint
         }
@@ -111,7 +111,7 @@ struct JourneyMap: View {
         }
     }
 
-    @MapContentBuilder private func walks(to ends: [Journey.End]) -> some MapContent {
+    @MapContentBuilder private func walks(to ends: [Plan.End]) -> some MapContent {
         ForEach(ends, id: \.self) { end in
             MapPolyline(coordinates: end.place.walk.path.map(CLLocationCoordinate2D.init))
                 .stroke(palette.text, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 7]))
@@ -156,10 +156,10 @@ struct JourneyMap: View {
 
     /// The stretch still to go, as large as it fits clear of the buttons.
     private func frame(in size: CGSize) -> MKMapRect {
-        let journey = commute.journey(ride), width = Double(size.width), height = Double(size.height)
+        let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
         var marks = ride.mapMarks(at: commute.now, schedule: commute.schedule, textSize: textSize)
-        if let finish = journey.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
-        if let start = journey.start, commute.now < journey.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
+        if let finish = plan.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
+        if let start = plan.start, commute.now < plan.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
 
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [

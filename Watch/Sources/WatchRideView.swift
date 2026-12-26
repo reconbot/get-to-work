@@ -84,15 +84,15 @@ struct WatchRideView: View {
 
     /// The board turns into the Ride underneath.
     private func follow() {
-        commute.board(ride.option)
+        commute.follow(ride.option)
         dismiss()
     }
 
     private var isLate: Bool { (ride.delay(at: commute.now)?.seconds ?? 0) >= 60 }
 
     @ViewBuilder private var stations: some View {
-        let journey = commute.journey(ride), stops = ride.stops(at: commute.now), ahead = stops.filter { !$0.isPassed }
-        let isWalking = journey.finish != nil && commute.presence(on: ride) != .elsewhere
+        let plan = commute.plan(ride), stops = ride.stops(at: commute.now), ahead = stops.filter { !$0.isPassed }
+        let isWalking = plan.finish != nil && commute.presence(on: ride) != .elsewhere
         VStack(spacing: 0) {
             if let warning = commute.feedWarning {
                 Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
@@ -106,12 +106,12 @@ struct WatchRideView: View {
                 row(stop, above: stop.id == stops.first?.id ? .none : stop.kind == .board ? .walk : .line(color(stop)),
                     below: index + 1 < ahead.count ? (ahead[index + 1].kind == .board ? .walk : .line(color(stop))) : isWalking ? .walk : .none)
             }
-            if isWalking, let finish = journey.finish {
+            if isWalking, let finish = plan.finish {
                 LineRow(above: .walk, below: .walk) {
                     Text(finish.place.walk.line).font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8)
                 }
                 LineRow(mark: StopMark(kind: .place(finish.kind)), above: .walk, below: .none) {
-                    entry(finish.kind.name, journey.arrival, isMain: true)
+                    entry(finish.kind.name, plan.arrival, isMain: true)
                 }
             }
         }

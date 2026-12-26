@@ -13,29 +13,29 @@ private func place(_ station: Station, minutes: Double) -> Place {
 
 private let places = Places(home: place(whitePlains, minutes: 8), work: place(grandCentral, minutes: 12))
 
-@Suite struct JourneyTests {
+@Suite struct PlanTests {
     // 6:49 from White Plains, 7:25 at Grand Central.
     let toWork = options("74", "1", "2026-12-23 06:00", "2026-12-23 09:00")[0]
     // 5:09 from Grand Central, 5:48 at White Plains.
     let home = options("1", "74", "2026-12-23 17:00", "2026-12-23 18:00")[0]
 
     @Test func countsTheWalksAtBothEnds() {
-        let journey = Journey(Outlook(toWork, realtime: nil), places: places)
+        let plan = Plan(Outlook(toWork, realtime: nil), places: places)
         // An 8 minute walk and 3 to spare.
-        #expect(journey.leaveBy == at("2026-12-23 06:38"))
-        #expect(journey.arrival == at("2026-12-23 07:37"))
-        #expect(journey.start?.kind == .home && journey.finish?.kind == .work)
+        #expect(plan.leaveBy == at("2026-12-23 06:38"))
+        #expect(plan.arrival == at("2026-12-23 07:37"))
+        #expect(plan.start?.kind == .home && plan.finish?.kind == .work)
     }
 
     @Test func goingHomeSwapsTheWalks() {
-        let journey = Journey(Outlook(home, realtime: nil), places: places)
-        #expect(journey.leaveBy == at("2026-12-23 16:54"))
-        #expect(journey.arrival == at("2026-12-23 17:56"))
+        let plan = Plan(Outlook(home, realtime: nil), places: places)
+        #expect(plan.leaveBy == at("2026-12-23 16:54"))
+        #expect(plan.arrival == at("2026-12-23 17:56"))
     }
 
     @Test func withNoPlacesItIsStationToStation() {
-        let journey = Journey(Outlook(toWork, realtime: nil), places: Places())
-        #expect(journey.leaveBy == nil && journey.arrival == toWork.arrival)
+        let plan = Plan(Outlook(toWork, realtime: nil), places: Places())
+        #expect(plan.leaveBy == nil && plan.arrival == toWork.arrival)
     }
 
     @Test func aLateTrainMovesBothEnds() {
@@ -44,15 +44,15 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
         let realtime = Realtime(asOf: at("2026-12-23 06:30"), calls: [key("74", "2026-12-23 06:49"): late, key("1", "2026-12-23 07:25"): late])
         var ride = Ride(toWork)
         ride.update(from: realtime)
-        let journey = Journey(ride, realtime: realtime, places: places)
-        #expect(journey.leaveBy == at("2026-12-23 06:43") && journey.arrival == at("2026-12-23 07:42"))
+        let plan = Plan(ride, realtime: realtime, places: places)
+        #expect(plan.leaveBy == at("2026-12-23 06:43") && plan.arrival == at("2026-12-23 07:42"))
     }
 
     @Test func allowsForATrainThatMayLeaveEarly() throws {
         let early = try #require(options("4", "74", "2026-12-23 17:00", "2026-12-23 18:00").first)
         let harlem = Places(work: place(schedule.station("4")!, minutes: 10))
         // 5:20, but it can go at 5:15.
-        #expect(Journey(Outlook(early, realtime: nil), places: harlem).leaveBy == at("2026-12-23 17:02"))
+        #expect(Plan(Outlook(early, realtime: nil), places: harlem).leaveBy == at("2026-12-23 17:02"))
     }
 
     @Test func anEstimatedWalkSaysSo() {

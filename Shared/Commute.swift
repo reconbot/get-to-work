@@ -219,8 +219,8 @@ final class Commute {
     }
     #endif
 
-    func journey(_ outlook: Outlook) -> Journey { Journey(outlook, places: places) }
-    func journey(_ ride: Ride) -> Journey { Journey(ride, realtime: realtime, places: places) }
+    func plan(_ outlook: Outlook) -> Plan { Plan(outlook, places: places) }
+    func plan(_ ride: Ride) -> Plan { Plan(ride, realtime: realtime, places: places) }
 
     #if os(iOS)
     /// Swaps each guessed Walk for Apple Maps' own. It's kept, so this needs a connection only once.
@@ -261,7 +261,7 @@ final class Commute {
         change { $0.returned(at: .now) }
     }
 
-    /// Follows nothing: that's `board`.
+    /// Follows nothing: that's `follow`.
     func select(_ option: Option) {
         change { $0.select(option, at: .now) }
     }
@@ -317,15 +317,15 @@ final class Commute {
         change { $0.choose(ends, at: .now) }
     }
 
-    func board(_ option: Option) {
-        change { $0.board(option, at: .now) }
+    func follow(_ option: Option) {
+        change { $0.follow(option, at: .now) }
         sendChoice()
         #if os(iOS)
         if !isDemo { Task { await keepScheduleCurrent() } }
         #endif
     }
 
-    /// The Ride that following an Option would start. Following nothing: that's `board`.
+    /// The Ride that following an Option would start. Following nothing: that's `follow`.
     func preview(_ option: Option) -> Ride { Ride(following: option, nearby: nearby, realtime: realtime) }
 
     func endRide() {
