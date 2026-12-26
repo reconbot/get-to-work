@@ -146,6 +146,19 @@ extension JourneyAlert {
     }
 }
 
+extension RoutineJourney {
+    var words: (title: String, body: String) {
+        let train = option.legs[0]
+        return ("Leave \(destination == .work ? "home" : "work") now",
+                "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(destination == .work ? "at work" : "home") at \(arrival.clock).")
+    }
+}
+
+extension Places.Kind {
+    /// What starts a Journey there.
+    var goWords: String { self == .home ? "Go home" : "Go to work" }
+}
+
 extension Switch {
     /// Why, as a sentence with no full stop.
     var words: String {

@@ -20,6 +20,9 @@ private struct Live: ViewModifier {
     private struct Forecasting: Equatable { var isActive: Bool; var ends: TripEnds }
     private struct Measuring: Equatable { var isActive: Bool; var places: Places }
     private struct Riding: Equatable { var phase: ScenePhase; var option: Option? }
+    #if os(iOS)
+    private struct Alerting: Equatable { var phase: ScenePhase; var option: Option?; var hasRoutine: Bool }
+    #endif
 
     func body(content: Content) -> some View {
         content
@@ -44,7 +47,7 @@ private struct Live: ViewModifier {
                 guard phase == .active else { return }
                 await commute.measureWalks()
             }
-            .task(id: Riding(phase: phase, option: commute.ride?.option)) {
+            .task(id: Alerting(phase: phase, option: commute.ride?.option, hasRoutine: !commute.routineJourneys.isEmpty)) {
                 guard phase == .active else { return }
                 await commute.prepareAlerts()
             }

@@ -1,8 +1,8 @@
 # 9. A Journey outlives its Trains
 
-**Status:** accepted. The app switches Trains itself while it runs. Still to come: starting on a schedule, watching from the server, and Journeys over several Systems.
+**Status:** accepted. The app switches Trains itself while it runs. A Routine starts Journeys too, and they can cross Systems. Still to come: watching from the server.
 
-A Journey is you getting somewhere. You start one by hand, or it starts on a schedule, as going to work and going home do. The Trains and where you start are flexible, so they belong to the Journey and not the other way round. A map app can plan the trip; this one also knows when the Trains leave, and reminds you when to.
+A Journey is you getting somewhere. You start one by hand, or your Routine does, as with going to work and going home. The Trains and where you start are flexible, so they belong to the Journey and not the other way round. A map app can plan the trip; this one also knows when the Trains leave, and reminds you when to.
 
 The app grew the opposite way: you followed a Train, and "End journey" stopped following it. Nothing stood for "I'm going home", so after a missed or canceled Train it stayed on that one, reminders included.
 
@@ -21,9 +21,10 @@ The next Ride is the one that gets in first, of those that leave after the one y
 Consequences:
 
 - A Journey can start before any Train is chosen, so it needs somewhere to go and perhaps a time, but not an Option.
-- A scheduled Journey needs no server for its first reminder: the phone has the Schedule, so it can hand iOS "leave now" ahead of time. Delays then need the app or the server.
+- A Routine needs no server for its reminders: the phone has the Schedule, so it hands iOS a week of "leave now" ahead of time, and renews them at each launch and background refresh. Delays then need the app or the server.
+- iOS lets the app follow a Ride only if it was opened (ADR 0007). So a Routine's Journey starts when you open the app, from 45 minutes before it's time to leave, and only near where it starts. On a day off, the reminder still comes.
 - The phone works alone with no connection (ADR 0004). The server only adds to it, and the phone's alerts stay as ADR 0007 has them.
-- The server is told only what it uses. During a Journey that's the Trains to watch, their Stations and an address for Apple's pushes, deleted when the Journey ends. It keeps the days and times of scheduled Journeys. It's never sent your position or addresses. `PRIVACY.md` rules out even this today, so the policy changes first, or in the same PR.
+- The server is told only what it uses. During a Journey that's the Trains to watch, their Stations and an address for Apple's pushes, deleted when the Journey ends. It keeps the days and times of your Routine. It's never sent your position or addresses. `PRIVACY.md` rules out even this today, so the policy changes first, or in the same PR.
 - Pushes need an entitlement in the signed app (ADR 0001).
 - Looking at a Train, or meeting someone off one, isn't a Journey.
 - A Journey can cross Systems (ADR 0010), with a Walk between, and ends at a Place. Some legs are timed, so you can miss them and the Ride switches. Others, like a rush-hour 4 or 5, are frequent: missing one costs a few minutes, so allow for the wait and don't send an Alert.

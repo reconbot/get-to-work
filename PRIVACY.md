@@ -12,6 +12,7 @@ The app saves these on your iPhone, and sends your Watch what it needs, using Ap
 
 - **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
 - **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
+- **Your reminders to leave**: the days you go to work and home, and when you want to be there by.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app and its widget did, including when they used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 

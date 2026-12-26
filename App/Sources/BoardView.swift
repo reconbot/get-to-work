@@ -8,6 +8,8 @@ struct BoardView: View {
     @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "stations") ? .destination : nil
     /// The Journey on screen: the Ride's, or a preview of another.
     @State private var viewing: Option?
+    /// "Go home" is still finding the Train to open.
+    @State private var opensRide = false
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
@@ -40,6 +42,11 @@ struct BoardView: View {
         .onChange(of: commute.ride?.option) { old, new in
             // Ended, or another Train took its place.
             if viewing == old, new == nil || commute.recentSwitch != nil { viewing = new }
+        }
+        .onChange(of: commute.going) { _, going in
+            guard opensRide, going == nil else { return }
+            opensRide = false
+            viewing = commute.ride?.option
         }
         .sheet(item: $picking) { end in
             StationPicker(title: end.rawValue, schedule: commute.schedule) { pick($0, for: end) }
@@ -93,7 +100,7 @@ struct BoardView: View {
         .background(palette.ground)
         .tint(palette.line("Harlem"))
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let ride = commute.ride { banner(ride) }
+            if let ride = commute.ride { banner(ride) } else if commute.knowsHomeAndWork { goButtons }
         }
     }
 
@@ -285,6 +292,29 @@ struct BoardView: View {
         case .goNow, .later:
             Button { withAnimation { commute.select(option) } } label: { train }.buttonStyle(.plain).accessibilityHint("Makes this train the large one")
         }
+    }
+
+    /// The way the list is going comes filled in.
+    private var goButtons: some View {
+        HStack(spacing: 8) {
+            ForEach([Places.Kind.home, .work]) { kind in
+                Button { go(to: kind) } label: {
+                    if commute.going == kind { ProgressView().accessibilityLabel("Looking for trains") } else { Text(kind.goWords) }
+                }
+                .buttonStyle(WideButtonStyle(kind: commute.ends.destination == commute.places[kind]?.station ? .main : .second, height: 46))
+                .accessibilityHint("Starts a journey on the train that gets in first")
+            }
+        }
+        .disabled(commute.going != nil)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(palette.ground)
+        .overlay(alignment: .top) { palette.text.frame(height: 3) }
+    }
+
+    private func go(to kind: Places.Kind) {
+        commute.go(to: kind)
+        if let ride = commute.ride { viewing = ride.option } else { opensRide = commute.going != nil }
     }
 
     private func banner(_ ride: Ride) -> some View {
