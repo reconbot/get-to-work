@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.0](https://github.com/reconbot/get-to-work/compare/v0.12.1...v0.13.0) (2026-12-26)
+
+
+### Features
+
+* choose the stations each time, among all those near both ends ([#48](https://github.com/reconbot/get-to-work/issues/48)) ([a41a546](https://github.com/reconbot/get-to-work/commit/a41a546334f084eb37092d1cde86903b00bd0532))
+* give each saved destination its own days and time ([#49](https://github.com/reconbot/get-to-work/issues/49)) ([40f9fa1](https://github.com/reconbot/get-to-work/commit/40f9fa14e742f9cc782e7c6bd033705179dd1b11))
+* search for where to go, in place of the Go home and Go to work buttons ([#45](https://github.com/reconbot/get-to-work/issues/45)) ([767a427](https://github.com/reconbot/get-to-work/commit/767a427e7c5ff00b1c6dc12b93156b62317e4e19))
+
+
+### Bug Fixes
+
+* suggest several matches for an address, even half typed ([#47](https://github.com/reconbot/get-to-work/issues/47)) ([d8c36c8](https://github.com/reconbot/get-to-work/commit/d8c36c80b8efd062c512ab1387a849f424f380f7))
+
 ## [0.12.1](https://github.com/reconbot/get-to-work/compare/v0.12.0...v0.12.1) (2026-12-26)
 
 
