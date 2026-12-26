@@ -25,7 +25,10 @@ final class RideFollower: NSObject {
     private var isNeeded: Bool { commute?.ride?.needsFollowing(at: .now) ?? false }
 
     func appeared(_ commute: Commute) {
-        self.commute = commute
+        if self.commute == nil {
+            self.commute = commute
+            watchRide()
+        }
         isOnScreen = true
         cancelWork()
         manager.delegate = self
@@ -50,6 +53,18 @@ final class RideFollower: NSObject {
             Task { await commute.keepLive(isOnScreen: false) },
             Task { await keepWatch() },
         ]
+    }
+
+    /// The Watch can end the Ride while this app is off screen, where no view is there to notice.
+    private func watchRide() {
+        withObservationTracking { _ = commute?.ride } onChange: { [weak self] in
+            // This comes just before the change, and only once.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if !isOnScreen, !isNeeded { stop() }
+                watchRide()
+            }
+        }
     }
 
     private func startOrStop() {
@@ -107,7 +122,7 @@ final class RideFollower: NSObject {
         work = []
     }
 
-    /// Ends it when the Ride does, and notes when iOS stopped the app anyway.
+    /// Ends it when the Train is due in, and notes when iOS stopped the app anyway.
     private func keepWatch() async {
         while !Task.isCancelled {
             guard isNeeded else { return stop() }
