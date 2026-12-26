@@ -20,6 +20,8 @@ struct JourneyView: View {
     private static let passedID = "passed"
 
     private var journey: Journey { commute.journey(ride) }
+    /// Nil when there's no Train to leave for.
+    private var start: Journey.End? { commute.nextStep(ride).needsAnotherTrain ? nil : journey.start }
     private var isFollowing: Bool { commute.ride?.option == ride.option }
     private var isElsewhere: Bool { commute.presence(on: ride) == .elsewhere }
 
@@ -107,6 +109,7 @@ struct JourneyView: View {
                     // Keeps the space that the real one is drawn over.
                     JourneyButtonLabel(kind: isFollowing ? .end : .follow, font: Self.buttonFont).frame(height: 0).hidden()
                 }
+                if words.needsAnotherTrain { Text(words.title).font(.helvetica(28, bold: true)) }
                 HStack(alignment: .top, spacing: 16) {
                     ForEach(words.times, id: \.name) { time in
                         VStack(alignment: .leading, spacing: 0) {
@@ -165,7 +168,7 @@ struct JourneyView: View {
         return ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    if passed.isEmpty, let start = journey.start, let leaveBy = journey.leaveBy {
+                    if passed.isEmpty, let start, let leaveBy = journey.leaveBy {
                         LineRow(mark: StopMark(kind: .place(start.kind)), above: .none, below: .walk) {
                             entry("Leave \(start.kind.rawValue) by", leaveBy, isMain: true)
                         }
@@ -257,7 +260,7 @@ struct JourneyView: View {
 
     @ViewBuilder private func station(_ row: StationRow, isFirst: Bool) -> some View {
         let first = row.stops[0], last = row.stops[row.stops.count - 1]
-        let isWalkedTo = isFirst && !row.isPassed && journey.start != nil
+        let isWalkedTo = isFirst && !row.isPassed && start != nil
         let above: LineTrack = isWalkedTo ? .walk : isFirst ? .none : .line(color(first))
         let below: LineTrack = last.kind != .alight ? .line(color(last)) : journey.finish == nil || isElsewhere ? .none : .walk
         if row.stops.count > 1 {

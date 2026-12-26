@@ -52,6 +52,25 @@ import Testing
         #expect(words(toWork, at("2026-12-23 06:40"), places: Places()).sentence == "Leaves White Plains in 9 min")
     }
 
+    @Test func aCanceledTrainMeansPickingAnother() {
+        for time in ["06:30", "06:40"] {
+            let now = at("2026-12-23 \(time)")
+            let words = words(toWork, now, realtime: live(toWork, now, isCanceled: true))
+            #expect(words.needsAnotherTrain && words.title == "Pick another train" && words.times.isEmpty)
+            #expect(words.sentence == "The \(toWork.departure.time) to \(toWork.legs[0].headsign)" && words.detail == words.sentence)
+        }
+        // On board by then, whatever the Feed says.
+        let now = at("2026-12-23 07:00")
+        #expect(!words(toWork, now, realtime: live(toWork, now, isCanceled: true)).needsAnotherTrain)
+    }
+
+    @Test func aCanceledSecondTrainNamesThatOne() throws {
+        let option = try #require(options("74", "116", "2026-12-23 06:00", "2026-12-23 12:00").first { $0.legs.count == 2 })
+        let now = option.legs[0].arrival, second = option.legs[1]
+        let changing = words(option, now, places: Places(), realtime: live(option, now, leg: 1, isCanceled: true))
+        #expect(changing.needsAnotherTrain && changing.sentence == "The \(second.departure.time) to \(second.headsign)")
+    }
+
     @Test func aCanceledTrainIsTrouble() {
         let now = at("2026-12-23 06:30")
         let words = words(toWork, now, realtime: live(toWork, now, isCanceled: true))

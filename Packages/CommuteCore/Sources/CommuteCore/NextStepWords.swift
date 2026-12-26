@@ -4,17 +4,19 @@ import Foundation
 public struct NextStepWords: Sendable, Hashable {
     /// What the number is: "To Grand Central", "Leave home in".
     public let title: String
-    /// Minutes, or a time of day when a count would be long.
+    /// Minutes, a time of day when a count would be long, or a cross when there's nothing to wait for.
     public let big: String
     public let unit: String
     /// "Arrives 2:09, work 2:19".
     public let detail: String
-    /// The step and the end of the Journey, for a screen with room for both.
+    /// The step and the end of the Journey, for a screen with room for both. Empty when you need another Train.
     public let times: [Time]
     /// All of it in one line: "8 stops left, next is Harlem-125 St".
     public let sentence: String
     /// How far to trust the arrival, and what it's based on: "About 4 min late, by GPS at 5:34 PM".
     public let delay: String
+    /// The Train you're waiting for, or one after it, isn't running.
+    public let needsAnotherTrain: Bool
     /// The Train is canceled, or late enough to miss the next one. `delay` says which.
     public let isTrainInTrouble: Bool
     /// For the ways it can go wrong: trouble with the Train, or one you follow but aren't on.
@@ -47,8 +49,21 @@ public struct NextStepWords: Sendable, Hashable {
         isTrainInTrouble = trouble != nil
         delay = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "Running late: you may miss your change" : ride.delayWords(at: now)
         var warning = trouble
+        let waitingFor: Int? = switch step.kind {
+        case .leave: 0
+        case .board(let leg): leg
+        case .getOff, .walk, .arrived: nil
+        }
+        let canceled = waitingFor.flatMap { outlook.legs[$0...].firstIndex(where: \.isCanceled) }.map { legs[$0] }
+        needsAnotherTrain = canceled != nil
 
         switch step.kind {
+        case _ where canceled != nil:
+            title = "Pick another train"
+            number = ("✕", "")
+            detail = canceled.map { "The \($0.departure.time) to \($0.headsign)" } ?? ""
+            times = []
+            sentence = detail
         case .leave(let start):
             title = lead("Leave \(start.rawValue)")
             detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(journey.trainArrival.time)")"
