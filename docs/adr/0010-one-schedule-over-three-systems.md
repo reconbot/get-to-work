@@ -16,6 +16,8 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **A Trip that uses the subway, or two Systems, has a search of its own** in `Connections.swift`, with up to four Trains. Within one railroad the older search stays, since one change is enough there.
 
+**The LIRR's and the subway's Realtime Feeds are matched to the Schedule**, Train by Train, in `RealtimeMatching.swift`. Metro-North's can be read alone, since it gives each call's time and delay. The subway gives only the new time, and the LIRR gives no times for a Train it cancels. A Train that isn't in the Schedule, such as an extra, is left out.
+
 Consequences:
 
 - A packed file from an earlier version can't be read. The apps fall back to the one in their build.
