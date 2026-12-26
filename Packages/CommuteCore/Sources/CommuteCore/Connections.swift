@@ -25,8 +25,10 @@ extension Schedule {
                 let its = found[other]
                 guard other != index, its.departure >= mine.departure else { return false }
                 let changesSaved = mine.legs.count - its.legs.count
-                if changesSaved > 0 { return its.arrival <= mine.arrival + changesSaved * Self.worthAChange }
-                return its.arrival < mine.arrival || its.arrival == mine.arrival && (its.departure > mine.departure || changesSaved == 0 && other < index)
+                // Counted alike both ways, or two answers for one departure would each rule out the other.
+                let limit = mine.arrival + changesSaved * Self.worthAChange
+                if changesSaved != 0 { return changesSaved > 0 ? its.arrival <= limit : its.arrival < limit }
+                return its.arrival < mine.arrival || its.arrival == mine.arrival && (its.departure > mine.departure || other < index)
             }
         }
         return worthwhile.map { index in
