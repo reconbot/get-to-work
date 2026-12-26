@@ -36,7 +36,8 @@ struct JourneyMap: View {
     }
 
     private func stretch(_ plan: Plan) -> Stretch {
-        guard isFollowing else { return .whole }
+        // A canceled Train is nothing to walk to.
+        guard isFollowing, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
         let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
         // Someone else's Train doesn't end with your Walk.
         return stretch == .walkFromTrain && commute.presence(on: ride) == .elsewhere ? .train(leg: ride.option.legs.count - 1) : stretch
