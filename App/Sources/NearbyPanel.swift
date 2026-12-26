@@ -8,7 +8,7 @@ struct NearbyPanel: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let journey = commute.journey(ride), words = commute.nextStep(ride)
+        let plan = commute.plan(ride), words = commute.nextStep(ride)
         let last = ride.option.legs[ride.option.legs.count - 1].destination
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -17,10 +17,10 @@ struct NearbyPanel: View {
                 RowChevron(opens: true)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("\(journey.finish?.kind.name ?? "Arrives") \(journey.arrival.time)", tightenedBy: 1.5)
+                Text("\(plan.finish?.kind.name ?? "Arrives") \(plan.arrival.time)", tightenedBy: 1.5)
                     .font(.helvetica(42, bold: true))
                 Spacer(minLength: 8)
-                if journey.finish != nil { Text("\(last.name) \(journey.trainArrival.time)").font(.helvetica(16, bold: true)) }
+                if plan.finish != nil { Text("\(last.name) \(plan.trainArrival.time)").font(.helvetica(16, bold: true)) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)

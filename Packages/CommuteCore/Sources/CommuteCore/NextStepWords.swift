@@ -29,8 +29,8 @@ public struct NextStepWords: Sendable, Hashable {
     }
 
     public init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
-        let journey = Journey(ride, realtime: realtime, places: places)
-        let step = NextStep(ride, journey: journey, at: now), outlook = Outlook(ride.option, realtime: realtime)
+        let plan = Plan(ride, realtime: realtime, places: places)
+        let step = NextStep(ride, plan: plan, at: now), outlook = Outlook(ride.option, realtime: realtime)
         let legs = ride.option.legs, isElsewhere = presence == .elsewhere
         let minutes = step.date.minutes(from: now), countdown = step.date.countdown(from: now)
         let count: Int? = (1..<100).contains(minutes) ? minutes : nil
@@ -39,11 +39,11 @@ public struct NextStepWords: Sendable, Hashable {
         var number = count.map { ("\($0)", "min") } ?? (minutes < 1 ? "Now" : step.date.time, "")
         let last = legs[legs.count - 1].destination.name
         // The last Station's own time, when the end of the Journey is further on.
-        let end = journey.finish.map { "\($0.kind.rawValue)\u{a0}\(journey.arrival.time)" }
-        let endTime = if let finish = journey.finish {
-            Time(name: finish.kind.name, date: journey.arrival, detail: "\(last) \(journey.trainArrival.time)")
+        let end = plan.finish.map { "\($0.kind.rawValue)\u{a0}\(plan.arrival.time)" }
+        let endTime = if let finish = plan.finish {
+            Time(name: finish.kind.name, date: plan.arrival, detail: "\(last) \(plan.trainArrival.time)")
         } else {
-            Time(name: last, date: journey.trainArrival, detail: journey.trainArrival.countdown(from: now))
+            Time(name: last, date: plan.trainArrival, detail: plan.trainArrival.countdown(from: now))
         }
         let trouble = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "You may miss your change" : nil
         isTrainInTrouble = trouble != nil
@@ -66,7 +66,7 @@ public struct NextStepWords: Sendable, Hashable {
             sentence = detail
         case .leave(let start):
             title = lead("Leave \(start.rawValue)")
-            detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(journey.trainArrival.time)")"
+            detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
             times = [Time(name: "Leave \(start.rawValue)", date: step.date, detail: countdown), endTime]
             sentence = "Leave \(start.rawValue) by \(step.date.clock), \(countdown)"
         case .board(let leg):
@@ -80,7 +80,7 @@ public struct NextStepWords: Sendable, Hashable {
                 var leaves = "Leaves \(origin) \(countdown)"
                 if case .posted(let name) = outlook.legs[0].track { leaves += ", track \(name)" }
                 // Past the Leave-by time, if you've a Walk at all.
-                sentence = journey.start != nil && now < journey.departure ? "Walk to \(origin). \(leaves)" : leaves
+                sentence = plan.start != nil && now < plan.departure ? "Walk to \(origin). \(leaves)" : leaves
             }
         case .getOff(let leg, let isNext):
             let station = legs[leg].destination.name, isLast = leg == legs.count - 1
@@ -99,7 +99,7 @@ public struct NextStepWords: Sendable, Hashable {
                 title = isNext ? (isLast ? "Get off next" : "Change next") : "To \(station)"
                 detail = (["\(isNext ? station : "Arrives") \(step.date.time)", isLast ? end : nil].compactMap(\.self)).joined(separator: ", ")
                 if isLast {
-                    times = [first] + (journey.finish.map { [Time(name: $0.kind.name, date: journey.arrival, detail: $0.place.walk.line)] } ?? [])
+                    times = [first] + (plan.finish.map { [Time(name: $0.kind.name, date: plan.arrival, detail: $0.place.walk.line)] } ?? [])
                 } else {
                     times = [first, endTime]
                 }
@@ -109,18 +109,18 @@ public struct NextStepWords: Sendable, Hashable {
             title = "Walk to \(finish.rawValue)"
             detail = "\(finish.name) at \(step.date.time)"
             times = [endTime]
-            sentence = journey.finish.map { "\($0.place.walk.line) to \(finish.rawValue)" } ?? "Arrived"
+            sentence = plan.finish.map { "\($0.place.walk.line) to \(finish.rawValue)" } ?? "Arrived"
         case .arrived where !isElsewhere:
-            title = "Arrived at \(journey.finish?.kind.rawValue ?? last)"
-            number = (journey.arrival.time, "")
+            title = "Arrived at \(plan.finish?.kind.rawValue ?? last)"
+            number = (plan.arrival.time, "")
             detail = "You're there"
             times = [endTime]
             sentence = "Arrived"
         case .walk, .arrived:
             title = "Arrived at \(last)"
-            number = (journey.trainArrival.time, "")
+            number = (plan.trainArrival.time, "")
             detail = "The \(legs[0].departure.time) is in"
-            times = [Time(name: last, date: journey.trainArrival, detail: "Arrived")]
+            times = [Time(name: last, date: plan.trainArrival, detail: "Arrived")]
             sentence = "Arrived"
         }
         (big, unit) = number

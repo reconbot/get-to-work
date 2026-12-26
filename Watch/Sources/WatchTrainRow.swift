@@ -6,7 +6,7 @@ struct WatchTrainRow: View {
     enum Role: Equatable { case goNow(minutesLeft: Int), next, later }
 
     let outlook: Outlook
-    let journey: Journey
+    let plan: Plan
     let role: Role
     @Environment(\.palette) private var palette
 
@@ -49,10 +49,10 @@ struct WatchTrainRow: View {
     }
 
     /// "home 6:32".
-    private var arrival: String { "\(journey.finish?.kind.rawValue ?? "arrives") \(journey.arrival.time)" }
+    private var arrival: String { "\(plan.finish?.kind.rawValue ?? "arrives") \(plan.arrival.time)" }
 
     @ViewBuilder private var details: some View {
-        let leaveBy = journey.leaveBy.map { "Leave by \($0.time)" }
+        let leaveBy = plan.leaveBy.map { "Leave by \($0.time)" }
         if isNext, let leaveBy { Text(leaveBy).font(.system(.headline, weight: .bold)) }
         if outlook.minutesLate != 0, let status = outlook.status {
             Text("\(status), was \(outlook.option.departure.time)")

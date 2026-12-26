@@ -259,7 +259,7 @@ struct BoardView: View {
         let option = outlook.option
         // The Ride knows the GPS delay too, so the row agrees with the banner.
         let ride = commute.ride.flatMap { $0.option == option ? $0 : nil }
-        let train = TrainRow(outlook: outlook, journey: ride.map { commute.journey($0) } ?? commute.journey(outlook), role: role, now: commute.now, isRiding: ride != nil)
+        let train = TrainRow(outlook: outlook, plan: ride.map { commute.plan($0) } ?? commute.plan(outlook), role: role, now: commute.now, isRiding: ride != nil)
         switch role {
         case .selected:
             Button { viewing = option } label: { train }

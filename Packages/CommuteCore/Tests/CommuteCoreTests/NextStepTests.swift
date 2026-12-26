@@ -15,7 +15,7 @@ import Testing
 
     private func step(_ option: Option, _ time: String, places: Places = Places()) -> NextStep {
         let ride = Ride(option)
-        return NextStep(ride, journey: Journey(ride, realtime: nil, places: places), at: at("2026-12-23 \(time)"))
+        return NextStep(ride, plan: Plan(ride, realtime: nil, places: places), at: at("2026-12-23 \(time)"))
     }
 
     @Test func goesDoorToDoor() {
@@ -38,11 +38,11 @@ import Testing
 
     @Test func aChangeIsGettingOffThenBoarding() throws {
         let option = try #require(options("74", "116", "2026-12-23 06:00", "2026-12-23 12:00").first { $0.legs.count == 2 })
-        let first = option.legs[0], ride = Ride(option), journey = Journey(ride, realtime: nil, places: Places())
-        let aboard = NextStep(ride, journey: journey, at: first.departure)
+        let first = option.legs[0], ride = Ride(option), plan = Plan(ride, realtime: nil, places: Places())
+        let aboard = NextStep(ride, plan: plan, at: first.departure)
         #expect(aboard.date == first.arrival)
         guard case .getOff(leg: 0, _) = aboard.kind else { throw CancellationError() }
-        let changing = NextStep(ride, journey: journey, at: first.arrival)
+        let changing = NextStep(ride, plan: plan, at: first.arrival)
         #expect(changing.kind == .board(leg: 1) && changing.date == option.legs[1].departure)
     }
 }

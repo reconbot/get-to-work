@@ -61,7 +61,7 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
 
     @Test func aLateTrainIsJudgedByWhenItWillLeave() {
         let trains = NextTrains([outlook("17:38", "18:13", late: 4), outlook("17:57", "18:32")], places: places, at: at(day + "17:30"))
-        #expect(trains.next?.train == "17:38" && trains.next?.journey.leaveBy == at(day + "17:30"))
+        #expect(trains.next?.train == "17:38" && trains.next?.plan.leaveBy == at(day + "17:30"))
     }
 
     @Test func skipsACanceledTrainAndNamesIt() {
@@ -76,7 +76,7 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
     @Test func withNoWalkItIsTheFirstToLeave() {
         let trains = NextTrains(mockups, places: Places(), at: at(day + "17:39"))
         #expect(trains.next?.train == "17:40" && trains.goNow == nil)
-        #expect(trains.next?.journey.leaveBy == nil)
+        #expect(trains.next?.plan.leaveBy == nil)
     }
 
     @Test func nothingLeft() {

@@ -84,8 +84,8 @@ public struct AlertPlan: Sendable, Hashable, Codable {
     }
 
     private func leave(_ ride: Ride, _ outlook: Outlook, realtime: Realtime?, places: Places, position: Coordinate?, at now: Date) -> JourneyAlert? {
-        let journey = Journey(ride, realtime: realtime, places: places)
-        guard let start = journey.start, let leaveBy = journey.leaveBy, now < journey.departure else { return nil }
+        let plan = Plan(ride, realtime: realtime, places: places)
+        guard let start = plan.start, let leaveBy = plan.leaveBy, now < plan.departure else { return nil }
         if let position, start.isBehind(position, headingFor: ride.option.legs[0].origin) { return nil }
         return JourneyAlert(kind: .leave(from: start.kind, isCanceled: outlook.isCanceled), leg: 0, at: leaveBy)
     }

@@ -17,7 +17,7 @@ struct RideBoard {
     let arrival: String
 
     init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
-        let journey = Journey(ride, realtime: realtime, places: places), delay = ride.delay(at: now)
+        let plan = Plan(ride, realtime: realtime, places: places), delay = ride.delay(at: now)
         words = NextStepWords(ride, realtime: realtime, places: places, presence: presence, at: now)
         let minutes = Int(((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
         title = words.warning ?? (minutes > 1 ? "\(minutes) min late" : "\(leg.departure.time) to \(leg.headsign)")
@@ -26,7 +26,7 @@ struct RideBoard {
         line = leg.line
         fraction = ride.fraction(at: now)
         stationCount = ride.stops(at: now).count
-        arrival = words.needsAnotherTrain ? "" : journey.trainArrival.time
+        arrival = words.needsAnotherTrain ? "" : plan.trainArrival.time
     }
 
     var spoken: String {

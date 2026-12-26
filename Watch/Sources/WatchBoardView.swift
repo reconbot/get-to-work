@@ -73,7 +73,7 @@ struct WatchBoardView: View {
             }
             ForEach(day.outlooks) { outlook in
                 Button { viewing = outlook.option } label: {
-                    WatchTrainRow(outlook: outlook, journey: commute.journey(outlook), role: role(of: outlook, in: next))
+                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next))
                 }
                 .accessibilityHint("Shows the journey")
             }
@@ -147,7 +147,7 @@ struct WatchBoardView: View {
     }
 
     private func nearbyPanel(_ ride: Ride) -> some View {
-        Button { commute.board(ride.option) } label: {
+        Button { commute.follow(ride.option) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Nearby: the \(ride.option.departure.time)", systemImage: "location.fill").font(.system(.footnote, weight: .bold))
                 Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)

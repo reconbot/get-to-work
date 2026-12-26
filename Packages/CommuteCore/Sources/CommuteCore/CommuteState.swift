@@ -151,7 +151,7 @@ public struct CommuteState: Sendable {
             if wasLost { refresh(at: time) }
         }
         if let ride {
-            follow(fix, on: ride)
+            observe(fix, on: ride)
             return
         }
         // Fixes come every second, and a Train doesn't change that fast.
@@ -168,7 +168,7 @@ public struct CommuteState: Sendable {
 
     /// Finds whether you're on the Ride's Train, and by GPS how late it is. Not from where you are when
     /// that's somewhere else: standing at a Station it has left would count as running later and later.
-    private mutating func follow(_ fix: Fix, on ride: Ride) {
+    private mutating func observe(_ fix: Fix, on ride: Ride) {
         boarding.update(fix, on: ride, realtime: realtime, in: schedule)
         if boarding.measuresDelay(fix, of: ride) { self.ride?.observe(fix.coordinate, at: fix.time) }
     }
@@ -201,7 +201,7 @@ public struct CommuteState: Sendable {
 
     // MARK: - What you do
 
-    /// Follows nothing: that's `board`.
+    /// Follows nothing: that's `follow`.
     public mutating func select(_ option: Option, at time: Date) {
         selected = option
         selectedAt = time
@@ -241,7 +241,7 @@ public struct CommuteState: Sendable {
         if let trip { places.standIn(from: trip) }
     }
 
-    public mutating func board(_ option: Option, at time: Date) {
+    public mutating func follow(_ option: Option, at time: Date) {
         let isAboard = nearby?.option == option
         ride = Ride(following: option, nearby: nearby, realtime: realtime)
         if isAboard { boarding = Boarding(.aboard) }
@@ -257,7 +257,7 @@ public struct CommuteState: Sendable {
     // MARK: -
 
     private mutating func endFinishedRide() {
-        if let ride, now > Journey(ride, realtime: realtime, places: places).arrival.addingTimeInterval(1_800) { self.ride = nil }
+        if let ride, now > Plan(ride, realtime: realtime, places: places).arrival.addingTimeInterval(1_800) { self.ride = nil }
     }
 
     private mutating func show(_ ends: TripEnds, at time: Date) {

@@ -26,7 +26,7 @@ public struct FollowedTimeline: Sendable {
         var ride = following.ride
         // A saved copy can be older than what GPS has said since.
         if let realtime, realtime.asOf > ride.delay(at: now)?.measuredAt ?? .distantPast { ride.update(from: realtime) }
-        end = Journey(ride, realtime: realtime, places: places).arrival
+        end = Plan(ride, realtime: realtime, places: places).arrival
         guard now < end, ride.option.departure.timeIntervalSince(now) <= Ride.followedAhead else { return nil }
         self.ride = ride
         let nextMinute = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60 + 60)
