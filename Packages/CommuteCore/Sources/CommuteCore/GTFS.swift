@@ -45,6 +45,9 @@ extension Schedule {
             }
         }
         let joined = Self.joined(stations, by: transfers), changes = joined.changes
+        let aliases = Dictionary(uniqueKeysWithValues: zip(stations, joined.index).compactMap { old, index in
+            old.id == joined.stations[Int(index)].id ? nil : (old.id, joined.stations[Int(index)].id)
+        })
         stations = joined.stations
         for (id, index) in stationIndex { stationIndex[id] = joined.index[Int(index)] }
 
@@ -143,7 +146,8 @@ extension Schedule {
         }
 
         try self.init(stations: stations, lines: lines, headsigns: headsigns.values, numbers: numbers.values, tracks: tracks.values,
-                      paths: paths, daysByService: daysByService.map { $0.sorted() }, trains: trains, patterns: patterns, heldConnections: held, changes: changes)
+                      paths: paths, daysByService: daysByService.map { $0.sorted() }, trains: trains, patterns: patterns, heldConnections: held, changes: changes,
+                      aliases: aliases)
     }
 
     /// The subway counts Times Sq-42 St four times, once for each line's platforms. Those you can change

@@ -38,7 +38,7 @@ private struct City {
         let schedule = try! Schedule(
             stations: stations, lines: lines, headsigns: [""], numbers: calls.indices.map(String.init), tracks: [""], paths: [LinePath([])],
             daysByService: [[20261223]], trains: trains, patterns: patterns,
-            heldConnections: Set(held.map { Schedule.connection($0.0, $0.1) }), changes: changes)
+            heldConnections: Set(held.map { Schedule.connection($0.0, $0.1) }), changes: changes, aliases: [:])
         let time = { (date: Date) in DateFormatter.clock.string(from: date) }
         return schedule.options(for: Trip(from: "subway:elm", to: "subway:pine"), leaving: at("2026-12-23 08:00")...at("2026-12-23 09:00")).map { option in
             option.legs.map { "\(time($0.departure)) \($0.line)" }.joined(separator: ", ") + " > \(time(option.arrival))"
