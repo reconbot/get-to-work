@@ -38,10 +38,10 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
 }
 
 extension Schedule {
-    /// Minutes needed to change Trains, unless the railroad holds one for the other.
-    static let changeMinutes: UInt16 = 3
+    /// Seconds needed to change Trains, unless the railroad holds one for the other.
+    static let changeTime = 180
     /// A longer wait than this isn't a connection.
-    static let longestWait: UInt16 = 90
+    static let longestWait = 5_400
 
     /// Every Option for `trip` leaving within `window`, soonest first.
     public func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
@@ -49,42 +49,54 @@ extension Schedule {
         let calendar = Self.calendar
         // Trains after midnight belong to the day before.
         var noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: window.lowerBound.addingTimeInterval(-86_400))!
+        let ends = ends(from: UInt16(origin), to: UInt16(destination))
         var options: [Option] = []
         while noon.addingTimeInterval(-43_200) <= window.upperBound {
             // GTFS counts from noon minus 12 hours, which isn't midnight on the days the clocks change.
             let start = noon.addingTimeInterval(-43_200)
-            options += rides(from: UInt16(origin), to: UInt16(destination), on: Self.day(of: noon), start: start, window: window)
+            options += rides(from: UInt16(origin), to: UInt16(destination), ends: ends, on: Self.day(of: noon), start: start, window: window)
             noon = calendar.date(byAdding: .day, value: 1, to: noon)!
         }
         return options.sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
     }
 
-    /// One Train between two of its calls.
+    /// One Train between two of its calls. Times are seconds from the start of the service day.
     private struct Ride {
-        var train, board, alight: Int
+        var train, board, alight, departure, arrival: Int
     }
 
-    private func rides(from origin: UInt16, to destination: UInt16, on day: Int, start: Date, window: ClosedRange<Date>) -> [Option] {
+    private func ride(_ train: Int, from board: Int, to alight: Int) -> Ride {
+        Ride(train: train, board: board, alight: alight, departure: departure(of: train, at: board), arrival: arrival(of: train, at: alight))
+    }
+
+    /// Where a Pattern can be boarded at one Station, and left at another.
+    private func ends(from origin: UInt16, to destination: UInt16) -> [(board: Int?, alight: Int?)] {
+        (0..<patterns.count).map { pattern in
+            let range = patterns.calls(of: pattern)
+            return (range.first { patterns.station[$0] == origin && patterns.flags[$0] & Flag.noBoarding == 0 },
+                    range.first { patterns.station[$0] == destination && patterns.flags[$0] & Flag.noAlighting == 0 })
+        }
+    }
+
+    private func rides(from origin: UInt16, to destination: UInt16, ends: [(board: Int?, alight: Int?)], on day: Int,
+                       start: Date, window: ClosedRange<Date>) -> [Option] {
         guard let running = services[day] else { return [] }
-        let leaves = { (call: Int) in start.addingTimeInterval(Double(calls.departure[call]) * 60) }
 
         var direct: [Ride] = []
         var boarding: [Ride] = []  // Trains from the origin that don't reach the destination
         var onward: [UInt16: [Ride]] = [:]  // Trains to the destination, by where they can be boarded
         for train in 0..<trains.count where running.contains(trains.service[train]) {
-            let range = trains.calls(of: train)
-            let board = range.first { calls.station[$0] == origin && calls.flags[$0] & Flag.noBoarding == 0 }
-            let alight = range.first { calls.station[$0] == destination && calls.flags[$0] & Flag.noAlighting == 0 }
+            let range = calls(of: train), (board, alight) = ends[Int(trains.pattern[train])]
             if let board, let alight, board < alight {
-                direct.append(Ride(train: train, board: board, alight: alight))
+                direct.append(ride(train, from: board, to: alight))
                 continue
             }
             if let board {
-                boarding.append(Ride(train: train, board: board, alight: range.upperBound - 1))
+                boarding.append(ride(train, from: board, to: range.upperBound - 1))
             }
             if let alight {
-                for call in range.lowerBound..<alight where calls.flags[call] & Flag.noBoarding == 0 {
-                    onward[calls.station[call], default: []].append(Ride(train: train, board: call, alight: alight))
+                for call in range.lowerBound..<alight where patterns.flags[call] & Flag.noBoarding == 0 {
+                    onward[patterns.station[call], default: []].append(ride(train, from: call, to: alight))
                 }
             }
         }
@@ -92,23 +104,20 @@ extension Schedule {
         var changes: [[Ride]] = []
         for first in boarding {
             var best: (first: Ride, second: Ride)?
-            for change in (first.board + 1)..<(first.alight + 1) where calls.flags[change] & Flag.noAlighting == 0 {
-                let arrival = calls.arrival[change]
-                let isProgress = isNearer(from: origin, via: calls.station[change], to: destination)
-                for second in onward[calls.station[change]] ?? [] {
+            for change in (first.board + 1)..<(first.alight + 1) where patterns.flags[change] & Flag.noAlighting == 0 {
+                let first = ride(first.train, from: first.board, to: change)
+                let isProgress = isNearer(from: origin, via: patterns.station[change], to: destination)
+                for second in onward[patterns.station[change]] ?? [] {
                     // On one line, going the wrong way to catch an express back is never what you meant.
                     guard isProgress || trains.line[first.train] != trains.line[second.train] else { continue }
-                    let departure = calls.departure[second.board]
                     let held = heldConnections.contains(Self.connection(first.train, second.train))
-                    let earliest = arrival + (held ? 0 : Self.changeMinutes)
-                    guard (earliest...(arrival + Self.longestWait)).contains(departure) else { continue }
-                    let candidate = (first: Ride(train: first.train, board: first.board, alight: change), second: second)
+                    let wait = second.departure - first.arrival
+                    guard ((held ? 0 : Self.changeTime)...Self.longestWait).contains(wait) else { continue }
+                    let candidate = (first: first, second: second)
                     guard let current = best else { best = candidate; continue }
-                    let (new, old) = (calls.arrival[second.alight], calls.arrival[current.second.alight])
+                    let (new, old) = (second.arrival, current.second.arrival)
                     // The same arrival either way: change where there's longest to do it.
-                    let slack = departure - arrival
-                    let currentSlack = calls.departure[current.second.board] - calls.arrival[current.first.alight]
-                    if new < old || new == old && slack > currentSlack { best = candidate }
+                    if new < old || new == old && wait > current.second.departure - current.first.arrival { best = candidate }
                 }
             }
             if let best { changes.append([best.first, best.second]) }
@@ -117,7 +126,7 @@ extension Schedule {
         // A change is only worth listing when nothing leaves as late and arrives as early. Judged
         // over the whole day, so a better Train just past the window still counts.
         let all = direct.map { [$0] } + changes
-        let times = all.map { (calls.departure[$0[0].board], calls.arrival[$0[$0.count - 1].alight]) }
+        let times = all.map { ($0[0].departure, $0[$0.count - 1].arrival) }
         let worthwhile = all.indices.filter { index in
             guard all[index].count > 1 else { return true }
             let mine = times[index]
@@ -127,7 +136,7 @@ extension Schedule {
                 return theirs != mine || other < index
             }
         }
-        return worthwhile.filter { window.contains(leaves(all[$0][0].board)) }
+        return worthwhile.filter { window.contains(start.addingTimeInterval(Double(all[$0][0].departure))) }
             .map { index in Option(legs: all[index].map { leg($0, start: start) }) }
     }
 
@@ -138,17 +147,18 @@ extension Schedule {
     }
 
     private func leg(_ ride: Ride, start: Date) -> Option.Leg {
-        let time = { (minutes: UInt16) in start.addingTimeInterval(Double(minutes) * 60) }
-        let track = tracks[Int(calls.track[ride.board])]
+        let time = { (seconds: Int) in start.addingTimeInterval(Double(seconds)) }
+        let track = tracks[Int(patterns.track[ride.board])]
         return Option.Leg(
             train: numbers[Int(trains.number[ride.train])],
             headsign: headsigns[Int(trains.headsign[ride.train])],
             line: lines[Int(trains.line[ride.train])],
             isPeak: trains.isPeak[ride.train] == 1,
             track: track.isEmpty ? nil : track,
-            mayLeaveEarly: calls.flags[ride.board] & Flag.mayLeaveEarly != 0,
+            mayLeaveEarly: patterns.flags[ride.board] & Flag.mayLeaveEarly != 0,
             calls: (ride.board...ride.alight).map {
-                Option.Call(station: stations[Int(calls.station[$0])], arrival: time(calls.arrival[$0]), departure: time(calls.departure[$0]))
+                Option.Call(station: stations[Int(patterns.station[$0])], arrival: time(arrival(of: ride.train, at: $0)),
+                            departure: time(departure(of: ride.train, at: $0)))
             }
         )
     }

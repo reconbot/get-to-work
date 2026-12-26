@@ -1,0 +1,3 @@
+agency_id,route_id,route_short_name,route_long_name,route_type,route_desc
+MTA NYCT,4,4,Lexington Avenue Express,1,"Trains run daily, and nights"
+MTA NYCT,5,5,Lexington Avenue Express,1,

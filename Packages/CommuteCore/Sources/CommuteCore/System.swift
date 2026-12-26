@@ -1,0 +1,63 @@
+import Foundation
+
+/// A railroad with its own Schedule and Realtime Feed.
+public enum System: String, Sendable, CaseIterable {
+    case metroNorth = "metro-north", lirr, subway
+
+    /// The MTA numbers each System's Stations on its own: "1" is Grand Central to Metro-North and
+    /// Albertson to the LIRR. Metro-North's stay bare, because phones have saved them that way.
+    func stationID(_ id: String) -> Station.ID { self == .metroNorth ? id : "\(rawValue):\(id)" }
+
+    /// The GTFS columns its Schedule does without.
+    var absentColumns: Set<String> {
+        switch self {
+        case .metroNorth: ["parent_station", "route_short_name"]
+        case .lirr: ["parent_station", "route_short_name", "track", "note_id"]
+        case .subway: ["track", "pickup_type", "drop_off_type", "note_id", "trip_short_name", "peak_offpeak", "from_trip_id", "to_trip_id"]
+        }
+    }
+}
+
+extension Schedule {
+    /// One Schedule over several Systems, for the days all of them cover.
+    public init(merging schedules: [Schedule]) throws {
+        guard let first = schedules.map(\.days.lowerBound).max(), let last = schedules.map(\.days.upperBound).min(), first <= last
+        else { throw PackError.malformed }
+        var stations: [Station] = [], lines: [String] = [], headsigns: [String] = [], numbers: [String] = [], tracks: [String] = []
+        var paths = [LinePath([])], daysByService: [[Int]] = [], trains = Trains(), patterns = Patterns(), held: Set<UInt64> = []
+
+        for schedule in schedules {
+            guard let whole = schedule.trimmed(to: first...last, keepingPaths: true) else { throw PackError.malformed }
+            func moved(_ column: [UInt16], by offset: Int) throws -> [UInt16] { try column.map { try Self.index(Int($0) + offset) } }
+            let train = trains.count, call = UInt32(patterns.station.count)
+
+            held.formUnion(whole.heldConnections.map { Self.connection(Int($0 >> 32) + train, Int($0 & 0xFFFF_FFFF) + train) })
+            trains.service += try moved(whole.trains.service, by: daysByService.count)
+            trains.number += try moved(whole.trains.number, by: numbers.count)
+            trains.headsign += try moved(whole.trains.headsign, by: headsigns.count)
+            trains.line += try moved(whole.trains.line, by: lines.count)
+            trains.isPeak += whole.trains.isPeak
+            trains.path += try whole.trains.path.map { $0 == 0 ? 0 : try Self.index(Int($0) + paths.count - 1) }
+            trains.pattern += try moved(whole.trains.pattern, by: patterns.count)
+            trains.start += whole.trains.start
+
+            patterns.station += try moved(whole.patterns.station, by: stations.count)
+            patterns.arrival += whole.patterns.arrival
+            patterns.departure += whole.patterns.departure
+            patterns.track += try moved(whole.patterns.track, by: tracks.count)
+            patterns.flags += whole.patterns.flags
+            patterns.firstCall += whole.patterns.firstCall.dropFirst().map { $0 + call }
+
+            stations += whole.stations
+            lines += whole.lines
+            headsigns += whole.headsigns
+            numbers += whole.numbers
+            tracks += whole.tracks
+            paths += whole.paths.dropFirst()
+            daysByService += whole.daysByService
+        }
+        try self.init(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks, paths: paths,
+                      daysByService: daysByService, trains: trains, patterns: patterns, heldConnections: held)
+        asOf = schedules.compactMap(\.asOf).min()
+    }
+}

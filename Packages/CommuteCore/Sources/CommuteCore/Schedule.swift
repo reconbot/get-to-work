@@ -1,7 +1,8 @@
 import Foundation
 
-/// Every planned Train for the coming months, held as flat columns: 300,000 calls load in
-/// milliseconds and fit on the Watch.
+/// Every planned Train for the coming months, held as flat columns that load in milliseconds. Trains
+/// that call at the same Stations at the same intervals share a Pattern, which is what lets the
+/// subway's 2 million calls fit on a phone.
 public struct Schedule: Sendable {
     public let stations: [Station]
     /// The days it covers, as `yyyymmdd`.
@@ -18,12 +19,12 @@ public struct Schedule: Sendable {
     /// The services running on each day.
     let services: [Int: Set<UInt16>]
     let trains: Trains
-    let calls: Calls
-    /// Pairs of Trains the railroad holds for each other, as `from << 16 | to`.
-    let heldConnections: Set<UInt32>
+    let patterns: Patterns
+    /// Pairs of Trains the railroad holds for each other, as `from << 32 | to`.
+    let heldConnections: Set<UInt64>
     private let stationIndex: [Station.ID: Int]
 
-    /// One row per Train. Its calls are `firstCall[i]..<firstCall[i + 1]`.
+    /// One row per Train.
     struct Trains: Sendable {
         var service: [UInt16] = []
         var number: [UInt16] = []
@@ -31,20 +32,46 @@ public struct Schedule: Sendable {
         var line: [UInt16] = []
         var isPeak: [UInt16] = []
         var path: [UInt16] = []
-        var firstCall: [UInt32] = [0]
+        var pattern: [UInt16] = []
+        /// When it sets out, in seconds from the start of the service day. Past 86,400 after midnight.
+        var start: [UInt32] = []
         var count: Int { service.count }
-        func calls(of train: Int) -> Range<Int> { Int(firstCall[train])..<Int(firstCall[train + 1]) }
     }
 
-    /// One row per Train per Station. Times are minutes from the start of the service day, and
-    /// pass 1440 after midnight.
-    struct Calls: Sendable {
+    /// One row per call, the calls of Pattern `i` being `firstCall[i]..<firstCall[i + 1]`.
+    struct Patterns: Sendable {
+        /// Times are in seconds from when the Train sets out.
+        struct Call: Hashable { var station, arrival, departure, track, flags: UInt16 }
+
+        var firstCall: [UInt32] = [0]
         var station: [UInt16] = []
         var arrival: [UInt16] = []
         var departure: [UInt16] = []
         var track: [UInt16] = []
         var flags: [UInt16] = []
+        var count: Int { firstCall.count - 1 }
+
+        func calls(of pattern: Int) -> Range<Int> { Int(firstCall[pattern])..<Int(firstCall[pattern + 1]) }
+
+        subscript(call: Int) -> Call {
+            Call(station: station[call], arrival: arrival[call], departure: departure[call], track: track[call], flags: flags[call])
+        }
+
+        mutating func append(_ calls: [Call]) {
+            for call in calls {
+                station.append(call.station)
+                arrival.append(call.arrival)
+                departure.append(call.departure)
+                track.append(call.track)
+                flags.append(call.flags)
+            }
+            firstCall.append(UInt32(station.count))
+        }
     }
+
+    func calls(of train: Int) -> Range<Int> { patterns.calls(of: Int(trains.pattern[train])) }
+    func arrival(of train: Int, at call: Int) -> Int { Int(trains.start[train]) + Int(patterns.arrival[call]) }
+    func departure(of train: Int, at call: Int) -> Int { Int(trains.start[train]) + Int(patterns.departure[call]) }
 
     enum Flag {
         static let noBoarding: UInt16 = 1
@@ -82,6 +109,7 @@ extension Schedule {
         var paths: [Data]
         var services: [[Int]]
         var trainColumns: [Data]
+        var starts: Data
         var firstCall: Data
         var callColumns: [Data]
         var heldConnections: Data
@@ -92,25 +120,27 @@ extension Schedule {
 
     public init(packed data: Data) throws {
         let packed = try PropertyListDecoder().decode(Packed.self, from: data)
-        guard packed.trainColumns.count == 6, packed.callColumns.count == 5 else { throw PackError.malformed }
+        guard packed.trainColumns.count == 7, packed.callColumns.count == 5 else { throw PackError.malformed }
         let train = packed.trainColumns.map { $0.integers(UInt16.self) }
         let call = packed.callColumns.map { $0.integers(UInt16.self) }
         try self.init(
             stations: packed.stations, lines: packed.lines, headsigns: packed.headsigns, numbers: packed.numbers,
             tracks: packed.tracks, paths: packed.paths.map(LinePath.init(packed:)), daysByService: packed.services,
             trains: Trains(service: train[0], number: train[1], headsign: train[2], line: train[3], isPeak: train[4], path: train[5],
-                           firstCall: packed.firstCall.integers(UInt32.self)),
-            calls: Calls(station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
-            heldConnections: Set(packed.heldConnections.integers(UInt32.self))
+                           pattern: train[6], start: packed.starts.integers(UInt32.self)),
+            patterns: Patterns(firstCall: packed.firstCall.integers(UInt32.self),
+                               station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
+            heldConnections: Set(packed.heldConnections.integers(UInt64.self))
         )
         asOf = packed.asOf
     }
 
     init(stations: [Station], lines: [String], headsigns: [String], numbers: [String], tracks: [String], paths: [LinePath],
-         daysByService: [[Int]], trains: Trains, calls: Calls, heldConnections: Set<UInt32>) throws {
+         daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>) throws {
         guard let first = daysByService.joined().min(), let last = daysByService.joined().max(),
-              trains.firstCall.count == trains.count + 1, Int(trains.firstCall.last!) == calls.station.count,
-              trains.path.allSatisfy({ $0 < paths.count })
+              trains.start.count == trains.count, trains.pattern.count == trains.count,
+              Int(patterns.firstCall.last ?? 1) == patterns.station.count,
+              trains.path.allSatisfy({ $0 < paths.count }), trains.pattern.allSatisfy({ $0 < patterns.count })
         else { throw PackError.malformed }
         self.stations = stations
         self.lines = lines
@@ -119,7 +149,7 @@ extension Schedule {
         self.tracks = tracks
         self.paths = paths
         self.trains = trains
-        self.calls = calls
+        self.patterns = patterns
         self.heldConnections = heldConnections
         days = first...last
         var services: [Int: Set<UInt16>] = [:]
@@ -136,16 +166,18 @@ extension Schedule {
         return try encoder.encode(Packed(
             stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
             paths: paths.map(\.packed), services: daysByService,
-            trainColumns: [trains.service, trains.number, trains.headsign, trains.line, trains.isPeak, trains.path].map(Data.init(integers:)),
-            firstCall: Data(integers: trains.firstCall),
-            callColumns: [calls.station, calls.arrival, calls.departure, calls.track, calls.flags].map(Data.init(integers:)),
+            trainColumns: [trains.service, trains.number, trains.headsign, trains.line, trains.isPeak, trains.path, trains.pattern]
+                .map(Data.init(integers:)),
+            starts: Data(integers: trains.start), firstCall: Data(integers: patterns.firstCall),
+            callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
             heldConnections: Data(integers: heldConnections.sorted()),
             asOf: asOf
         ))
     }
 
-    private var daysByService: [[Int]] {
-        var days = [[Int]](repeating: [], count: 1 + Int(services.values.joined().max() ?? 0))
+    var daysByService: [[Int]] {
+        // A Train's service can have no days at all.
+        var days = [[Int]](repeating: [], count: 1 + Int(max(services.values.joined().max() ?? 0, trains.service.max() ?? 0)))
         for (day, running) in services.sorted(by: { $0.key < $1.key }) {
             for service in running { days[Int(service)].append(day) }
         }
@@ -154,10 +186,12 @@ extension Schedule {
 
     /// Only the Trains of `days`, between every Station, and without the paths a map needs: small
     /// enough to send to the Watch. Nil when nothing runs on them.
-    public func trimmed(to days: ClosedRange<Int>) -> Schedule? {
+    public func trimmed(to days: ClosedRange<Int>) -> Schedule? { trimmed(to: days, keepingPaths: false) }
+
+    func trimmed(to days: ClosedRange<Int>, keepingPaths: Bool) -> Schedule? {
         let kept = daysByService.map { $0.filter(days.contains) }
-        var trains = Trains(), calls = Calls()
-        var newIndex: [Int: Int] = [:]
+        var trains = Trains(), patterns = Patterns()
+        var newIndex: [Int: Int] = [:], newPattern: [UInt16: UInt16] = [:]
         for train in 0..<self.trains.count where !kept[Int(self.trains.service[train])].isEmpty {
             newIndex[train] = trains.count
             trains.service.append(self.trains.service[train])
@@ -165,21 +199,21 @@ extension Schedule {
             trains.headsign.append(self.trains.headsign[train])
             trains.line.append(self.trains.line[train])
             trains.isPeak.append(self.trains.isPeak[train])
-            trains.path.append(0)
-            let range = self.trains.calls(of: train)
-            calls.station += self.calls.station[range]
-            calls.arrival += self.calls.arrival[range]
-            calls.departure += self.calls.departure[range]
-            calls.track += self.calls.track[range]
-            calls.flags += self.calls.flags[range]
-            trains.firstCall.append(UInt32(calls.station.count))
+            trains.path.append(keepingPaths ? self.trains.path[train] : 0)
+            trains.start.append(self.trains.start[train])
+            let pattern = self.trains.pattern[train]
+            if newPattern[pattern] == nil {
+                newPattern[pattern] = UInt16(patterns.count)
+                patterns.append(calls(of: train).map { self.patterns[$0] })
+            }
+            trains.pattern.append(newPattern[pattern]!)
         }
-        let held = heldConnections.compactMap { pair -> UInt32? in
-            guard let from = newIndex[Int(pair >> 16)], let to = newIndex[Int(pair & 0xFFFF)] else { return nil }
+        let held = heldConnections.compactMap { pair -> UInt64? in
+            guard let from = newIndex[Int(pair >> 32)], let to = newIndex[Int(pair & 0xFFFF_FFFF)] else { return nil }
             return Self.connection(from, to)
         }
         var trimmed = try? Schedule(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
-                                    paths: [LinePath([])], daysByService: kept, trains: trains, calls: calls, heldConnections: Set(held))
+                                    paths: keepingPaths ? paths : [LinePath([])], daysByService: kept, trains: trains, patterns: patterns, heldConnections: Set(held))
         trimmed?.asOf = asOf
         return trimmed
     }

@@ -105,7 +105,7 @@ extension Schedule {
               let origin = index(of: leg.origin.id).map(UInt16.init), let destination = index(of: leg.destination.id).map(UInt16.init),
               let train = (0..<trains.count).first(where: { train in
                   guard trains.number[train] == number else { return false }
-                  let stations = calls.station[trains.calls(of: train)]
+                  let stations = patterns.station[calls(of: train)]
                   return stations.contains(origin) && stations.contains(destination)
               })
         else { return nil }
