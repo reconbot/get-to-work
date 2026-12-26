@@ -61,6 +61,7 @@ private func options(_ schedule: Schedule, _ from: String, _ to: String, _ start
         try add("229,418,2,300\n418,229,2,300\n229,229,2,180\n418,631,2,600\n", to: "transfers.txt")
         let joined = try Schedule(gtfs: copy, of: .subway)
         #expect(joined.stations.map(\.id) == ["subway:418", "subway:631", "subway:G36"])
+        #expect(try Schedule(packed: joined.packed()).station("subway:229")?.id == "subway:418")
         #expect(joined.changes == [Schedule.Change(from: 0, to: 0, seconds: 300), Schedule.Change(from: 0, to: 1, seconds: 600)])
         #expect(try Schedule(packed: joined.packed()).changes == joined.changes)
     }

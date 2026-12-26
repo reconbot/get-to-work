@@ -29,7 +29,7 @@ extension Schedule {
         else { throw PackError.malformed }
         var stations: [Station] = [], lines: [String] = [], headsigns: [String] = [], numbers: [String] = [], tracks: [String] = []
         var paths = [LinePath([])], daysByService: [[Int]] = [], trains = Trains(), patterns = Patterns()
-        var held: Set<UInt64> = [], changes: [Change] = []
+        var held: Set<UInt64> = [], changes: [Change] = [], aliases: [Station.ID: Station.ID] = [:]
 
         for schedule in schedules {
             guard let whole = schedule.trimmed(to: first...last, keepingPaths: true) else { throw PackError.malformed }
@@ -64,6 +64,7 @@ extension Schedule {
                 Change(from: try Self.index(Int($0.from) + stations.count), to: try Self.index(Int($0.to) + stations.count), seconds: $0.seconds)
             }
             stations += whole.stations
+            aliases.merge(whole.aliases) { $1 }
             lines += whole.lines
             headsigns += whole.headsigns
             numbers += whole.numbers
@@ -72,7 +73,8 @@ extension Schedule {
             daysByService += whole.daysByService
         }
         try self.init(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks, paths: paths,
-                      daysByService: daysByService, trains: trains, patterns: patterns, heldConnections: held, changes: changes)
+                      daysByService: daysByService, trains: trains, patterns: patterns, heldConnections: held, changes: changes,
+                      aliases: aliases)
         asOf = schedules.compactMap(\.asOf).min()
     }
 

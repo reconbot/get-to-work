@@ -48,6 +48,12 @@ public struct Realtime: Sendable, Equatable {
         self.positions = positions
     }
 
+    /// Several Feeds as one, which is as old as the oldest. Their Trains and Stations never share an ID.
+    public init(merging feeds: [Realtime]) {
+        self.init(asOf: feeds.map(\.asOf).min() ?? .distantPast, calls: feeds.reduce(into: [:]) { $0.merge($1.calls) { $1 } },
+                  positions: feeds.reduce(into: [:]) { $0.merge($1.positions) { $1 } })
+    }
+
     func call(_ call: Option.Call, of train: String) -> Call? {
         calls[Key(train: train, station: call.station.id, scheduled: call.departure)]
     }
@@ -60,64 +66,82 @@ public struct Realtime: Sendable, Equatable {
 
     // MARK: The file: https://gtfs.org/documentation/realtime/proto/
 
+    /// Metro-North's.
     public init(feed data: Data) throws {
-        var asOf: Date?
         var calls: [Key: Call] = [:]
         var positions: [String: Coordinate] = [:]
+        let asOf = try Self.read(data) { entity in
+            // It puts the Train number in the entity's ID.
+            if let position = entity.position { positions[entity.id] = position }
+            for stop in entity.stops {
+                guard let time = stop.departure.time ?? stop.arrival.time else { continue }
+                let delay = stop.departure.time == nil ? stop.arrival.delay : stop.departure.delay
+                let key = Key(train: entity.id, station: stop.station, scheduled: Date(timeIntervalSince1970: time - delay))
+                calls[key] = Call(arrivalDelay: stop.arrival.time == nil ? delay : stop.arrival.delay, departureDelay: delay,
+                                  track: stop.track.isEmpty ? nil : stop.track, hasDeparted: stop.status == "Departed", isCanceled: stop.status == "Canceled")
+            }
+        }
+        self.init(asOf: asOf, calls: calls, positions: positions)
+    }
+
+    /// One Train in the file.
+    struct Entity {
+        var id = "", trip = "", day = 0, isCanceled = false
+        var stops: [Stop] = []
+        var position: Coordinate?
+
+        struct Stop { var station = "", track = "", status = "", arrival = Event(), departure = Event() }
+    }
+
+    /// Returns when the file was made.
+    static func read(_ data: Data, visit: (Entity) throws -> Void) throws -> Date {
+        var asOf: Date?
         try Protobuf.forEach(in: data) { field, value in
             switch field {
             case 1:
                 try Protobuf.forEach(in: value.bytes()) { field, value in
                     if field == 3 { asOf = Date(timeIntervalSince1970: Double(try value.integer())) }
                 }
-            case 2: try Self.entity(value.bytes(), into: &calls, &positions)
+            case 2: try visit(Entity(value.bytes()))
             default: break
             }
         }
         guard let asOf else { throw Protobuf.Malformed() }
-        self.init(asOf: asOf, calls: calls, positions: positions)
+        return asOf
     }
+}
 
-    private static func entity(_ data: Data, into calls: inout [Key: Call], _ positions: inout [String: Coordinate]) throws {
-        // Metro-North puts the Train number in the entity's ID.
-        var train = ""
-        var updates: [Data] = []
-        var position: Coordinate?
+extension Realtime.Entity {
+    fileprivate init(_ data: Data) throws {
+        var entity = Self()
         try Protobuf.forEach(in: data) { field, value in
             switch field {
-            case 1: train = try value.string()
+            case 1: entity.id = try value.string()
             case 3: try Protobuf.forEach(in: value.bytes()) { field, value in
-                if field == 2 { updates.append(try value.bytes()) }
+                if field == 1 { try entity.readTrip(value.bytes()) }
+                if field == 2 { entity.stops.append(try Stop(value.bytes())) }
             }
             case 4: try Protobuf.forEach(in: value.bytes()) { field, value in
-                if field == 2 { position = try Self.position(value.bytes()) }
+                if field == 1 { try entity.readTrip(value.bytes()) }
+                if field == 2 { entity.position = try Self.position(value.bytes()) }
             }
             default: break
             }
         }
-        if let position { positions[train] = position }
-        for update in updates {
-            var station = "", track = "", status = ""
-            var arrival = Event(), departure = Event()
-            try Protobuf.forEach(in: update) { field, value in
-                switch field {
-                case 2: arrival = try Event(value.bytes())
-                case 3: departure = try Event(value.bytes())
-                case 4: station = try value.string()
-                case 1005:  // the MTA's railroad extension
-                    try Protobuf.forEach(in: value.bytes()) { field, value in
-                        if field == 1 { track = try value.string() }
-                        if field == 2 { status = try value.string() }
-                    }
-                default: break
-                }
+        self = entity
+    }
+
+    private mutating func readTrip(_ data: Data) throws {
+        var entity = self
+        try Protobuf.forEach(in: data) { field, value in
+            switch field {
+            case 1: entity.trip = try value.string()
+            case 3: entity.day = Int(try value.string()) ?? 0
+            case 4: entity.isCanceled = try value.integer() == 3
+            default: break
             }
-            guard let time = departure.time ?? arrival.time else { continue }
-            let delay = departure.time == nil ? arrival.delay : departure.delay
-            let key = Key(train: train, station: station, scheduled: Date(timeIntervalSince1970: time - delay))
-            calls[key] = Call(arrivalDelay: arrival.time == nil ? delay : arrival.delay, departureDelay: delay,
-                              track: track.isEmpty ? nil : track, hasDeparted: status == "Departed", isCanceled: status == "Canceled")
         }
+        self = entity
     }
 
     private static func position(_ data: Data) throws -> Coordinate? {
@@ -129,7 +153,7 @@ public struct Realtime: Sendable, Equatable {
         return latitude == 0 || longitude == 0 ? nil : Coordinate(latitude: latitude, longitude: longitude)
     }
 
-    private struct Event {
+    struct Event {
         var delay: TimeInterval = 0
         var time: TimeInterval?
 
@@ -141,6 +165,26 @@ public struct Realtime: Sendable, Equatable {
                 if field == 2 { time = Double(Int64(bitPattern: try value.integer())) }
             }
         }
+    }
+}
+
+extension Realtime.Entity.Stop {
+    fileprivate init(_ data: Data) throws {
+        var stop = Self()
+        try Protobuf.forEach(in: data) { field, value in
+            switch field {
+            case 2: stop.arrival = try Realtime.Entity.Event(value.bytes())
+            case 3: stop.departure = try Realtime.Entity.Event(value.bytes())
+            case 4: stop.station = try value.string()
+            case 1005:  // the MTA's railroad extension
+                try Protobuf.forEach(in: value.bytes()) { field, value in
+                    if field == 1 { stop.track = try value.string() }
+                    if field == 2 { stop.status = try value.string() }
+                }
+            default: break
+            }
+        }
+        self = stop
     }
 }
 

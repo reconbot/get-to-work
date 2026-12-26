@@ -24,6 +24,8 @@ public struct Schedule: Sendable {
     let heldConnections: Set<UInt64>
     /// The Stations you can change between, and those where changing takes longer or shorter than usual.
     let changes: [Change]
+    /// The IDs of Stations that are part of another, and that one's.
+    let aliases: [Station.ID: Station.ID]
     private let stationIndex: [Station.ID: Int]
 
     /// How long it takes to change from a Train at one Station to a Train at another, or the same one.
@@ -86,7 +88,7 @@ public struct Schedule: Sendable {
     }
 
     public func station(_ id: Station.ID) -> Station? { index(of: id).map { stations[$0] } }
-    func index(of id: Station.ID) -> Int? { stationIndex[id] }
+    func index(of id: Station.ID) -> Int? { stationIndex[aliases[id] ?? id] }
 
     public static let timeZone = TimeZone(identifier: "America/New_York")!
     static let calendar: Calendar = {
@@ -120,6 +122,7 @@ extension Schedule {
         var heldConnections: Data
         /// Three to a Change.
         var changes: Data
+        var aliases: [String: String]
         var asOf: Date?
     }
 
@@ -138,13 +141,13 @@ extension Schedule {
             patterns: Patterns(firstCall: packed.firstCall.integers(UInt32.self),
                                station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
             heldConnections: Set(packed.heldConnections.integers(UInt64.self)),
-            changes: Self.changes(packed.changes.integers(UInt16.self))
+            changes: Self.changes(packed.changes.integers(UInt16.self)), aliases: packed.aliases
         )
         asOf = packed.asOf
     }
 
     init(stations: [Station], lines: [String], headsigns: [String], numbers: [String], tracks: [String], paths: [LinePath],
-         daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>, changes: [Change]) throws {
+         daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>, changes: [Change], aliases: [Station.ID: Station.ID]) throws {
         guard let first = daysByService.joined().min(), let last = daysByService.joined().max(),
               trains.start.count == trains.count, trains.pattern.count == trains.count,
               Int(patterns.firstCall.last ?? 1) == patterns.station.count,
@@ -161,6 +164,7 @@ extension Schedule {
         self.patterns = patterns
         self.heldConnections = heldConnections
         self.changes = changes
+        self.aliases = aliases
         days = first...last
         var services: [Int: Set<UInt16>] = [:]
         for (service, days) in daysByService.enumerated() {
@@ -181,7 +185,7 @@ extension Schedule {
             starts: Data(integers: trains.start), firstCall: Data(integers: patterns.firstCall),
             callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
             heldConnections: Data(integers: heldConnections.sorted()),
-            changes: Data(integers: changes.flatMap { [$0.from, $0.to, $0.seconds] }),
+            changes: Data(integers: changes.flatMap { [$0.from, $0.to, $0.seconds] }), aliases: aliases,
             asOf: asOf
         ))
     }
@@ -228,7 +232,8 @@ extension Schedule {
             return Self.connection(from, to)
         }
         var trimmed = try? Schedule(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
-                                    paths: keepingPaths ? paths : [LinePath([])], daysByService: kept, trains: trains, patterns: patterns, heldConnections: Set(held), changes: changes)
+                                    paths: keepingPaths ? paths : [LinePath([])], daysByService: kept, trains: trains, patterns: patterns, heldConnections: Set(held), changes: changes,
+                                    aliases: aliases)
         trimmed?.asOf = asOf
         return trimmed
     }
