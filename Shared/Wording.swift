@@ -33,7 +33,7 @@ extension Commute {
 
     private var freshness: Freshness { Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now) }
     /// For a debug report, which says so when it's live too.
-    var freshnessLine: String { schedule.covers(now) ? freshness.label : "Timetable out of date" }
+    var freshnessLine: String { schedule.covers(now) ? freshness.label : "Schedule out of date" }
     var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
@@ -50,9 +50,9 @@ extension Commute {
     var scheduleWarning: String? {
         guard schedule.covers(now), let days = schedule.daysOld(at: now) else { return nil }
         #if os(iOS)
-        return "Timetable is \(days) days old and may miss recent changes. It updates when you're online."
+        return "Schedule is \(days) days old and may miss recent changes. It updates when you're online."
         #else
-        return "Timetable is \(days) days old. Open the app on your iPhone to update it."
+        return "Schedule is \(days) days old. Open the app on your iPhone to update it."
         #endif
     }
 
@@ -64,8 +64,8 @@ extension Commute {
         style.timeZone = Schedule.timeZone
         let day = (Calendar(identifier: .gregorian).date(from: parts) ?? now).formatted(style)
         return schedule.covers(now)
-            ? "Train data from the MTA. Timetable runs to \(day). Forecast from the National Weather Service."
-            : "This timetable ended \(day). Install a newer build."
+            ? "Train data from the MTA. Schedule runs to \(day). Forecast from the National Weather Service."
+            : "This schedule ended \(day). Install a newer build."
     }
 }
 

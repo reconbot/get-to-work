@@ -49,7 +49,7 @@ public struct Schedule: Sendable {
     enum Flag {
         static let noBoarding: UInt16 = 1
         static let noAlighting: UInt16 = 2
-        /// The timetable's note H.
+        /// The Schedule's note H.
         static let mayLeaveEarly: UInt16 = 4
     }
 

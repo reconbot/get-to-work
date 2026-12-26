@@ -1,6 +1,6 @@
 # 2. Mirror the MTA feeds instead of reading them from the app
 
-**Status:** accepted, deferred by [ADR 0005](0005-no-server-in-the-first-build.md); the first install reads the MTA directly ([ADR 0006](0006-read-the-mta-until-the-mirror-exists.md))
+**Status:** accepted, and running since 2026-12-24. The first builds went without it ([ADR 0005](0005-no-server-in-the-first-build.md)), and one without its address and key still does ([ADR 0006](0006-read-the-mta-until-the-mirror-exists.md)).
 
 The [MTA terms](https://www.mta.info/developers/terms-and-conditions) forbid an app that reads the MTA's servers directly, so the phone and Watch ask the Mirror, which fetches a Feed from the MTA when asked and keeps it briefly for everyone. This is the one server-side piece of an app meant to have none.
 

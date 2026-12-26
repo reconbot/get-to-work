@@ -40,7 +40,7 @@ public struct Journey: Sendable, Hashable {
         finish = places.end(at: legs[legs.count - 1].destination.id)
         departure = outlook.departure
         self.trainArrival = trainArrival
-        // The timetable's note H lets it go 5 minutes early, until the Feed says when it will.
+        // The Schedule's note H lets it go 5 minutes early, until the Feed says when it will.
         let earliest = legs[0].mayLeaveEarly && !outlook.isLive ? departure.addingTimeInterval(-300) : departure
         leaveBy = start.map { earliest.addingTimeInterval(-$0.place.walk.duration - Double(places.minutesToSpare) * 60) }
     }
