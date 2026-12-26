@@ -1,6 +1,9 @@
 import CommuteCore
 import Foundation
 import WidgetKit
+#if os(iOS)
+import UIKit
+#endif
 
 /// `CommuteState` for the apps: feeds it what happens, shows what it says, and does the rest, which is
 /// fetching, saving, alerts, and telling the widget and the other device.
@@ -53,8 +56,24 @@ final class Commute {
     /// The coming week's, soonest first.
     private(set) var routineJourneys: [RoutineJourney] = []
     private var routineSearch: Task<Void, Never>?
-    /// Where you were when the app last came to the screen, for when to leave. Never saved.
-    private var whereabouts: Fix?
+    private var plannedAt = Date.distantPast
+    /// Where you last were, for when to leave. Never saved.
+    private(set) var whereabouts: Fix?
+    /// Whether and when to remind you.
+    var reminders = ReminderSettings() {
+        didSet {
+            guard reminders != oldValue, !isDemo else { return }
+            UserDefaults.standard.set(try? JSONEncoder().encode(reminders), forKey: Self.remindersKey)
+            mover.isWanted = reminders.isOn
+            checkReminders()
+        }
+    }
+    /// Nil when nothing keeps a reminder from coming.
+    private(set) var reminderProblem: MoveWatcher.Access?
+    private let mover = MoveWatcher()
+    /// Until the first word of where you are, the reminders iOS has from the last run stand.
+    private var hasLooked = false
+    private var extraTime = UIBackgroundTaskIdentifier.invalid
     #endif
 
     /// The last fetched for each Station, however old.
@@ -76,7 +95,7 @@ final class Commute {
     private var search: CommuteState.Search?
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
-    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations"
+    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations", remindersKey = "reminders"
     private let link = WatchLink()
     #if os(iOS)
     /// When the widget was last told which end you're at.
@@ -105,6 +124,8 @@ final class Commute {
             #if os(iOS)
             if demo == .board {
                 for kind in Places.Kind.allCases { routine[.place(kind)].isOn = true }
+                reminders.isOn = true
+                whereabouts = places.work.map { Fix(coordinate: $0.coordinate, accuracy: 10, speed: 0, course: nil, time: now) }
                 planRoutine()
             }
             #endif
@@ -122,7 +143,12 @@ final class Commute {
         link.send(schedule, etag: FeedStore.scheduleETag)
         shareScheduleWithWidget()
         if let saved = Self.saved(Routine.self, Self.routineKey) { routine = saved }
-        planRoutine()
+        if let saved = Self.saved(ReminderSettings.self, Self.remindersKey) { reminders = saved }
+        mover.moved = { [weak self] in self?.moved(to: $0) }
+        mover.accessChanged = { [weak self] in self?.checkReminders() }
+        // iOS may have started the app only for this.
+        mover.isWanted = reminders.isOn
+        checkReminders()
         #else
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
         // The last run may have crashed before it could send its own.
@@ -362,50 +388,109 @@ final class Commute {
     #endif
 
     #if os(iOS)
-    /// Finds the coming week's Journeys and hands their reminders to iOS, which sends them with the app
-    /// closed. Runs at every launch, and daily or so in the background, so there's always a week of them.
+    /// Finds the coming week's Journeys from where you are and hands their reminders to iOS, which sends them with
+    /// the app closed. Runs when you've moved, and daily or so in the background, so there's always a week of them.
     @discardableResult
     func planRoutine() -> Task<Void, Never> {
         routineSearch?.cancel()
-        let routine = routine, schedule = schedule, places = places, start = isDemo ? now : .now, whereabouts = whereabouts
+        let routine = routine, schedule = schedule, places = places, start = isDemo ? now : .now
+        guard let position = whereabouts?.coordinate else { return Task {} }
         let search = Task {
             // Several changes in a row, as when setting a time, need only the last.
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            let found = await Task.detached(priority: .utility) { routine.journeys(in: schedule, places: places, from: start, at: whereabouts) }.value
-            guard !Task.isCancelled else { return }
-            routineJourneys = found
-            guard !isDemo else {
-                // Only for its own shot, as it can change where the list goes.
-                if UserDefaults.standard.bool(forKey: "due") { change { $0.expect(found, at: start) } }
-                return
+            // The next days first: with many Stations to choose from the week takes a while, and in the background iOS may not wait.
+            for days in [2, 7] {
+                let found = await Task.detached(priority: .utility) { routine.journeys(in: schedule, places: places, at: position, from: start, days: days) }.value
+                guard !Task.isCancelled else { return }
+                routineJourneys = found
+                guard !isDemo else {
+                    // Only for its own shot, as it can change where the list goes.
+                    if UserDefaults.standard.bool(forKey: "due") { change { $0.expect(found, at: start) } }
+                    continue
+                }
+                Debug.note("routine", "\(found.count) journeys in \(days) days")
+                change { $0.expect(found, at: .now) }
+                remindOfRoutine()
             }
-            Debug.note("routine", "\(found.count) journeys this week")
-            change { $0.expect(found, at: .now) }
-            remindOfRoutine()
         }
         routineSearch = search
         return search
     }
 
+    /// None unless the app would know if you moved.
     private func remindOfRoutine() {
-        alerts.remind(of: routineJourneys.filter { !$0.isCovered(by: state.choice) })
+        guard !isDemo else { return }
+        let canTell = reminders.isOn && mover.access == .ready
+        guard hasLooked || !canTell else { return }
+        alerts.remind(of: canTell ? reminders.reminders(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [])
+    }
+
+    /// Once you turn reminders on.
+    func askToFollow() { if !isDemo { mover.ask() } }
+
+    /// You may have changed something in Settings.
+    func checkReminders() {
+        guard !isDemo else { return }
+        let problem = !reminders.isOn || mover.access == .ready ? nil : mover.access
+        if problem != reminderProblem { reminderProblem = problem }
+        remindOfRoutine()
+    }
+
+    /// iOS keeps the app running only a few seconds for this.
+    private func moved(to fix: Fix?) {
+        hasLooked = true
+        guard let fix else {
+            forgetWhereabouts()
+            return remindOfRoutine()
+        }
+        guard let plan = planRoutine(from: fix, isFirst: true), extraTime == .invalid else { return }
+        extraTime = UIApplication.shared.beginBackgroundTask(withName: "reminders to leave") { [weak self] in self?.endExtraTime() }
+        Task {
+            await plan.value
+            endExtraTime()
+        }
+    }
+
+    private func forgetWhereabouts() {
+        whereabouts = nil
+        routineSearch?.cancel()
+        routineJourneys = []
+        change { $0.expect([], at: .now) }
+    }
+
+    private func endExtraTime() {
+        UIApplication.shared.endBackgroundTask(extraTime)
+        extraTime = .invalid
+    }
+
+    /// For a background refresh, which can come days after you last moved.
+    func renewReminders() async {
+        guard reminders.isOn, mover.access == .ready else { return }
+        plannedAt = .distantPast
+        mover.check()
+        for _ in 0..<20 where plannedAt == .distantPast { try? await Task.sleep(for: .milliseconds(500)) }
+        await routineSearch?.value
     }
 
     /// You're not going this time, so there's no reminder either.
     func skip(_ journey: RoutineJourney) {
         routineJourneys.removeAll { $0.id == journey.id }
         change { $0.skip(journey, at: isDemo ? now : .now) }
-        // The day's others may start somewhere else now, which this looks for.
         routine[journey.destination].skip(on: journey.by)
     }
 
-    /// When to leave depends on where you are. It takes a search, so not for every fix.
-    private func planRoutine(from fix: Fix) {
-        guard !isDemo, fix.accuracy <= 500, (fix.speed ?? 0) < 3, routine.isDueSoon(at: .now) else { return }
-        if let last = whereabouts, last.coordinate.metres(to: fix.coordinate) < 400, fix.time.timeIntervalSince(last.time) < 1_800 { return }
+    /// When to leave depends on where you are. It takes a search, so not again for the same spot.
+    @discardableResult
+    private func planRoutine(from fix: Fix, isFirst: Bool) -> Task<Void, Never>? {
+        guard !isDemo, fix.accuracy <= 500 else { return nil }
+        let isSame = whereabouts.map { $0.coordinate.metres(to: fix.coordinate) < 200 } ?? false, age = Date.now.timeIntervalSince(plannedAt)
+        hasLooked = true
+        // Fixes come every second, and on a Train they're all somewhere else.
+        guard whereabouts == nil || (isSame ? age > 21_600 : isFirst || age > 300) else { return nil }
         whereabouts = fix
-        planRoutine()
+        plannedAt = .now
+        return planRoutine()
     }
     #endif
 
@@ -413,6 +498,10 @@ final class Commute {
     func returned() {
         #if os(watchOS)
         if !schedule.covers(.now.addingTimeInterval(86_400)) { reloadSchedule() }
+        #else
+        checkReminders()
+        // Nothing has said since whether you've moved.
+        if !isDemo, !(reminders.isOn && mover.access == .ready), let whereabouts, whereabouts.time.timeIntervalSinceNow < -600 { forgetWhereabouts() }
         #endif
         change { $0.returned(at: .now) }
     }
@@ -426,10 +515,8 @@ final class Commute {
     func located(at fix: Fix, isFirst: Bool) {
         #if os(iOS)
         // Not on a Ride, where the way you're going is still the one to show past half way.
-        if ride == nil {
-            sight(fix, isFirst: isFirst)
-            if isFirst { planRoutine(from: fix) }
-        }
+        if ride == nil { sight(fix, isFirst: isFirst) }
+        planRoutine(from: fix, isFirst: isFirst)
         #endif
         let old = state
         change { $0.located(at: fix, isFirst: isFirst, at: .now) }
@@ -566,7 +653,7 @@ final class Commute {
     #if os(iOS)
     /// Runs when the app comes to the screen and when you choose a Train, which is when it asks.
     func prepareAlerts() async {
-        alertsAreOff = !(await alerts.prepare())
+        alertsAreOff = !(await alerts.prepare(forReminders: reminders.isOn))
     }
     #endif
 

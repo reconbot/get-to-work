@@ -47,7 +47,11 @@ private let line: Schedule = {
         return routine
     }
 
-    private func journeys(_ routine: Routine, from now: String) -> [RoutineJourney] { routine.journeys(in: line, places: places, from: at(now)) }
+    /// As if you were at home, unless it says where.
+    private func journeys(_ routine: Routine, _ places: Places? = nil, at position: Coordinate? = nil, from now: String, days: Int = 7) -> [RoutineJourney] {
+        routine.journeys(in: line, places: places ?? self.places, at: position ?? self.places.home!.coordinate, from: at(now), days: days)
+    }
+    private var atWork: Coordinate { places.work!.coordinate }
     private func trains(_ state: CommuteState) -> [String] { state.ride?.option.legs.map(\.train) ?? [] }
     private func state(at time: String) -> CommuteState { CommuteState(schedule: line, places: places, at: at(time)) }
     private func locate(_ state: inout CommuteState, _ position: Coordinate, _ time: String, speed: Double = 0) {
@@ -55,11 +59,14 @@ private let line: Schedule = {
     }
 
     @Test func takesTheLastTrainThatGetsYouThereInTime() {
-        // Wednesday. The 7:50 gets you to work at 8:40, and the 5:25 home at 6:15.
+        // Wednesday, at home. The 7:50 gets you to work at 8:40.
         let next = journeys(routine, from: "2026-12-23 06:00")
-        #expect(next.map { $0.option.legs[0].train } == ["730", "1720", "730", "1720"])
-        #expect(next.map(\.id) == ["routine-work-20261223", "routine-home-20261223", "routine-work-20261224", "routine-home-20261224"])
+        #expect(next.map { $0.option.legs[0].train } == ["730", "730"])
+        #expect(next.map(\.id) == ["routine-work-20261223", "routine-work-20261224"])
         #expect(next[0].leaveBy == at("2026-12-23 07:17") && next[0].arrival == at("2026-12-23 08:20"))
+        // Once you're at work it's the way home, where the 5:25 gets you at 6:15.
+        let later = journeys(routine, at: atWork, from: "2026-12-23 09:00")
+        #expect(later.map { $0.option.legs[0].train } == ["1720", "1720"] && later.map(\.start) == [.place(.work), .place(.work)])
     }
 
     @Test func keepsToItsDaysAndDirections() {
@@ -71,11 +78,7 @@ private let line: Schedule = {
     }
 
     @Test func leavesOutOneYouAreTooLateFor() {
-        #expect(journeys(routine, from: "2026-12-24 07:20").map(\.id) == ["routine-home-20261224"])
-    }
-
-    @Test func needsBothPlaces() {
-        #expect(routine.journeys(in: line, places: Places(home: places.home), from: at("2026-12-23 06:00")).isEmpty)
+        #expect(journeys(routine, from: "2026-12-24 07:20").isEmpty)
     }
 
     // MARK: Anywhere else
@@ -91,28 +94,35 @@ private let line: Schedule = {
         return (places, routine)
     }
 
-    @Test func leavesFromWhereYouWereBefore() {
+    @Test func leavesFromWhereverYouAre() {
         let (places, routine) = withLibrary
-        let next = routine.journeys(in: line, places: places, from: at("2026-12-23 06:00"), days: 1)
-        #expect(next.map(\.start) == [.place(.home), .place(.work), .address(library)])
-        #expect(next.map { $0.option.legs[0].train } == ["730", "1720", "1720"] || next.map { $0.option.legs[0].train } == ["730", "1720", "1725"])
-        #expect(next[1].option.legs[0].destination.id == "4" && next[2].option.legs[0].origin.id == "4")
-        // Not on a Thursday, when it's from work to home.
-        let thursday = routine.journeys(in: line, places: places, from: at("2026-12-24 06:00"), days: 1)
-        #expect(thursday.map(\.start) == [.place(.home), .place(.work)])
+        func next(_ position: Coordinate) -> [RoutineJourney] { journeys(routine, places, at: position, from: "2026-12-23 14:00", days: 1) }
+        // Both are left out where you already are.
+        #expect(next(atWork).map(\.destination) == [.address(library), .place(.home)] && next(atWork).allSatisfy { $0.start == .place(.work) })
+        #expect(next(places.home!.coordinate).isEmpty)
+        #expect(next(library.coordinate).map(\.destination) == [.place(.home)] && next(library.coordinate).first?.start == .address(library))
+        // Anywhere else within a walk of a Station.
+        let walk = Walk.estimated(from: bench, to: line.station("1")!.coordinate).duration
+        #expect(next(bench).first?.start == .station("1"))
+        #expect(next(bench).first.map { abs($0.option.departure.timeIntervalSince($0.leaveBy) - walk - 180) < 1 } == true)
+        // Too far to walk, so there's no telling when to leave.
+        #expect(next(Coordinate(latitude: 40.9, longitude: -73.85)).isEmpty)
     }
+
+    /// 2.4 km from work.
+    private let bench = Coordinate(latitude: 40.7386, longitude: -73.977)
 
     @Test func oneDueSoonIsTheGuess() {
         let (places, routine) = withLibrary
         let start = at("2026-12-23 14:00"), soon = at("2026-12-23 16:25")
         var state = CommuteState(schedule: line, places: places, at: start)
         locate(&state, places.work!.coordinate, "2026-12-23 14:00")
-        state.expect(routine.journeys(in: line, places: places, from: start), at: start)
+        state.expect(journeys(routine, places, at: atWork, from: "2026-12-23 14:00"), at: start)
         #expect(state.destination == .place(.home) && state.due?.destination == .address(library) && state.due?.by == at("2026-12-23 17:32"))
         state.tick(to: at("2026-12-23 16:15"))
         #expect(state.destination == .place(.home))
         // At work the Journey would start, but not from a bench further off.
-        locate(&state, Coordinate(latitude: 40.7386, longitude: -73.977), "2026-12-23 16:16")
+        locate(&state, bench, "2026-12-23 16:16")
         state.tick(to: soon)
         #expect(state.destination == .address(library) && state.trip == Trip(from: "1", to: "4") && !state.hasPicks)
         // It gives way to what you pick, and comes back after.
@@ -126,7 +136,7 @@ private let line: Schedule = {
         let (places, routine) = withLibrary
         var state = CommuteState(schedule: line, places: places, at: at("2026-12-23 16:50"))
         locate(&state, library.coordinate, "2026-12-23 16:50")
-        state.expect(routine.journeys(in: line, places: places, from: at("2026-12-23 16:50")), at: at("2026-12-23 16:50"))
+        state.expect(journeys(routine, places, at: atWork, from: "2026-12-23 16:50"), at: at("2026-12-23 16:50"))
         #expect(state.destination == .place(.home))
     }
 
@@ -134,7 +144,7 @@ private let line: Schedule = {
         let (places, routine) = withLibrary
         var state = CommuteState(schedule: line, places: places, at: at("2026-12-23 16:50"))
         locate(&state, places.work!.coordinate, "2026-12-23 16:50")
-        state.expect(routine.journeys(in: line, places: places, from: at("2026-12-23 16:50")), at: at("2026-12-23 16:50"))
+        state.expect(journeys(routine, places, at: atWork, from: "2026-12-23 16:50"), at: at("2026-12-23 16:50"))
         #expect(state.ride.map { Plan($0, realtime: nil, places: state.places).finish?.name } == "Library")
     }
 
@@ -143,62 +153,32 @@ private let line: Schedule = {
         let now = at("2026-12-23 14:00")
         var state = CommuteState(schedule: line, places: places, at: now)
         locate(&state, places.work!.coordinate, "2026-12-23 14:00")
-        state.expect(routine.journeys(in: line, places: places, from: now), at: now)
+        state.expect(journeys(routine, places, at: atWork, from: "2026-12-23 14:00"), at: now)
         let due = state.due!
         state.go(to: due.destination, at: now)
         state.skip(due, at: now)
         #expect(state.destination == .place(.home) && state.due?.destination == .place(.home))
         routine[due.destination].skip(on: due.by)
-        let today = routine.journeys(in: line, places: places, from: now, days: 1)
+        let today = journeys(routine, places, at: atWork, from: "2026-12-23 14:00", days: 1)
         #expect(today.map(\.destination) == [.place(.home)] && today.map(\.start) == [.place(.work)])
         #expect(routine[due.destination].isSkipped(on: now) && !routine[due.destination].isSkipped(on: at("2026-12-30 14:00")))
-        // With no work today, there's no going home from it.
-        routine[.place(.work)].skip(on: now)
-        #expect(routine.journeys(in: line, places: places, from: now, days: 1).isEmpty)
-        places.toggleSaved(.address(library))
+        routine[due.destination].unskip()
+        #expect(journeys(routine, places, at: atWork, from: "2026-12-23 14:00", days: 1).count == 2)
     }
 
-    @Test func leavesFromWhereYouPick() {
-        var (places, routine) = withLibrary
-        #expect(routine.start(to: .address(library), places: places) == .place(.work))
-        // Home comes after the library on Wednesdays only.
-        #expect(routine.start(to: .place(.home), places: places) == nil)
-        routine[.place(.home)].from = .place(.work)
-        #expect(routine.start(to: .place(.home), places: places) == .place(.work))
-        #expect(routine.journeys(in: line, places: places, from: at("2026-12-23 06:00"), days: 1).last?.start == .place(.work))
-        routine[.place(.home)].from = .address(library)
-        places.toggleSaved(.address(library))
-        routine.keepOnly(savedIn: places)
-        #expect(routine[.place(.home)].from == nil)
-    }
-
-    private func fix(_ position: Coordinate, _ time: String) -> Fix { Fix(coordinate: position, accuracy: 10, speed: 0, course: nil, time: at(time)) }
-
-    @Test func goesByWhereYouAreWhenItIsSoon() {
-        let (places, routine) = withLibrary
-        func first(_ position: Coordinate, _ time: String) -> RoutineJourney? {
-            routine.journeys(in: line, places: places, from: at(time), at: fix(position, time), days: 1).first
-        }
-        // In the morning you'll have been to work by then.
-        #expect(first(places.home!.coordinate, "2026-12-23 10:00")?.start == .place(.work))
-        #expect(first(places.work!.coordinate, "2026-12-23 14:00")?.start == .place(.work))
-        // There's no reminder for somewhere you already are, and the day's next goes on from there.
-        #expect(first(library.coordinate, "2026-12-23 14:00")?.destination == .place(.home))
-        // Anywhere else within a walk of a Station.
-        let bench = Coordinate(latitude: 40.7386, longitude: -73.977), journey = first(bench, "2026-12-23 14:00")
-        #expect(journey?.start == .station("1"))
-        let walk = Walk.estimated(from: bench, to: line.station("1")!.coordinate).duration
-        #expect(journey.map { abs($0.option.departure.timeIntervalSince($0.leaveBy) - walk - 180) < 1 } == true)
-        // Too far to walk, so it goes by the Routine.
-        #expect(first(Coordinate(latitude: 40.9, longitude: -73.85), "2026-12-23 14:00")?.start == .place(.work))
-        // Hours later you may be anywhere.
-        let old = routine.journeys(in: line, places: places, from: at("2026-12-23 16:30"), at: fix(bench, "2026-12-23 12:00"), days: 1).first
-        #expect(old?.start == .place(.work))
-    }
-
-    @Test func atHomeAlreadyThereIsNoGoingHome() {
-        let next = routine.journeys(in: line, places: places, from: at("2026-12-23 14:00"), at: fix(places.home!.coordinate, "2026-12-23 14:00"), days: 1)
-        #expect(next.isEmpty)
+    @Test func remindsAheadAndAgain() {
+        let next = journeys(routine, from: "2026-12-23 06:00", days: 1), leave = at("2026-12-23 07:17")
+        var settings = ReminderSettings()
+        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).isEmpty)
+        settings.isOn = true
+        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).map(\.at) == [leave])
+        settings.minutesBefore = 15
+        let both = settings.reminders(of: next, at: at("2026-12-23 06:00"))
+        #expect(both.map(\.at) == [at("2026-12-23 07:02"), leave] && Set(both.map(\.id)).count == 2)
+        // Too late for the first, so it comes when it's time even if you wanted only one.
+        settings.repeats = false
+        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).map(\.at) == [at("2026-12-23 07:02")])
+        #expect(settings.reminders(of: next, at: at("2026-12-23 07:05")).map(\.at) == [leave])
     }
 
     @Test func forgetsSomewhereYouNoLongerSave() {
@@ -221,42 +201,37 @@ private let line: Schedule = {
         locate(&state, places.home!.coordinate, "2026-12-23 06:20")
         state.expect(journeys(routine, from: "2026-12-23 06:20"), at: at("2026-12-23 06:20"))
         #expect(state.ride == nil)
-        state.tick(to: at("2026-12-23 06:32"))
+        locate(&state, places.home!.coordinate, "2026-12-23 06:32")
         #expect(trains(state) == ["730"] && state.trip == places.usualTrip)
     }
 
     @Test func doesNotStartAwayFromHome() {
         var state = state(at: "2026-12-23 07:00")
         state.expect(journeys(routine, from: "2026-12-23 07:00"), at: at("2026-12-23 07:00"))
-        // It waits for a first fix.
-        #expect(state.ride == nil)
-        locate(&state, line.station("4")!.coordinate, "2026-12-23 07:00")
+        // It waits for a fix, however long that takes.
         state.tick(to: at("2026-12-23 07:01"))
         #expect(state.ride == nil)
-    }
-
-    @Test func startsWithNoPositionAfterAWhile() {
-        var state = state(at: "2026-12-23 07:00")
-        state.expect(journeys(routine, from: "2026-12-23 07:00"), at: at("2026-12-23 07:00"))
-        state.tick(to: at("2026-12-23 07:01"))
-        #expect(trains(state) == ["730"])
+        locate(&state, line.station("4")!.coordinate, "2026-12-23 07:01")
+        state.tick(to: at("2026-12-23 07:02"))
+        #expect(state.ride == nil)
     }
 
     @Test func endingItEndsItForTheDay() {
         var state = state(at: "2026-12-23 07:00")
         state.expect(journeys(routine, from: "2026-12-23 07:00"), at: at("2026-12-23 07:00"))
-        state.tick(to: at("2026-12-23 07:01"))
+        locate(&state, places.home!.coordinate, "2026-12-23 07:01")
+        #expect(trains(state) == ["730"])
         state.endRide(at: at("2026-12-23 07:02"))
         state.tick(to: at("2026-12-23 07:03"))
         #expect(state.ride == nil)
-        #expect(state.routineJourneys.map { $0.isCovered(by: state.choice) } == [true, false, false, false])
+        #expect(state.routineJourneys.map { $0.isCovered(by: state.choice) } == [true, false])
     }
 
     @Test func goingEarlyCoversItToo() {
         var state = state(at: "2026-12-23 06:00")
         state.follow(line.options(for: places.usualTrip!, leaving: at("2026-12-23 07:00")...at("2026-12-23 07:15"))[0], at: at("2026-12-23 06:00"))
         let covered = journeys(routine, from: "2026-12-23 06:00").map { $0.isCovered(by: state.choice) }
-        #expect(covered == [true, false, false, false])
+        #expect(covered == [true, false])
     }
 
     @Test func waitsWhileYouGoSomewhereElse() {

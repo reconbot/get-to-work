@@ -65,8 +65,6 @@ public struct CommuteState: Sendable {
     public private(set) var routineJourneys: [RoutineJourney] = []
     /// The one of those that decides where the list goes, while you've picked nothing.
     private(set) var expected: RoutineJourney?
-    /// When the app last came to the screen.
-    private(set) var openedAt: Date
 
     private var tooLate: [Outlook] = []
     /// The last Options to have gone or be out of reach, then those you can still catch.
@@ -111,7 +109,6 @@ public struct CommuteState: Sendable {
         self.choice = choice
         self.nearby = nearby
         self.now = now
-        openedAt = now
         boarding = Boarding(presence)
         if nearby != nil { nearbySeenAt = now }
         refresh(at: now)
@@ -183,7 +180,6 @@ public struct CommuteState: Sendable {
     /// The app came back to the screen: you may have reached the other end since.
     public mutating func returned(at time: Date) {
         followsLocation = true
-        openedAt = time
         if plannedStart != nil, time.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil, at: time) }
         if time.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
         if hasPicks, time.timeIntervalSince(pickedAt) > Self.pickLifetime { go(to: nil, from: nil, at: time) }

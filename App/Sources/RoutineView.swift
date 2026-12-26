@@ -1,7 +1,7 @@
 import CommuteCore
 import SwiftUI
 
-/// Where your Routine takes you, on which days and by when, and when it would have you leave next.
+/// Where your Routine takes you, on which days and by when, and whether to remind you to leave.
 struct RoutineView: View {
     @Bindable var commute: Commute
     @Environment(\.palette) private var palette
@@ -9,27 +9,19 @@ struct RoutineView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Reminders to leave", tightenedBy: 1)
+                Text("Your schedule", tightenedBy: 1)
                     .font(.helvetica(34, bold: true))
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 8)
-                Text("For the last train that gets you there in time. Open the app in the hours before, and it goes by where you are. When it's time to go, your journey has already started.")
+                Text("The app shows the last train that gets you there in time, from where you are.")
                     .font(.helvetica(15))
                     .foregroundStyle(palette.faint)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 12)
+                reminders
                 ForEach(commute.routineSpots, id: \.self) { visit($0) }
                 if commute.places.saved.isEmpty {
                     palette.text.opacity(0.15).frame(height: 2).padding(.vertical, 12)
                     Text("Star a destination in the search to add it here.").font(.helvetica(15)).foregroundStyle(palette.faint)
-                }
-                if commute.alertsAreOff, !commute.routineJourneys.isEmpty, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    Link(destination: settings) {
-                        Text("Notifications are off, so no reminder can come. Turn them on in Settings.")
-                            .font(.helvetica(15, bold: true))
-                            .underline()
-                            .foregroundStyle(palette.warning)
-                    }
-                    .padding(.top, 20)
                 }
             }
             .padding(.horizontal, 16)
@@ -65,29 +57,57 @@ struct RoutineView: View {
         }
     }
 
-    private func from(_ spot: Spot) -> some View {
-        let picked = commute.routine[spot].from
-        let usual = commute.routine.start(to: spot, places: commute.places)
-        return HStack {
-            Text("From").font(.helvetica(17)).accessibilityHidden(true)
-            Spacer(minLength: 8)
-            Menu {
-                Picker("From", selection: $commute.routine[spot].from) {
-                    Text("Wherever I was before").tag(Spot?.none)
-                    ForEach(commute.routineSpots.filter { !$0.isSame(as: spot) }, id: \.self) { Text(commute.words(for: $0).name).tag(Spot?.some($0)) }
+    private var reminders: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $commute.reminders.isOn) { Text("Remind me to leave").font(.helvetica(20, bold: true)) }
+                .frame(minHeight: 44)
+                .onChange(of: commute.reminders.isOn) { _, isOn in if isOn { commute.askToFollow() } }
+            if commute.reminders.isOn {
+                HStack {
+                    Text("Remind me").font(.helvetica(17)).accessibilityHidden(true)
+                    Spacer(minLength: 8)
+                    Picker("Remind me", selection: $commute.reminders.minutesBefore) {
+                        ForEach(ReminderSettings.choices, id: \.self) { Text($0 == 0 ? "When it's time" : "\($0) min before").tag($0) }
+                    }
+                    .tint(palette.text)
                 }
-            } label: {
-                Text((picked ?? usual).map { commute.words(for: $0).name } ?? "Depends on the day")
-                    .font(.helvetica(17))
-                    .foregroundStyle(palette.text)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-                    .background(palette.chip, in: .capsule)
-                    .frame(minHeight: 44)
+                .frame(minHeight: 44)
+                if commute.reminders.minutesBefore > 0 {
+                    Toggle(isOn: $commute.reminders.repeats) { Text("Again when it's time").font(.helvetica(17)) }.frame(minHeight: 44)
+                }
+                if let problem = commute.reminderProblem {
+                    settings(problem.fix, UIApplication.openSettingsURLString)
+                } else if commute.alertsAreOff {
+                    settings("Notifications are off, so no reminder can come. Turn them on in Settings.", UIApplication.openNotificationSettingsURLString)
+                }
             }
-            .accessibilityLabel("From \((picked ?? usual).map { commute.words(for: $0).name } ?? "wherever you were before")")
+            Text("Reminders follow where you are with the app closed. That stays on your iPhone. When the app can't tell where you are, it sends none.")
+                .font(.helvetica(15))
+                .foregroundStyle(palette.faint)
         }
+    }
+
+    @ViewBuilder private func settings(_ words: String, _ address: String) -> some View {
+        if let url = URL(string: address) {
+            Link(destination: url) {
+                Text(words)
+                    .font(.helvetica(15, bold: true))
+                    .underline()
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(palette.warning)
+            }
+        }
+    }
+
+    private func sentence(_ next: RoutineJourney) -> String {
+        let train = next.option.legs[0], day = next.leaveBy.day(from: commute.now)
+        if case .station = next.start { return "\(day): leave by \(next.leaveBy.time) for the \(train.departure.time) from \(train.origin.name)" }
+        return "\(day): leave \(commute.words(for: next.start).name.asStart(next.start)) by \(next.leaveBy.time) for the \(train.departure.time)"
+    }
+
+    private func nothing(to spot: Spot) -> String {
+        guard let position = commute.whereabouts?.coordinate else { return "Shows when to leave once the app knows where you are." }
+        return commute.places.isAt(spot, position, in: commute.schedule) ? "You're there now." : "No train from where you are gets you there in time."
     }
 
     private func visit(_ spot: Spot) -> some View {
@@ -99,7 +119,6 @@ struct RoutineView: View {
             .frame(minHeight: 44)
             if commute.routine[spot].isOn {
                 days(spot)
-                from(spot)
                 DatePicker(spot.by, selection: $commute.routine[spot].time, displayedComponents: .hourAndMinute)
                     .font(.helvetica(17))
                     // The railroad's clock, wherever the phone is.
@@ -112,13 +131,21 @@ struct RoutineView: View {
                             .buttonStyle(.plain)
                     }
                 }
-                if let next = commute.routineJourneys.first(where: { $0.destination.isSame(as: spot) }) {
-                    let train = next.option.legs[0]
-                    Text("\(next.leaveBy.day(from: commute.now)): leave \(commute.words(for: next.start).name.asStart(next.start)) by \(next.leaveBy.time) for the \(train.departure.time)")
-                        .font(.helvetica(15))
-                        .foregroundStyle(palette.faint)
-                }
+                let next = commute.routineJourneys.first { $0.destination.isSame(as: spot) }
+                Text(next.map(sentence) ?? nothing(to: spot)).font(.helvetica(15)).foregroundStyle(palette.faint)
             }
+        }
+    }
+}
+
+private extension MoveWatcher.Access {
+    /// What to change in Settings.
+    var fix: String {
+        switch self {
+        case .ready: ""
+        case .notAlways: "No reminder can come yet. In Settings, set Location to Always, so the app knows where you are when it's closed."
+        case .approximate: "No reminder can come yet. In Settings, turn on Precise Location."
+        case .noBackgroundRefresh: "No reminder can come yet. In Settings, turn on Background App Refresh, so iOS can wake the app when you move."
         }
     }
 }

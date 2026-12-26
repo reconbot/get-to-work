@@ -146,17 +146,17 @@ extension JourneyAlert {
     }
 }
 
-extension RoutineJourney {
+extension Reminder {
     var words: (title: String, body: String) {
-        let train = option.legs[0]
-        let there = switch destination {
+        let option = journey.option, train = option.legs[0]
+        let there = switch journey.destination {
         case .place(.home): "home"
         case .place(.work): "at work"
         case .station: "at \(option.legs[option.legs.count - 1].destination.name)"
         case .address(let place): "at \(place.name ?? place.address)"
         }
-        let title = if case .place(let kind) = start { "Leave \(kind.rawValue) now" } else { "Leave now" }
-        return (title, "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(there) at \(arrival.clock).")
+        let leave = if case .place(let kind) = journey.start { "Leave \(kind.rawValue)" } else { "Leave" }
+        return (minutesBefore == 0 ? "\(leave) now" : "\(leave) in \(minutesBefore) min", "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(there) at \(journey.arrival.clock).")
     }
 }
 

@@ -8,8 +8,6 @@ public struct Visit: Sendable, Hashable, Codable {
     public var days: Set<Int> = [2, 3, 4, 5, 6]
     /// In minutes after midnight.
     public var arriveBy: Int
-    /// Where you set out from, or nil to go by where the day's last Visit took you.
-    public var from: Spot?
     /// The day you're not going, as `Schedule.dayNumber` has it.
     private var skipped: Int?
 
@@ -52,49 +50,8 @@ public struct Routine: Sendable, Hashable, Codable {
 
     /// Forgets those to somewhere you no longer save.
     public mutating func keepOnly(savedIn places: Places) {
-        func isGone(_ spot: Spot) -> Bool { if case .place = spot { false } else { !places.isSaved(spot) } }
-        visits.removeAll { isGone($0.spot) }
-        for index in visits.indices where visits[index].from.map(isGone) == true { visits[index].from = nil }
+        visits.removeAll { if case .place = $0.spot { false } else { !places.isSaved($0.spot) } }
     }
-
-    /// Those of a day, in order.
-    private func visits(on weekday: Int, places: Places) -> [Visit] {
-        visits.filter { $0.isOn && $0.days.contains(weekday) && places.station(for: $0.spot) != nil }.sorted { $0.arriveBy < $1.arriveBy }
-    }
-
-    /// You set out from where you were before, or from home. To go home, that's work, unless you skipped it.
-    private func start(of visit: Visit, after last: Visit?, skippingWork: Bool = false) -> Spot {
-        visit.from ?? last?.spot ?? (visit.spot == .place(.home) && !skippingWork ? .place(.work) : .place(.home))
-    }
-
-    /// Where you set out from to go there. Nil when that depends on the day.
-    public func start(to spot: Spot, places: Places) -> Spot? {
-        let visit = self[spot]
-        let starts = Set(visit.days.map { day in
-            let visits = visits(on: day, places: places)
-            let index = visits.firstIndex { $0.spot.isSame(as: spot) }
-            return start(of: visit, after: index.flatMap { $0 > 0 ? visits[$0 - 1] : nil })
-        })
-        return starts.count == 1 ? starts.first : starts.isEmpty ? start(of: visit, after: nil) : nil
-    }
-
-    /// Where you are can change the reminder for one of these.
-    public func isDueSoon(at now: Date) -> Bool {
-        let calendar = Schedule.calendar, weekday = calendar.component(.weekday, from: now)
-        return visits.contains { visit in
-            guard visit.isOn, visit.days.contains(weekday), !visit.isSkipped(on: now) else { return false }
-            let ahead = Self.arrival(of: visit, on: now).timeIntervalSince(now)
-            return ahead > 0 && ahead <= RoutineJourney.lookAhead
-        }
-    }
-
-    /// By the clock, which two days a year isn't as many minutes after midnight.
-    private static func arrival(of visit: Visit, on day: Date) -> Date {
-        Schedule.calendar.date(bySettingHour: visit.arriveBy / 60, minute: visit.arriveBy % 60, second: 0, of: day)!
-    }
-
-    /// How long the app takes you to still be where it last saw you.
-    private static let staysPut: TimeInterval = 14_400
 
     private enum CodingKeys: String, CodingKey { case visits }
     /// What 0.12 saved: one set of days, for home and work.
@@ -113,33 +70,31 @@ public struct Routine: Sendable, Hashable, Codable {
         }
     }
 
-    /// The next Journeys, each on the last Option that gets you there in time. One that has none is left out.
-    /// The next one, if it's soon, starts from where `fix` says you are. Takes seconds with the subway, so not on the main actor.
-    public func journeys(in schedule: Schedule, places: Places, from now: Date, at fix: Fix? = nil, days count: Int = 7) -> [RoutineJourney] {
-        guard places.home != nil else { return [] }
+    /// The next Journeys from where you are, each on the last Option that gets you there in time. One that has
+    /// none is left out, and so is one to where you are. They hold until you move, so work them out again then.
+    /// Takes seconds with the subway, so not on the main actor.
+    public func journeys(in schedule: Schedule, places: Places, at position: Coordinate, from now: Date, days count: Int = 7) -> [RoutineJourney] {
         let calendar = Schedule.calendar, today = calendar.startOfDay(for: now)
         return (0..<count).flatMap { offset -> [RoutineJourney] in
             let day = calendar.date(byAdding: .day, value: offset, to: today)!, weekday = calendar.component(.weekday, from: day)
-            let all = visits(on: weekday, places: places), visits = all.filter { !$0.isSkipped(on: day) }
-            let skippedWork = all.contains { $0.spot == .place(.work) && $0.isSkipped(on: day) }
-            let next = offset == 0 ? visits.firstIndex { Self.arrival(of: $0, on: day) > now } : nil
-            return visits.indices.compactMap { index in
-                let visit = visits[index], arriveBy = Self.arrival(of: visit, on: day)
-                guard arriveBy > now else { return nil }
-                let start = start(of: visit, after: index > 0 ? visits[index - 1] : nil, skippingWork: skippedWork)
-                func usual() -> RoutineJourney? { schedule.journey(from: start, to: visit.spot, by: arriveBy, places: places) }
-                func isNext(_ journey: RoutineJourney?) -> RoutineJourney? { journey.flatMap { $0.leaveBy > now ? $0 : nil } }
-                guard index == next, let fix, now.timeIntervalSince(fix.time) < Self.staysPut, arriveBy.timeIntervalSince(now) <= RoutineJourney.lookAhead else { return isNext(usual()) }
-                // You're there.
-                if schedule.isAround(visit.spot, fix.coordinate, places: places) { return nil }
-                if schedule.isAround(start, fix.coordinate, places: places) { return isNext(usual()) }
-                let known = ([.place(.home), .place(.work)] + places.saved).first { schedule.isAround($0, fix.coordinate, places: places) }
-                let here = known.flatMap { schedule.journey(from: $0, to: visit.spot, by: arriveBy, places: places) }
-                    ?? schedule.journey(startingAt: fix.coordinate, to: visit.spot, by: arriveBy, places: places)
-                return isNext(here ?? usual())
-            }
+            return visits
+                .filter { $0.isOn && $0.days.contains(weekday) && !$0.isSkipped(on: day) && !places.isAt($0.spot, position, in: schedule) }
+                .sorted { $0.arriveBy < $1.arriveBy }
+                .compactMap { visit in
+                    // By the clock, which two days a year isn't as many minutes after midnight.
+                    let arriveBy = calendar.date(bySettingHour: visit.arriveBy / 60, minute: visit.arriveBy % 60, second: 0, of: day)!
+                    guard arriveBy > now, let journey = schedule.journey(startingAt: position, to: visit.spot, by: arriveBy, places: places), journey.leaveBy > now else { return nil }
+                    return journey
+                }
         }
     }
+}
+
+extension Places {
+    /// How near counts as being there, in metres. iOS says with the app closed that you've moved only after 500.
+    private static let there = 500.0
+
+    public func isAt(_ spot: Spot, _ position: Coordinate, in schedule: Schedule) -> Bool { schedule.metres(from: position, to: spot, places: self).map { $0 < Self.there } ?? false }
 }
 
 extension Schedule {
@@ -150,17 +105,21 @@ extension Schedule {
         return day.year! * 10_000 + day.month! * 100 + day.day!
     }
 
-    fileprivate func isAround(_ spot: Spot, _ position: Coordinate, places: Places) -> Bool {
+    fileprivate func metres(from position: Coordinate, to spot: Spot, places: Places) -> Double? {
         let there: Coordinate? = switch spot {
         case .place(let kind): places[kind]?.coordinate
         case .station(let id): station(id)?.coordinate
         case .address(let place): place.coordinate
         }
-        return there.map { position.metres(to: $0) < CommuteState.aroundStation } ?? false
+        return there.map(position.metres)
     }
 
-    /// From somewhere that's none of your Places, it starts at a Station you can walk to. Nil when there's none.
+    /// From home, work or somewhere you saved it counts the Walk from there. From anywhere else it starts at a
+    /// Station you can walk to, and there's none when that's too far.
     fileprivate func journey(startingAt position: Coordinate, to destination: Spot, by arriveBy: Date, places: Places) -> RoutineJourney? {
+        if let start = ([.place(.home), .place(.work)] + places.saved).first(where: { places.isAt($0, position, in: self) }) {
+            return journey(from: start, to: destination, by: arriveBy, places: places)
+        }
         guard let nearest = nearestStation(to: position), Walk.estimated(from: position, to: nearest.coordinate).duration <= Walk.longest else { return nil }
         var places = places
         // You're not at the one that uses this Station, so its Walk isn't yours.
@@ -196,7 +155,7 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable {
 
     /// How long before you have to leave the app takes it to be where you're going, and starts the Journey if you're where it starts.
     static let headStart: TimeInterval = 2_700
-    /// How long before you want to be there the app mentions it, and goes by where you are.
+    /// How long before you want to be there the app mentions it.
     static let lookAhead: TimeInterval = 18_000
 
     /// `walk` is from somewhere that's none of your Places. Without it, from a Station there's none to count.
@@ -214,11 +173,6 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable {
     /// The same for one day's Journey whichever Train it's on, so a new one replaces it.
     public var id: String { "\(Self.idPrefix)\(destination.key)-\(Schedule.dayNumber(leaveBy))" }
 
-    /// `leaveBy` for the system's calendar, which holds when the phone changes time zone.
-    public var leaveByComponents: DateComponents {
-        Schedule.calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: leaveBy)
-    }
-
     /// You've already gone, are on a Journey now, or ended this one.
     public func isCovered(by choice: Choice?) -> Bool {
         guard let choice, Schedule.calendar.isDate(choice.madeAt, inSameDayAs: leaveBy) else { return false }
@@ -228,17 +182,49 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable {
     }
 }
 
-extension CommuteState {
-    /// How long a first fix gets to say that.
-    private static let fixTime: TimeInterval = 20
+/// Whether and when you're reminded to leave.
+public struct ReminderSettings: Sendable, Hashable, Codable {
+    public var isOn = false
+    public var minutesBefore = 0
+    /// Again when it's time, after one that came before.
+    public var repeats = true
 
+    public init() {}
+
+    public static let choices = [0, 5, 10, 15, 30]
+
+    /// iOS keeps an app's soonest 64, and a Ride needs some.
+    private static let most = 40
+
+    public func reminders(of journeys: [RoutineJourney], at now: Date) -> [Reminder] {
+        guard isOn else { return [] }
+        return Array(journeys.flatMap { journey -> [Reminder] in
+            let ahead = Reminder(journey: journey, minutesBefore: minutesBefore), last = Reminder(journey: journey, minutesBefore: 0)
+            // Too late for that one, so the last has to do.
+            guard minutesBefore > 0, ahead.at > now else { return last.at > now ? [last] : [] }
+            return repeats ? [ahead, last] : [ahead]
+        }.sorted { $0.at < $1.at }.prefix(Self.most))
+    }
+}
+
+/// One reminder to leave for a Journey of your Routine.
+public struct Reminder: Sendable, Hashable, Identifiable {
+    public let journey: RoutineJourney
+    public let minutesBefore: Int
+
+    public var at: Date { journey.leaveBy.addingTimeInterval(-Double(minutesBefore) * 60) }
+    public var id: String { minutesBefore == 0 ? journey.id : journey.id + "-ahead" }
+    /// For the system's calendar, which holds when the phone changes time zone.
+    public var components: DateComponents { Schedule.calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: at) }
+}
+
+extension CommuteState {
     /// The Journey of your Routine that it's time to start, if you're where it starts.
     func dueJourney(at time: Date) -> RoutineJourney? {
         guard ride == nil, nearby == nil, plannedStart == nil, !hasPicks, !isMoving else { return nil }
         return routineJourneys.first { journey in
-            guard isSoon(journey, at: time) else { return false }
-            guard let position = position(at: time) else { return time.timeIntervalSince(openedAt) >= Self.fixTime }
-            return schedule.isAround(journey.start, position, places: places)
+            guard isSoon(journey, at: time), let position = position(at: time) else { return false }
+            return schedule.metres(from: position, to: journey.start, places: places).map { $0 < Self.aroundStation } ?? false
         }
     }
 
@@ -263,6 +249,6 @@ extension CommuteState {
     }
 
     private func isThere(_ journey: RoutineJourney, at time: Date) -> Bool {
-        position(at: time).map { schedule.isAround(journey.destination, $0, places: places) } ?? false
+        position(at: time).map { places.isAt(journey.destination, $0, in: schedule) } ?? false
     }
 }
