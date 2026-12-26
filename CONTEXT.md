@@ -1,14 +1,14 @@
 # Get to Work
 
-Answers commute questions at a glance for a Metro-North rider: which train, when to leave, and what to wear.
+Answers commute questions at a glance for a Metro-North rider: which train, when to leave, and whether to take an umbrella.
 
 ## Language
 
 ### Trains
 
 **Station**:
-A Metro-North stop.
-_Avoid_: Stop
+A place where Metro-North Trains stop.
+_Avoid_: Stop, for the place
 
 **Trip**:
 The pair of Stations, origin and destination, that an answer is about.
@@ -34,20 +34,36 @@ _Avoid_: Default station, guessed home
 One scheduled run that serves a Trip. GTFS calls this a "trip"; we don't.
 _Avoid_: Trip, service, departure
 
+**Call**:
+One Train's stop at one Station, with its times. On screen it's a "stop": "3 stops left" counts Calls.
+_Avoid_: Stop, in code
+
+**Track**:
+Where a Train leaves from at a Station. It's planned until the Realtime Feed posts one, and the two can differ.
+_Avoid_: Platform, gate
+
 **Option**:
 One way to make a Trip at a given time: a Train, or two with a change.
 _Avoid_: Itinerary, connection, result
+
+**Leg**:
+The part of an Option on one Train, from where you get on to where you get off. The Train itself may start before and go on after.
+_Avoid_: Segment, Ride
 
 **Outlook**:
 An Option as it's expected to run: the Schedule, corrected by the Realtime Feed.
 _Avoid_: Prediction, estimate
 
+**Follow**:
+To make an Option your Ride. It says which Train you care about, not that you're on it: that's Aboard.
+_Avoid_: Board, take, start
+
 **Ride**:
-The Option you're on, with how late it's running. The iPhone and the Watch share it.
-_Avoid_: Active trip
+The one Option you follow, with how late it's running, until you end it or have arrived. The iPhone and the Watch share it.
+_Avoid_: Active trip, journey
 
 **Aboard**:
-On the Ride's Train, going by where you are and how you're moving. Following a Train doesn't mean you're Aboard: you may have missed it, or be meeting someone. Only then does the app say "you" about a Train.
+On the Ride's Train, going by where you are and how you're moving. You can Follow a Train without being Aboard: you may have missed it, or be meeting someone. The app says "you" about a Train only when you're Aboard.
 _Avoid_: Riding, on board
 
 **Next step**:
@@ -55,7 +71,7 @@ The one thing to do next on a Journey, and when: leave, board, get off or walk. 
 _Avoid_: Stage, status, progress
 
 **Nearby**:
-The Option you seem to be on, going by where you are and how you're moving. It becomes the Ride once you choose it.
+The Option you seem to be on, going by where you are and how you're moving. It becomes the Ride once you Follow it.
 _Avoid_: Detected train, suggestion
 
 **Selected**:
@@ -76,18 +92,22 @@ _Avoid_: Location, address
 The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.
 
 **Journey**:
-Door to door: the Walk to the Train, the Option or Ride, and the Walk at the other end.
+Door to door: the Walk to the Train, the Option or Ride, and the Walk at the other end. Every Option has one to look at; only a Ride is Followed, and ended.
 _Avoid_: Commute, trip
 
+**Minutes to spare**:
+How long before a Train leaves you like to be at its Station. You set it once, for every Train.
+_Avoid_: Buffer, margin, slack
+
 **Leave-by time**:
-When to walk out of the door for a Train: the Walk before it leaves, and some minutes to spare.
+When to walk out of the door for a Train: the Walk before it leaves, and your Minutes to spare.
 
 **Go now**:
-A Train before the next one, which you'd catch only by leaving now and giving up your minutes to spare. The widget shows one only when it gets you there sooner, in place of the minutes until you leave.
+A Train before the next one, which you'd catch only by leaving now and giving up Minutes to spare. The widget shows one only when it gets you there sooner, in place of the minutes until you leave.
 _Avoid_: Previous train, earlier train
 
 **Out of reach**:
-A Train still to leave that you'd miss even by leaving now with no minutes to spare. The lists put it with those gone, unless you're already on your way to the Station or picked it yourself.
+A Train still to leave that you'd miss even by leaving now with no Minutes to spare. The lists put it with those gone, unless you're already on your way to the Station or picked it yourself.
 _Avoid_: Missed, too late
 
 **Alert**:
