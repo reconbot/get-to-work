@@ -25,8 +25,6 @@ public struct Journey: Sendable, Hashable {
         }
     }
 
-    public enum Stage: Sendable, Hashable { case beforeLeaving, walkingToTrain, onTrain, walkingFromTrain, arrived }
-
     public init(_ outlook: Outlook, places: Places) {
         self.init(outlook, trainArrival: outlook.arrival, places: places)
     }
@@ -48,16 +46,6 @@ public struct Journey: Sendable, Hashable {
     }
 
     public var arrival: Date { trainArrival.addingTimeInterval(finish?.place.walk.duration ?? 0) }
-
-    /// By the clock alone: with no Place at the start, waiting for the Train counts as `onTrain`.
-    public func stage(at now: Date) -> Stage {
-        if let leaveBy {
-            if now < leaveBy { return .beforeLeaving }
-            if now < departure { return .walkingToTrain }
-        }
-        if now < trainArrival { return .onTrain }
-        return now < arrival ? .walkingFromTrain : .arrived
-    }
 }
 
 private extension Places {

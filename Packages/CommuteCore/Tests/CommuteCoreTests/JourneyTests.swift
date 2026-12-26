@@ -36,16 +36,6 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
     @Test func withNoPlacesItIsStationToStation() {
         let journey = Journey(Outlook(toWork, realtime: nil), places: Places())
         #expect(journey.leaveBy == nil && journey.arrival == toWork.arrival)
-        #expect(journey.stage(at: at("2026-12-23 06:00")) == .onTrain)
-        #expect(journey.stage(at: at("2026-12-23 07:25")) == .arrived)
-    }
-
-    @Test func goesThroughItsStages() {
-        let journey = Journey(Ride(toWork), realtime: nil, places: places)
-        let stages: [(String, Journey.Stage)] = [
-            ("06:37", .beforeLeaving), ("06:38", .walkingToTrain), ("06:49", .onTrain), ("07:25", .walkingFromTrain), ("07:37", .arrived),
-        ]
-        for (time, stage) in stages { #expect(journey.stage(at: at("2026-12-23 \(time)")) == stage) }
     }
 
     @Test func aLateTrainMovesBothEnds() {

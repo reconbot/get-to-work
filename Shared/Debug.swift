@@ -86,8 +86,8 @@ extension Commute {
             DebugFact(name: "Forecast", value: forecastProblem ?? umbrella.map { "As of \($0.asOf.formatted(.iso8601))" } ?? "None for this day"),
             DebugFact(name: "Location", value: Whereabouts.permission),
             DebugFact(name: "Trip", value: "\(originLine) \(destinationLine)"),
-            DebugFact(name: "Nearby", value: nearby.map { "Train \($0.option.legs.map(\.train).joined(separator: ", ")), \(delayLine($0))" } ?? "None"),
-            DebugFact(name: "Ride", value: ride.map { "Train \($0.option.legs.map(\.train).joined(separator: ", ")), \(delayLine($0))" } ?? "None"),
+            DebugFact(name: "Nearby", value: nearby.map { "Train \($0.option.legs.map(\.train).joined(separator: ", ")), \(nextStep($0).delay)" } ?? "None"),
+            DebugFact(name: "Ride", value: ride.map { "Train \($0.option.legs.map(\.train).joined(separator: ", ")), \(nextStep($0).delay)" } ?? "None"),
         ]
         #if os(iOS)
         facts.append(DebugFact(name: "Alerts", value: alertsAreOff ? "Off in Settings" : "Allowed, or not asked yet"))

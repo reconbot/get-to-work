@@ -7,6 +7,8 @@ enum Demo: String {
 
     static var requested: Demo? { UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init) }
 
+    private static var isCanceled: Bool { UserDefaults.standard.bool(forKey: "canceled") }
+
     private static let toWork = Trip(from: "27", to: Station.grandCentral)
 
     /// Public places in Tarrytown and Midtown, nobody's home or work.
@@ -40,13 +42,14 @@ enum Demo: String {
         return [Self.toWork.origin: forecast, Self.toWork.destination: forecast, "116": forecast]
     }
 
-    /// What the app starts with. The other launch arguments change one thing each: `-stale`, `-elsewhere`, `-later`.
+    /// What the app starts with. The other launch arguments change one thing each: `-stale`, `-elsewhere`,
+    /// `-later`, `-canceled`.
     @MainActor func opening(in schedule: Schedule) -> (CommuteState, Forecasts, FeedCheck?) {
         let (now, ends, ride, realtime) = moment(in: schedule)
         let isStale = UserDefaults.standard.bool(forKey: "stale")
         var schedule = schedule
         schedule.asOf = now.addingTimeInterval(isStale ? -9 * 86_400 : -3_600)
-        let presence: Boarding.Presence? = self == .riding ? (UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) : nil
+        let presence: Boarding.Presence? = self == .riding && !Self.isCanceled ? (UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) : nil
         var state = CommuteState(schedule: schedule, realtime: realtime, places: self == .start ? Places() : Self.places(in: schedule), ends: ends,
                                  ride: self == .nearby ? nil : ride, presence: presence, nearby: self == .nearby ? ride : nil, at: now)
         if self == .ahead { state.plan(from: state.suggestedStart, at: now) }
@@ -84,6 +87,12 @@ enum Demo: String {
             guard let option = schedule.options(for: home, leaving: evening...evening.addingTimeInterval(7_200))
                 .first(where: { $0.legs[0].calls.count > 3 }) else { return (evening, TripEnds(home), nil, nil) }
             var ride = Ride(option)
+            if Self.isCanceled {
+                // Time still to choose another.
+                let leg = option.legs[0], now = leg.departure.addingTimeInterval(-1_500)
+                let key = Realtime.Key(train: leg.train, station: leg.origin.id, scheduled: leg.departure)
+                return (now, TripEnds(home), ride, Realtime(asOf: now.addingTimeInterval(-20), calls: [key: .init(isCanceled: true)]))
+            }
             // Four minutes late out of the first stop.
             let stop = option.legs[0].calls[1]
             let now = stop.departure.addingTimeInterval(240)
