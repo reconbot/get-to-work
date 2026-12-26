@@ -14,14 +14,22 @@ struct JourneyMap: View {
     let panelHeight: CGFloat
 
     @ScaledMetric(relativeTo: .caption) private var textSize = 13.0
+    /// Whether the panel has been measured, which changes its height just after it appears.
+    @State private var isSettled = false
 
     var body: some View {
+        // Found once here, not at every step of an animation.
+        let tracks = ride.option.legs.map { Track(line: $0.line, points: commute.schedule.path(of: $0).points.map(CLLocationCoordinate2D.init)) }
         GeometryReader { geometry in
             let frame = frame(in: CGSize(width: geometry.size.width, height: geometry.size.height - panelHeight))
-            MovingMap(commute: commute, ride: ride, textSize: textSize, size: geometry.size, panelHeight: panelHeight,
+            MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size, panelHeight: panelHeight,
                       left: frame.minX, top: frame.minY, width: frame.width)
                 // The panel's own animation, so they move as one.
-                .animation(.snappy, value: [panelHeight, frame.minX, frame.minY, frame.width])
+                .animation(isSettled ? .snappy : nil, value: [panelHeight, frame.minX, frame.minY, frame.width])
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            isSettled = true
         }
     }
 
@@ -49,11 +57,18 @@ struct JourneyMap: View {
     }
 }
 
+/// One Train's part of the way.
+private struct Track {
+    let line: String
+    let points: [CLLocationCoordinate2D]
+}
+
 /// Follows its frame and the panel through every step of an animation. MapKit can't: it cuts to a new
 /// camera when the space it has changes along with it.
 private struct MovingMap: View, Animatable {
     let commute: Commute
     let ride: Ride
+    let tracks: [Track]
     let textSize: Double
     let size: CGSize
     var panelHeight: CGFloat
@@ -152,10 +167,9 @@ private struct MovingMap: View, Animatable {
         MapPolygon(points: MKMapRect.world.corners)
             .foregroundStyle(Color(.systemBackground).opacity(0.25))
             .mapOverlayLevel(level: .aboveLabels)
-        ForEach(Array(ride.option.legs.enumerated()), id: \.offset) { _, leg in
-            let track = commute.schedule.path(of: leg).points.map(CLLocationCoordinate2D.init)
-            MapPolyline(coordinates: track).stroke(palette.ring, lineWidth: 12).mapOverlayLevel(level: .aboveLabels)
-            MapPolyline(coordinates: track).stroke(palette.line(leg.line), lineWidth: 9).mapOverlayLevel(level: .aboveLabels)
+        ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
+            MapPolyline(coordinates: track.points).stroke(palette.ring, lineWidth: 12).mapOverlayLevel(level: .aboveLabels)
+            MapPolyline(coordinates: track.points).stroke(palette.line(track.line), lineWidth: 9).mapOverlayLevel(level: .aboveLabels)
         }
     }
 
