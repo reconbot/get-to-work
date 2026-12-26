@@ -299,14 +299,15 @@ public struct CommuteState: Sendable {
         if let start = plannedStart, start <= now { (plannedStart, tripBeforeTomorrow) = (nil, nil) }
         running = nil
         if let nearby, now.timeIntervalSince(nearbySeenAt) > Self.nearbyLifetime || now > nearby.arrival { self.nearby = nil }
-        let options = trip.map { trip in
-            options(for: trip, leaving: plannedStart.map { Schedule.listing(from: $0, for: trip) } ?? Schedule.listingWithLate(from: now, for: trip))
-        } ?? []
+        var listed: [Option] = []
+        if let trip {
+            listed = options(for: trip, leaving: plannedStart.map { Schedule.listing(from: $0, for: trip) } ?? Schedule.listingWithLate(from: now, for: trip))
+        }
         if let asOf = realtime?.asOf, now.timeIntervalSince(asOf) > Realtime.lifetime { realtime = nil }
         let position = position(at: time)
         tooLate = []
         upcoming = []
-        for outlook in options.map({ Outlook($0, realtime: realtime) }) {
+        for outlook in listed.map({ Outlook($0, realtime: realtime) }) {
             if isTooLate(outlook, from: position) { tooLate.append(outlook) } else { upcoming.append(outlook) }
         }
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
