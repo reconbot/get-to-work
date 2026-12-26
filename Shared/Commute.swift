@@ -2,53 +2,37 @@ import CommuteCore
 import Foundation
 import WidgetKit
 
-/// What both apps show: the Trip, its Options around now, and the Ride you're on.
+/// `CommuteState` for the apps: feeds it what happens, shows what it says, and does the rest, which is
+/// fetching, saving, alerts, and telling the widget and the other device.
 @MainActor @Observable
 final class Commute {
-    /// Always on the device, so it's there with no connection.
+    /// Not observed, because a fix changes it every second. What a view reads is copied out of it, in `show`.
+    @ObservationIgnored private var state: CommuteState
+
     private(set) var schedule: Schedule
-    /// The last the Realtime Feed said, or nil once that's too old to act on.
     private(set) var realtime: Realtime?
+    private(set) var ends: TripEnds
+    var trip: Trip? { ends.trip }
+    private(set) var now: Date
+    private(set) var ride: Ride?
+    private var presence: Boarding.Presence?
+    private(set) var nearby: Ride?
+    private(set) var earlier: [Outlook] = []
+    private(set) var upcoming: [Outlook] = []
+    private(set) var selected: Option?
+    private(set) var plannedStart: Date?
+    private(set) var isPlanningTomorrow = false
+    private(set) var suggestedStart = Date.distantFuture
+    private(set) var plannableTimes = Date.distantPast...Date.distantFuture
+    private var shownPlaces = Places()
+    /// Home and work. Set on the iPhone, which sends them to the Watch.
+    var places: Places {
+        get { shownPlaces }
+        set { change { $0.change(newValue, at: .now) } }
+    }
+
     /// The last fetched for each Station, however old.
     private(set) var forecasts: Forecasts = [:]
-    /// Where the Trains are from and to, as far as it's known.
-    private(set) var ends = TripEnds(from: nil, to: Station.grandCentral)
-    var trip: Trip? { ends.trip }
-    /// Home and work. Set on the iPhone, which sends them to the Watch.
-    var places = Places() { didSet { placesChanged(from: oldValue) } }
-    private(set) var now: Date
-    private(set) var ride: Ride? {
-        didSet {
-            if ride?.option != oldValue?.option { boarding = Boarding() }
-            save()
-            updateAlerts()
-            shareWithWidget()
-        }
-    }
-    /// Whether you're on the Ride's Train, as far as this device can tell.
-    private var boarding = Boarding() { didSet { if boarding.presence != oldValue.presence { shareWithWidget() } } }
-    /// Where `ride` came from, here or on the other device. It outlasts a Ride that ends by itself,
-    /// so the other device can't bring that one back.
-    private var choice: Choice?
-    /// The Option you seem to be on, before you've chosen one. Following it makes it the Ride.
-    private(set) var nearby: Ride?
-    private var nearbySeenAt = Date.distantPast
-    private var lookedAt = Date.distantPast
-    /// Every Train that may be running on the Trip, either way. Nil until a position needs it.
-    private var running: [Outlook]?
-    private var tooLate: [Outlook] = []
-    /// The last Options to have gone or be out of reach, then those you can still catch.
-    var earlier: [Outlook] { tooLate.filter { $0.option != nearby?.option }.suffix(2) }
-    private(set) var upcoming: [Outlook] = []
-    /// The Option you made the large one in the list, or nil to leave that to the next Train.
-    private(set) var selected: Option?
-    private var selectedAt = Date.distantPast
-    /// The time you're planning from, or nil for now.
-    private(set) var plannedStart: Date?
-    private var plannedAt = Date.distantPast
-    /// The Trip shown before planning tomorrow turned it round, to go back to with now.
-    private var tripBeforeTomorrow: Trip?
-
     /// Why the last fetch of the Realtime Feed failed, or nil when it worked.
     private(set) var feedProblem: String?
     /// The last request for the Realtime Feed, or nil when that failed for want of a connection.
@@ -58,24 +42,10 @@ final class Commute {
     /// The same as `feedProblem`, for the forecast.
     private(set) var forecastProblem: String?
 
-    /// Cleared by a swap or a Station pick, so a position fix doesn't undo it.
-    private var followsLocation = true
-    /// When you last picked the Stations. For a while after, coming back doesn't replace them with the nearest.
-    private var pickedAt = Date.distantPast
-    /// Until then a better fix may still change the Stand-in: the first can be a Station or two off.
-    private var settlesUntil = Date.distantPast
     private let isDemo: Bool
     private let store = FeedStore()
-    private static let realtimeLifetime: TimeInterval = 3_600
-    /// Coming back later than this, you want the next Train again and not the plan, or the one you selected.
-    private static let planLifetime: TimeInterval = 3_600
-    private static let pickLifetime: TimeInterval = 3_600
-    /// Outlasts a stop between Stations, or a tunnel.
-    private static let nearbyLifetime: TimeInterval = 300
     private static let rideKey = "ride", choiceKey = "choice"
     private let link = WatchLink()
-    /// The last good position, for whether you're already on your way.
-    private var lastFix: Fix?
     #if os(iOS)
     /// When the widget was last told which end you're at.
     private var sightedAt = Date.distantPast
@@ -87,32 +57,33 @@ final class Commute {
 
     init(demo: Demo? = Demo.requested) {
         Debug.launched()
-        schedule = FeedStore.savedSchedule()
-        now = .now
         isDemo = demo != nil
+        var schedule = FeedStore.savedSchedule()
         if let demo {
-            (now, ends, ride, realtime) = demo.state(in: schedule)
+            let (now, ends, ride, realtime) = demo.state(in: schedule)
             let isStale = UserDefaults.standard.bool(forKey: "stale")
             schedule.asOf = now.addingTimeInterval(isStale ? -9 * 86_400 : -3_600)
             if isStale { feedCheck = FeedCheck(at: now, newest: realtime?.asOf) }
-            places = demo == .start ? Places() : Demo.places(in: schedule)
             forecasts = demo.forecasts(from: now)
-            if demo == .ahead { plannedStart = suggestedStart }
-            if demo == .nearby { (nearby, nearbySeenAt, ride) = (ride, now, nil) }
-            if demo == .riding { boarding = Boarding(UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) }
+            let presence: Boarding.Presence? = demo == .riding ? (UserDefaults.standard.bool(forKey: "elsewhere") ? .elsewhere : .aboard) : nil
+            state = CommuteState(schedule: schedule, realtime: realtime, places: demo == .start ? Places() : Demo.places(in: schedule), ends: ends,
+                                 ride: demo == .nearby ? nil : ride, presence: presence, nearby: demo == .nearby ? ride : nil, at: now)
+            if demo == .ahead { state.plan(from: state.suggestedStart, at: now) }
         } else {
-            ride = UserDefaults.standard.data(forKey: Self.rideKey).flatMap { try? JSONDecoder().decode(Ride.self, from: $0) }
-            choice = UserDefaults.standard.data(forKey: Self.choiceKey).flatMap { try? JSONDecoder().decode(Choice.self, from: $0) }
-            realtime = store.savedRealtime()
             forecasts = ForecastStore.saved()
-            places = AppGroup.places ?? Places()
-            ends = places.usualEnds
+            state = CommuteState(schedule: schedule, realtime: store.savedRealtime(), places: AppGroup.places ?? Places(),
+                                 ride: Self.saved(Ride.self, Self.rideKey), choice: Self.saved(Choice.self, Self.choiceKey), at: .now)
         }
-        refresh()
+        (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
+        show(state)
         guard !isDemo else { return }
         link.choiceArrived = { [weak self] in self?.received($0) }
-        if let choice { link.send(choice) }
+        if let choice = state.choice { link.send(choice) }
+        updateAlerts()
+        shareWithWidget()
         #if os(iOS)
+        // They may still be only in the app's own storage, from before there was a widget.
+        if places != Places() { AppGroup.places = places }
         link.send(places)
         link.send(schedule, etag: FeedStore.scheduleETag)
         #else
@@ -122,13 +93,61 @@ final class Commute {
         #endif
     }
 
+    private static func saved<Value: Decodable>(_ type: Value.Type, _ key: String) -> Value? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    /// The one way anything in `state` changes: shows the difference, and acts on it.
+    private func change(_ event: (inout CommuteState) -> Void) {
+        let old = state
+        event(&state)
+        show(state)
+        guard !isDemo else { return }
+        let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places != old.places, hasNewChoice = state.choice != old.choice
+        if hasNewChoice { UserDefaults.standard.set(try? JSONEncoder().encode(state.choice), forKey: Self.choiceKey) }
+        if hasNewRide { save() }
+        if hasNewPlaces {
+            AppGroup.places = places
+            #if os(iOS)
+            link.send(places)
+            #endif
+        }
+        if hasNewRide || hasNewPlaces || hasNewChoice { updateAlerts() }
+        if hasNewRide || state.presence != old.presence { shareWithWidget() }
+    }
+
+    /// Sets only what differs, so a view redraws only for what it reads. `schedule` can't be compared, and
+    /// is set where it's replaced.
+    private func show(_ state: CommuteState) {
+        func set<Value: Equatable>(_ shown: ReferenceWritableKeyPath<Commute, Value>, _ value: Value) {
+            if self[keyPath: shown] != value { self[keyPath: shown] = value }
+        }
+        set(\.realtime, state.realtime)
+        set(\.ends, state.ends)
+        set(\.now, state.now)
+        set(\.ride, state.ride)
+        set(\.presence, state.presence)
+        set(\.nearby, state.nearby)
+        set(\.earlier, state.earlier)
+        set(\.upcoming, state.upcoming)
+        set(\.selected, state.selected)
+        set(\.plannedStart, state.plannedStart)
+        set(\.isPlanningTomorrow, state.isPlanningTomorrow)
+        set(\.suggestedStart, state.suggestedStart)
+        set(\.plannableTimes, state.plannableTimes)
+        set(\.shownPlaces, state.places)
+    }
+
+    private func replaceSchedule(with latest: Schedule) {
+        schedule = latest
+        change { $0.received(latest, at: .now) }
+    }
+
     /// Runs while the app is on screen.
     func keepTime() async {
         guard !isDemo else { return }
         while !Task.isCancelled {
-            now = .now
-            endFinishedRide()
-            refresh()
+            change { $0.tick(to: .now) }
             try? await Task.sleep(for: .seconds(60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)))
         }
     }
@@ -143,13 +162,9 @@ final class Commute {
             do {
                 let latest = try await store.realtime()
                 fetched(problem: nil)
-                if latest.asOf >= realtime?.asOf ?? .distantPast {
-                    realtime = latest
-                    ride?.update(from: latest)
-                    nearby?.update(from: latest)
-                    now = .now
-                    refresh()
-                }
+                change { $0.received(latest, at: .now) }
+                // A Track is news even when the Ride stays the same.
+                if ride != nil, realtime?.asOf == latest.asOf { updateAlerts() }
                 checked(FeedCheck(at: .now, newest: max(latest.asOf, realtime?.asOf ?? .distantPast)))
             } catch {
                 // A failure is a dead spot as often as not: the last copy stands, with its age.
@@ -208,10 +223,7 @@ final class Commute {
 
     #if os(watchOS)
     /// Takes one the iPhone sent, or goes back to the build's own when that runs out.
-    private func reloadSchedule() {
-        schedule = FeedStore.savedSchedule()
-        refresh()
-    }
+    private func reloadSchedule() { replaceSchedule(with: FeedStore.savedSchedule()) }
 
     func sendDebugReport() {
         guard !isDemo else { return }
@@ -221,23 +233,6 @@ final class Commute {
 
     func journey(_ outlook: Outlook) -> Journey { Journey(outlook, places: places) }
     func journey(_ ride: Ride) -> Journey { Journey(ride, realtime: realtime, places: places) }
-
-    private func placesChanged(from old: Places) {
-        guard !isDemo, places != old else { return }
-        AppGroup.places = places
-        #if os(iOS)
-        link.send(places)
-        #endif
-        updateAlerts()
-        // A Stand-in that changes under a Trip you picked leaves it alone.
-        let hasMoved = places.home?.station != old.home?.station || places.work?.station != old.work?.station
-        if places.usualEnds != old.usualEnds, hasMoved || followsLocation { show(places.usualEnds(startingNear: position, in: schedule)) }
-    }
-
-    /// The last good position, while it still says where you are.
-    private var position: Coordinate? {
-        lastFix.flatMap { Date.now.timeIntervalSince($0.time) < 600 ? $0.coordinate : nil }
-    }
 
     #if os(iOS)
     /// Swaps each guessed Walk for Apple Maps' own. It's kept, so this needs a connection only once.
@@ -263,8 +258,7 @@ final class Commute {
         do {
             guard let latest = try await store.newSchedule(replacing: schedule) else { return }
             Debug.note("feed", "schedule checked, to \(latest.days.upperBound)")
-            schedule = latest
-            refresh()
+            replaceSchedule(with: latest)
             link.send(schedule, etag: FeedStore.scheduleETag)
         } catch {
             if !Task.isCancelled { Debug.note("feed", "schedule failed", error) }
@@ -274,127 +268,59 @@ final class Commute {
 
     /// The app came back to the screen: you may have reached the other end since.
     func returned() {
-        followsLocation = true
         #if os(watchOS)
         if !isDemo, !schedule.covers(.now.addingTimeInterval(86_400)) { reloadSchedule() }
         #endif
-        if plannedStart != nil, Date.now.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil) }
-        if Date.now.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
+        change { $0.returned(at: .now) }
     }
 
     /// Follows nothing: that's `board`.
     func select(_ option: Option) {
-        selected = option
-        selectedAt = .now
+        change { $0.select(option, at: .now) }
     }
 
     /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
     func located(at fix: Fix, isFirst: Bool) {
         guard !isDemo else { return }
-        if fix.accuracy <= 100 {
-            let wasLost = position == nil
-            lastFix = fix
-            // On your way, a Train that looked out of reach may not be.
-            if wasLost { refresh() }
-        }
-        if ride != nil {
-            follow(fix)
-            return
-        }
         #if os(iOS)
         // Not on a Ride, where the way you're going is still the one to show past half way.
-        if isFirst || fix.time.timeIntervalSince(sightedAt) >= 60, let sighting = places.sighting(near: fix.coordinate, at: fix.time, in: schedule) {
-            sightedAt = fix.time
-            let hasTurned = AppGroup.sighting?.end != sighting.end
-            AppGroup.sighting = sighting
-            // iOS doesn't count these against the widget's daily runs while the app is on screen.
-            if isFirst || hasTurned { WidgetCenter.shared.reloadAllTimelines() }
-        }
+        if ride == nil { sight(fix, isFirst: isFirst) }
         #endif
-        // Fixes come every second, and a Train doesn't change that fast.
-        guard plannedStart == nil, isFirst || fix.time.timeIntervalSince(lookedAt) >= 5 else { return }
-        lookedAt = fix.time
-        if isFirst { settlesUntil = places.home == nil ? fix.time.addingTimeInterval(30) : fix.time }
-        if findNearby(fix) {
-            settlesUntil = .distantPast
-        } else if fix.time <= settlesUntil || trip == nil, followsLocation, nearby == nil {
-            start(near: fix.coordinate)
-            if fix.accuracy <= 200 { settlesUntil = .distantPast }
+        let old = state
+        change { $0.located(at: fix, isFirst: isFirst, at: .now) }
+        if presence != old.presence { Debug.note("location", "train you follow: \(presence?.rawValue ?? "can't tell")") }
+        if let nearby, nearby.option != old.nearby?.option {
+            Debug.note("location", "nearby train \(nearby.option.legs.map(\.train).joined(separator: ", "))")
         }
     }
 
-    /// Finds whether you're on the Ride's Train, and by GPS how late it is. Not from where you are when
-    /// that's somewhere else: standing at a Station it has left would count as running later and later.
-    private func follow(_ fix: Fix) {
-        guard let ride else { return }
-        var latest = boarding
-        latest.update(fix, on: ride, realtime: realtime, in: schedule)
-        if latest.presence != boarding.presence { Debug.note("location", "train you follow: \(latest.presence?.rawValue ?? "can't tell")") }
-        // Fixes come every second, and each change redraws what's on screen.
-        if latest != boarding { boarding = latest }
-        if boarding.measuresDelay(fix, of: ride) { self.ride?.observe(fix.coordinate, at: fix.time) }
+    #if os(iOS)
+    /// Tells the widget which end of the Usual Trip you're at.
+    private func sight(_ fix: Fix, isFirst: Bool) {
+        guard isFirst || fix.time.timeIntervalSince(sightedAt) >= 60, let sighting = places.sighting(near: fix.coordinate, at: fix.time, in: schedule) else { return }
+        sightedAt = fix.time
+        let hasTurned = AppGroup.sighting?.end != sighting.end
+        AppGroup.sighting = sighting
+        // iOS doesn't count these against the widget's daily runs while the app is on screen.
+        if isFirst || hasTurned { WidgetCenter.shared.reloadAllTimelines() }
     }
+    #endif
 
     /// Nil when nothing says either way.
     func presence(on ride: Ride) -> Boarding.Presence? {
-        if ride.option == self.ride?.option { return boarding.presence }
+        if ride.option == self.ride?.option { return presence }
         return ride.option == nearby?.option ? .aboard : nil
-    }
-
-    private func start(near location: Coordinate) {
-        if let trip, places.home != nil || Date.now.timeIntervalSince(pickedAt) < Self.pickLifetime {
-            return show(TripEnds(trip.starting(near: location, in: schedule)))
-        }
-        places.standIn(near: location, in: schedule, at: now)
-        show(places.usualEnds(startingNear: location, in: schedule))
-    }
-
-    private func findNearby(_ fix: Fix) -> Bool {
-        guard let trip else { return false }
-        let candidates = running ?? [trip, trip.reversed].flatMap {
-            schedule.options(for: $0, leaving: now.addingTimeInterval(-10_800)...now)
-        }.map { Outlook($0, realtime: realtime) }
-        running = candidates
-        guard let option = candidates.nearby(to: fix, realtime: realtime, in: schedule) else { return false }
-        if option.legs[0].origin.id != trip.origin {
-            // Past half way the nearer Station is the one you're going to, so the Train knows better.
-            guard followsLocation else { return false }
-            show(TripEnds(trip.reversed))
-        }
-        if nearby?.option != option {
-            Debug.note("location", "nearby train \(option.legs.map(\.train).joined(separator: ", "))")
-            nearby = started(option)
-        }
-        nearby?.observe(fix.coordinate, at: fix.time)
-        nearbySeenAt = fix.time
-        return true
     }
 
     /// Lists the Trains from `start` on, or from now.
     func plan(from start: Date?) {
-        plannedStart = start
-        plannedAt = .now
-        if start == nil, let trip = tripBeforeTomorrow {
-            tripBeforeTomorrow = nil
-            show(TripEnds(trip))
-        }
-        refresh()
+        change { $0.plan(from: start, at: .now) }
     }
 
     /// Tomorrow morning's Trains, to work even if tonight's list is the way home.
     func planTomorrow() {
-        let tomorrow = places.tomorrow(for: trip, after: now)
-        if let morning = tomorrow.trip, morning != trip {
-            tripBeforeTomorrow = trip
-            show(TripEnds(morning))
-        }
-        plan(from: min(tomorrow.start, plannableTimes.upperBound))
+        change { $0.planTomorrow(at: .now) }
     }
-
-    var isPlanningTomorrow: Bool { plannedStart == places.tomorrow(for: trip, after: now).start }
-
-    var suggestedStart: Date { min(places.suggestedStart(for: trip, after: now), plannableTimes.upperBound) }
-    var plannableTimes: ClosedRange<Date> { now...max(now, schedule.end) }
 
     /// Too far off for the Realtime Feed to say much about.
     func isAhead(_ option: Option) -> Bool { option.departure.timeIntervalSince(now) > 10_800 }
@@ -402,114 +328,49 @@ final class Commute {
     func swap() { choose(ends.reversed) }
 
     func choose(_ ends: TripEnds) {
-        followsLocation = false
-        pickedAt = .now
-        tripBeforeTomorrow = nil
-        show(ends)
-        if let trip { places.standIn(from: trip) }
+        change { $0.choose(ends, at: .now) }
     }
 
     func board(_ option: Option) {
-        let isAboard = nearby?.option == option
-        ride = preview(option)
-        if isAboard { boarding = Boarding(.aboard) }
-        nearby = nil
-        chose()
+        change { $0.board(option, at: .now) }
+        sendChoice()
         #if os(iOS)
         Task { await keepScheduleCurrent() }
         #endif
     }
 
     /// The Ride that following an Option would start. Following nothing: that's `board`.
-    func preview(_ option: Option) -> Ride {
-        nearby.flatMap { $0.option == option ? $0 : nil } ?? started(option)
-    }
-
-    private func started(_ option: Option) -> Ride {
-        var ride = Ride(option)
-        if let realtime { ride.update(from: realtime) }
-        return ride
-    }
+    func preview(_ option: Option) -> Ride { Ride(following: option, nearby: nearby, realtime: realtime) }
 
     func endRide() {
-        ride = nil
-        chose()
+        change { $0.endRide(at: .now) }
+        sendChoice()
     }
 
-    private func endFinishedRide() {
-        if let ride, now > journey(ride).arrival.addingTimeInterval(1_800) { self.ride = nil }
-    }
-
-    private func chose() {
-        guard !isDemo else { return }
-        let choice = Choice(ride, at: .now)
-        keep(choice)
+    private func sendChoice() {
+        guard !isDemo, let choice = state.choice else { return }
         link.send(choice)
     }
 
-    private func keep(_ choice: Choice) {
-        self.choice = choice
-        UserDefaults.standard.set(try? JSONEncoder().encode(choice), forKey: Self.choiceKey)
-    }
-
-    /// You chose or ended a Ride on the other device.
     private func received(_ choice: Choice) {
-        guard choice.replaces(self.choice) else { return }
+        guard choice.replaces(state.choice) else { return }
         Debug.note("link", choice.ride == nil ? "\(WatchLink.otherDevice) ended the ride" : "\(WatchLink.otherDevice) chose a ride")
-        keep(choice)
-        now = .now
-        nearby = nil
-        ride = choice.ride
-        endFinishedRide()
-        if let legs = ride?.option.legs { show(TripEnds(from: legs[0].origin.id, to: legs[legs.count - 1].destination.id)) }
+        change { $0.received(choice, at: .now) }
     }
 
     #if os(watchOS)
-    /// The iPhone's Stand-in may be older than where the Watch is now.
-    private func received(_ latest: Places) {
-        var latest = latest
-        if let position { latest.standIn(near: position, in: schedule, at: .now) }
-        places = latest
-    }
+    private func received(_ latest: Places) { change { $0.received(latest, at: .now) } }
     #endif
 
     func station(_ id: Station.ID) -> String { schedule.station(id)?.name ?? "Unknown station" }
-
-    private func show(_ ends: TripEnds) {
-        guard ends != self.ends else { return }
-        self.ends = ends
-        nearby = nil
-        refresh()
-    }
-
-    private func refresh() {
-        if let start = plannedStart, start <= now { (plannedStart, tripBeforeTomorrow) = (nil, nil) }
-        running = nil
-        if let nearby, now.timeIntervalSince(nearbySeenAt) > Self.nearbyLifetime || now > nearby.arrival { self.nearby = nil }
-        let listing = Schedule.listing(from: plannedStart ?? now)
-        // Two hours back, so a Train running that late is still coming.
-        let first = plannedStart ?? now.addingTimeInterval(-7_200)
-        let options = trip.map { schedule.options(for: $0, leaving: first...listing.upperBound) } ?? []
-        if let asOf = realtime?.asOf, now.timeIntervalSince(asOf) > Self.realtimeLifetime { realtime = nil }
-        let outlooks = options.map { Outlook($0, realtime: realtime) }
-        let isTooLate = { [self] (outlook: Outlook) in
-            if outlook.hasLeft(at: now) { return true }
-            // One you picked stays, as you may know better.
-            guard plannedStart == nil, outlook.option != selected, outlook.option != ride?.option else { return false }
-            return outlook.isOutOfReach(from: position, places: places, at: now)
-        }
-        tooLate = outlooks.filter(isTooLate)
-        upcoming = outlooks.filter { !isTooLate($0) }
-        if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
-    }
 
     /// Tells the widget only what it would show differently, because a new delay can come every second.
     private func shareWithWidget() {
         #if os(iOS)
         guard !isDemo else { return }
         let old = AppGroup.following, minutes = { (ride: Ride) in ride.arrival.time }
-        guard old?.ride.option != ride?.option || old?.presence != boarding.presence || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
-        AppGroup.following = ride.map { Following(ride: $0, presence: boarding.presence) }
+        guard old?.ride.option != ride?.option || old?.presence != presence || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
+        AppGroup.following = ride.map { Following(ride: $0, presence: presence) }
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
@@ -517,7 +378,7 @@ final class Commute {
     private func updateAlerts() {
         #if os(iOS)
         guard !isDemo else { return }
-        alerts.update(ride, realtime: realtime, places: places, position: position)
+        alerts.update(ride, realtime: realtime, places: places, position: state.position(at: .now))
         #endif
     }
 

@@ -4,6 +4,8 @@ import Foundation
 public struct Realtime: Sendable, Equatable {
     /// The Feed's own timestamp.
     public let asOf: Date
+    /// Older than this, it's too old to act on.
+    static let lifetime: TimeInterval = 3_600
     private let calls: [Key: Call]
     /// Where each running Train is, by number.
     private let positions: [String: Coordinate]

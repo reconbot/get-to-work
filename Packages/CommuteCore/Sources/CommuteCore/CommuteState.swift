@@ -1,0 +1,305 @@
+import Foundation
+
+/// What the apps show, and every rule that changes it: the Trip, its Options around now, and the Ride
+/// you're on. Tell it what happened and when, then read what to show. It does nothing else: the apps
+/// compare it before and after, to save, alert and tell the other device.
+///
+/// `at time` is always the real time. `now` is the minute on screen, which can trail it.
+public struct CommuteState: Sendable {
+    /// Always on the device, so it's there with no connection.
+    public private(set) var schedule: Schedule
+    /// The last the Realtime Feed said, or nil once that's too old to act on.
+    public private(set) var realtime: Realtime?
+    /// Where the Trains are from and to, as far as it's known.
+    public private(set) var ends: TripEnds
+    public var trip: Trip? { ends.trip }
+    public private(set) var places: Places
+    public private(set) var now: Date
+
+    public private(set) var ride: Ride? {
+        didSet { if ride?.option != oldValue?.option { boarding = Boarding() } }
+    }
+    private var boarding: Boarding
+    /// Whether you're on the Ride's Train, as far as this device can tell.
+    public var presence: Boarding.Presence? { boarding.presence }
+    /// Where `ride` came from, here or on the other device. It outlasts a Ride that ends by itself,
+    /// so the other device can't bring that one back.
+    public private(set) var choice: Choice?
+    /// The Option you seem to be on, before you've chosen one. Following it makes it the Ride.
+    public private(set) var nearby: Ride?
+    private var nearbySeenAt = Date.distantPast
+    private var lookedAt = Date.distantPast
+    /// Every Train that may be running on the Trip, either way. Nil until a position needs it.
+    private var running: [Outlook]?
+
+    private var tooLate: [Outlook] = []
+    /// The last Options to have gone or be out of reach, then those you can still catch.
+    public var earlier: [Outlook] { tooLate.filter { $0.option != nearby?.option }.suffix(2) }
+    public private(set) var upcoming: [Outlook] = []
+    /// The Option you made the large one in the list, or nil to leave that to the next Train.
+    public private(set) var selected: Option?
+    private var selectedAt = Date.distantPast
+    /// The time you're planning from, or nil for now.
+    public private(set) var plannedStart: Date?
+    private var plannedAt = Date.distantPast
+    /// The Trip shown before planning tomorrow turned it round, to go back to with now.
+    private var tripBeforeTomorrow: Trip?
+
+    /// Cleared by a swap or a Station pick, so a position fix doesn't undo it.
+    private var followsLocation = true
+    /// When you last picked the Stations. For a while after, coming back doesn't replace them with the nearest.
+    private var pickedAt = Date.distantPast
+    /// Until then a better fix may still change the Stand-in: the first can be a Station or two off.
+    private var settlesUntil = Date.distantPast
+    /// The last good position, for whether you're already on your way.
+    private var lastFix: Fix?
+
+    /// Coming back later than this, you want the next Train again and not the plan, or the one you selected.
+    static let planLifetime: TimeInterval = 3_600
+    static let pickLifetime: TimeInterval = 3_600
+    /// Outlasts a stop between Stations, or a tunnel.
+    static let nearbyLifetime: TimeInterval = 300
+    static let positionLifetime: TimeInterval = 600
+
+    /// `ends` are the usual ones unless given.
+    public init(schedule: Schedule, realtime: Realtime? = nil, places: Places = Places(), ends: TripEnds? = nil, ride: Ride? = nil,
+                presence: Boarding.Presence? = nil, choice: Choice? = nil, nearby: Ride? = nil, at now: Date) {
+        self.schedule = schedule
+        self.realtime = realtime
+        self.places = places
+        self.ends = ends ?? places.usualEnds
+        self.ride = ride
+        self.choice = choice
+        self.nearby = nearby
+        self.now = now
+        boarding = Boarding(presence)
+        if nearby != nil { nearbySeenAt = now }
+        refresh(at: now)
+    }
+
+    // MARK: - Time and data
+
+    public mutating func tick(to time: Date) {
+        now = time
+        endFinishedRide()
+        refresh(at: time)
+    }
+
+    /// Passes over one older than what it has.
+    public mutating func received(_ latest: Realtime, at time: Date) {
+        guard latest.asOf >= realtime?.asOf ?? .distantPast else { return }
+        realtime = latest
+        ride?.update(from: latest)
+        nearby?.update(from: latest)
+        now = time
+        refresh(at: time)
+    }
+
+    public mutating func received(_ latest: Schedule, at time: Date) {
+        schedule = latest
+        refresh(at: time)
+    }
+
+    /// You chose or ended a Ride on the other device. An older choice than the last changes nothing.
+    public mutating func received(_ latest: Choice, at time: Date) {
+        guard latest.replaces(choice) else { return }
+        choice = latest
+        now = time
+        nearby = nil
+        ride = latest.ride
+        endFinishedRide()
+        if let legs = ride?.option.legs { show(TripEnds(from: legs[0].origin.id, to: legs[legs.count - 1].destination.id), at: time) }
+    }
+
+    /// From the iPhone, whose Stand-in may be older than where the Watch is now.
+    public mutating func received(_ latest: Places, at time: Date) {
+        var latest = latest
+        if let position = position(at: time) { latest.standIn(near: position, in: schedule, at: time) }
+        change(latest, at: time)
+    }
+
+    public mutating func change(_ latest: Places, at time: Date) {
+        let old = places
+        places = latest
+        // A Stand-in that changes under a Trip you picked leaves it alone.
+        let hasMoved = places.home?.station != old.home?.station || places.work?.station != old.work?.station
+        if places.usualEnds != old.usualEnds, hasMoved || followsLocation {
+            show(places.usualEnds(startingNear: position(at: time), in: schedule), at: time)
+        }
+    }
+
+    // MARK: - Where you are
+
+    /// The last good position, while it still says where you are.
+    public func position(at time: Date) -> Coordinate? {
+        lastFix.flatMap { time.timeIntervalSince($0.time) < Self.positionLifetime ? $0.coordinate : nil }
+    }
+
+    /// The app came back to the screen: you may have reached the other end since.
+    public mutating func returned(at time: Date) {
+        followsLocation = true
+        if plannedStart != nil, time.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil, at: time) }
+        if time.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
+    }
+
+    /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
+    public mutating func located(at fix: Fix, isFirst: Bool, at time: Date) {
+        if fix.accuracy <= 100 {
+            let wasLost = position(at: time) == nil
+            lastFix = fix
+            // On your way, a Train that looked out of reach may not be.
+            if wasLost { refresh(at: time) }
+        }
+        if let ride {
+            follow(fix, on: ride)
+            return
+        }
+        // Fixes come every second, and a Train doesn't change that fast.
+        guard plannedStart == nil, isFirst || fix.time.timeIntervalSince(lookedAt) >= 5 else { return }
+        lookedAt = fix.time
+        if isFirst { settlesUntil = places.home == nil ? fix.time.addingTimeInterval(30) : fix.time }
+        if findNearby(fix, at: time) {
+            settlesUntil = .distantPast
+        } else if fix.time <= settlesUntil || trip == nil, followsLocation, nearby == nil {
+            start(near: fix.coordinate, at: time)
+            if fix.accuracy <= 200 { settlesUntil = .distantPast }
+        }
+    }
+
+    /// Finds whether you're on the Ride's Train, and by GPS how late it is. Not from where you are when
+    /// that's somewhere else: standing at a Station it has left would count as running later and later.
+    private mutating func follow(_ fix: Fix, on ride: Ride) {
+        boarding.update(fix, on: ride, realtime: realtime, in: schedule)
+        if boarding.measuresDelay(fix, of: ride) { self.ride?.observe(fix.coordinate, at: fix.time) }
+    }
+
+    private mutating func start(near location: Coordinate, at time: Date) {
+        if let trip, places.home != nil || time.timeIntervalSince(pickedAt) < Self.pickLifetime {
+            return show(TripEnds(trip.starting(near: location, in: schedule)), at: time)
+        }
+        places.standIn(near: location, in: schedule, at: now)
+        show(places.usualEnds(startingNear: location, in: schedule), at: time)
+    }
+
+    private mutating func findNearby(_ fix: Fix, at time: Date) -> Bool {
+        guard let trip else { return false }
+        let candidates = running ?? [trip, trip.reversed].flatMap {
+            schedule.options(for: $0, leaving: now.addingTimeInterval(-10_800)...now)
+        }.map { Outlook($0, realtime: realtime) }
+        running = candidates
+        guard let option = candidates.nearby(to: fix, realtime: realtime, in: schedule) else { return false }
+        if option.legs[0].origin.id != trip.origin {
+            // Past half way the nearer Station is the one you're going to, so the Train knows better.
+            guard followsLocation else { return false }
+            show(TripEnds(trip.reversed), at: time)
+        }
+        if nearby?.option != option { nearby = Ride(following: option, realtime: realtime) }
+        nearby?.observe(fix.coordinate, at: fix.time)
+        nearbySeenAt = fix.time
+        return true
+    }
+
+    // MARK: - What you do
+
+    /// Follows nothing: that's `board`.
+    public mutating func select(_ option: Option, at time: Date) {
+        selected = option
+        selectedAt = time
+    }
+
+    /// Lists the Trains from `start` on, or from now.
+    public mutating func plan(from start: Date?, at time: Date) {
+        plannedStart = start
+        plannedAt = time
+        if start == nil, let trip = tripBeforeTomorrow {
+            tripBeforeTomorrow = nil
+            show(TripEnds(trip), at: time)
+        }
+        refresh(at: time)
+    }
+
+    /// Tomorrow morning's Trains, to work even if tonight's list is the way home.
+    public mutating func planTomorrow(at time: Date) {
+        let tomorrow = places.tomorrow(for: trip, after: now)
+        if let morning = tomorrow.trip, morning != trip {
+            tripBeforeTomorrow = trip
+            show(TripEnds(morning), at: time)
+        }
+        plan(from: min(tomorrow.start, plannableTimes.upperBound), at: time)
+    }
+
+    public var isPlanningTomorrow: Bool { plannedStart == places.tomorrow(for: trip, after: now).start }
+    public var suggestedStart: Date { min(places.suggestedStart(for: trip, after: now), plannableTimes.upperBound) }
+    public var plannableTimes: ClosedRange<Date> { now...max(now, schedule.end) }
+
+    /// You picked the Stations, or swapped them.
+    public mutating func choose(_ ends: TripEnds, at time: Date) {
+        followsLocation = false
+        pickedAt = time
+        tripBeforeTomorrow = nil
+        show(ends, at: time)
+        if let trip { places.standIn(from: trip) }
+    }
+
+    public mutating func board(_ option: Option, at time: Date) {
+        let isAboard = nearby?.option == option
+        ride = Ride(following: option, nearby: nearby, realtime: realtime)
+        if isAboard { boarding = Boarding(.aboard) }
+        nearby = nil
+        choice = Choice(ride, at: time)
+    }
+
+    public mutating func endRide(at time: Date) {
+        ride = nil
+        choice = Choice(nil, at: time)
+    }
+
+    // MARK: -
+
+    private mutating func endFinishedRide() {
+        if let ride, now > Journey(ride, realtime: realtime, places: places).arrival.addingTimeInterval(1_800) { self.ride = nil }
+    }
+
+    private mutating func show(_ ends: TripEnds, at time: Date) {
+        guard ends != self.ends else { return }
+        self.ends = ends
+        nearby = nil
+        refresh(at: time)
+    }
+
+    private mutating func refresh(at time: Date) {
+        if let start = plannedStart, start <= now { (plannedStart, tripBeforeTomorrow) = (nil, nil) }
+        running = nil
+        if let nearby, now.timeIntervalSince(nearbySeenAt) > Self.nearbyLifetime || now > nearby.arrival { self.nearby = nil }
+        let listing = Schedule.listing(from: plannedStart ?? now)
+        let first = plannedStart ?? now.addingTimeInterval(-Outlook.mostLate)
+        let options = trip.map { schedule.options(for: $0, leaving: first...listing.upperBound) } ?? []
+        if let asOf = realtime?.asOf, now.timeIntervalSince(asOf) > Realtime.lifetime { realtime = nil }
+        let position = position(at: time)
+        tooLate = []
+        upcoming = []
+        for outlook in options.map({ Outlook($0, realtime: realtime) }) {
+            if isTooLate(outlook, from: position) { tooLate.append(outlook) } else { upcoming.append(outlook) }
+        }
+        if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
+    }
+
+    private func isTooLate(_ outlook: Outlook, from position: Coordinate?) -> Bool {
+        if outlook.hasLeft(at: now) { return true }
+        // One you picked stays, as you may know better.
+        guard plannedStart == nil, outlook.option != selected, outlook.option != ride?.option else { return false }
+        return outlook.isOutOfReach(from: position, places: places, at: now)
+    }
+}
+
+extension Ride {
+    /// The Ride that following `option` would start. It takes over what `nearby` has measured of the same Option.
+    public init(following option: Option, nearby: Ride? = nil, realtime: Realtime?) {
+        if let nearby, nearby.option == option {
+            self = nearby
+        } else {
+            self.init(option)
+            if let realtime { update(from: realtime) }
+        }
+    }
+}
