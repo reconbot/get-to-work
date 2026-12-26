@@ -30,7 +30,7 @@ struct BoardView: View {
                 // Named for the back button of what opens over it.
                 .navigationTitle("Trains")
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(isPresented: $showsPlaces) { PlacesView(commute: commute) }
+                .navigationDestination(isPresented: $showsPlaces) { SettingsView(commute: commute) }
                 .navigationDestination(item: $viewing) { option in
                     // Following a preview turns it into the Ride.
                     JourneyView(commute: commute, ride: commute.ride.flatMap { $0.option == option ? $0 : nil } ?? commute.preview(option))
@@ -56,15 +56,17 @@ struct BoardView: View {
             if UserDefaults.standard.bool(forKey: "due"),
                let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
                 commute.places.toggleSaved(.address(theater))
-                commute.routine[.address(theater)].isOn = true
-                commute.routine[.address(theater)].arriveBy = 19 * 60 + 30
+                var reminder = Reminder(to: .address(theater))
+                reminder.arriveBy = 19 * 60 + 30
+                commute.routine[reminder.id] = reminder
                 commute.planRoutine()
             }
             if let station = UserDefaults.standard.string(forKey: "pick") { commute.go(to: .station(station)) }
             if UserDefaults.standard.bool(forKey: "theater"),
                let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
                 commute.places.toggleSaved(.address(theater))
-                commute.routine[.address(theater)].isOn = true
+                let reminder = Reminder(to: .address(theater))
+                commute.routine[reminder.id] = reminder
                 commute.planRoutine()
                 commute.go(to: .address(theater))
                 if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: .place(.work)) }
@@ -144,7 +146,7 @@ struct BoardView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 bar
-                round("Home and work", "house") { showsPlaces = true }
+                round("Settings", "gearshape.fill") { showsPlaces = true }
             }
             from
             DueLine(commute: commute)

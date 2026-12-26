@@ -24,6 +24,20 @@ struct WideButtonStyle: ButtonStyle {
     }
 }
 
+/// Takes something away for good, at the end of its own screen.
+struct DeleteButtonStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.helvetica(18, bold: true))
+            .foregroundStyle(palette.hurry)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 /// A round button with only a symbol, which needs an accessibility label.
 struct RoundLabel: View {
     let symbol: String

@@ -50,6 +50,7 @@ final class Commute {
         didSet {
             guard routine != oldValue, !isDemo else { return }
             UserDefaults.standard.set(try? JSONEncoder().encode(routine), forKey: Self.routineKey)
+            checkReminders()
             planRoutine()
         }
     }
@@ -59,17 +60,24 @@ final class Commute {
     private var plannedAt = Date.distantPast
     /// Where you last were, for when to leave. Never saved.
     private(set) var whereabouts: Fix?
-    /// Whether and when to remind you.
-    var reminders = ReminderSettings() {
+    /// How Reminders notify you.
+    var notifying = ReminderSettings() {
         didSet {
-            guard reminders != oldValue, !isDemo else { return }
-            UserDefaults.standard.set(try? JSONEncoder().encode(reminders), forKey: Self.remindersKey)
-            mover.isWanted = reminders.isOn
+            guard notifying != oldValue, !isDemo else { return }
+            UserDefaults.standard.set(try? JSONEncoder().encode(notifying), forKey: Self.notifyingKey)
+            remindOfRoutine()
+        }
+    }
+    /// Whether the app may use your location while it's closed or off screen. What you allow in Settings limits it too.
+    var usesBackgroundLocation = UserDefaults.standard.object(forKey: Commute.backgroundKey) as? Bool ?? true {
+        didSet {
+            guard usesBackgroundLocation != oldValue, !isDemo else { return }
+            UserDefaults.standard.set(usesBackgroundLocation, forKey: Self.backgroundKey)
             checkReminders()
         }
     }
-    /// Nil when nothing keeps a reminder from coming.
-    private(set) var reminderProblem: MoveWatcher.Access?
+    /// What keeps every Reminder from coming, or nil when nothing does.
+    private(set) var reminderProblem: MoveWatcher.Problem?
     private let mover = MoveWatcher()
     /// Until the first word of where you are, the reminders iOS has from the last run stand.
     private var hasLooked = false
@@ -95,7 +103,7 @@ final class Commute {
     private var search: CommuteState.Search?
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
-    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations", remindersKey = "reminders"
+    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations", notifyingKey = "notifying", backgroundKey = "background-location"
     private let link = WatchLink()
     #if os(iOS)
     /// When the widget was last told which end you're at.
@@ -123,8 +131,13 @@ final class Commute {
         guard !isDemo else {
             #if os(iOS)
             if demo == .board {
-                for kind in Places.Kind.allCases { routine[.place(kind)].isOn = true }
-                reminders.isOn = true
+                for kind in Places.Kind.allCases {
+                    var reminder = Reminder(to: .place(kind))
+                    if kind == .home { reminder.onlyAt = .place(.work) }
+                    routine[reminder.id] = reminder
+                }
+                notifying.minutesBefore = 10
+                if UserDefaults.standard.bool(forKey: "no-background") { (usesBackgroundLocation, reminderProblem) = (false, .turnedOff) }
                 whereabouts = places.work.map { Fix(coordinate: $0.coordinate, accuracy: 10, speed: 0, course: nil, time: now) }
                 planRoutine()
             }
@@ -142,12 +155,14 @@ final class Commute {
         link.send(places)
         link.send(schedule, etag: FeedStore.scheduleETag)
         shareScheduleWithWidget()
-        if let saved = Self.saved(Routine.self, Self.routineKey) { routine = saved }
-        if let saved = Self.saved(ReminderSettings.self, Self.remindersKey) { reminders = saved }
+        if var saved = Self.saved(Routine.self, Self.routineKey) {
+            saved.removePast(at: .now)
+            routine = saved
+        }
+        if let saved = Self.saved(ReminderSettings.self, Self.notifyingKey) { notifying = saved }
         mover.moved = { [weak self] in self?.moved(to: $0) }
         mover.accessChanged = { [weak self] in self?.checkReminders() }
         // iOS may have started the app only for this.
-        mover.isWanted = reminders.isOn
         checkReminders()
         #else
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
@@ -421,19 +436,28 @@ final class Commute {
     /// None unless the app would know if you moved.
     private func remindOfRoutine() {
         guard !isDemo else { return }
-        let canTell = reminders.isOn && mover.access == .ready
-        guard hasLooked || !canTell else { return }
-        alerts.remind(of: canTell ? reminders.reminders(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [])
+        guard hasLooked || !followsMoves else { return }
+        alerts.remind(of: followsMoves ? notifying.notices(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [], hasSound: notifying.hasSound)
     }
 
-    /// Once you turn reminders on.
-    func askToFollow() { if !isDemo { mover.ask() } }
+    /// One could come, so it's time to ask for notifications.
+    var wantsNotices: Bool { hasReminders && reminderProblem == nil }
+    private var hasReminders: Bool { routine.reminders.contains(where: \.isOn) }
+    /// The app would know if you moved while it's closed.
+    private var followsMoves: Bool { hasReminders && usesBackgroundLocation && mover.problem == nil }
+
+    /// Turns on what Reminders need. False when only Settings can.
+    func allowReminders() -> Bool {
+        usesBackgroundLocation = true
+        return isDemo || mover.problem == nil || mover.ask()
+    }
 
     /// You may have changed something in Settings.
     func checkReminders() {
         guard !isDemo else { return }
-        let problem = !reminders.isOn || mover.access == .ready ? nil : mover.access
+        let problem = usesBackgroundLocation ? mover.problem : .turnedOff
         if problem != reminderProblem { reminderProblem = problem }
+        mover.isWanted = hasReminders && usesBackgroundLocation
         remindOfRoutine()
     }
 
@@ -466,7 +490,7 @@ final class Commute {
 
     /// For a background refresh, which can come days after you last moved.
     func renewReminders() async {
-        guard reminders.isOn, mover.access == .ready else { return }
+        guard followsMoves else { return }
         plannedAt = .distantPast
         mover.check()
         for _ in 0..<20 where plannedAt == .distantPast { try? await Task.sleep(for: .milliseconds(500)) }
@@ -477,7 +501,7 @@ final class Commute {
     func skip(_ journey: RoutineJourney) {
         routineJourneys.removeAll { $0.id == journey.id }
         change { $0.skip(journey, at: isDemo ? now : .now) }
-        routine[journey.destination].skip(on: journey.by)
+        routine[journey.reminderID]?.skip(on: journey.by)
     }
 
     /// When to leave depends on where you are. It takes a search, so not again for the same spot.
@@ -501,7 +525,7 @@ final class Commute {
         #else
         checkReminders()
         // Nothing has said since whether you've moved.
-        if !isDemo, !(reminders.isOn && mover.access == .ready), let whereabouts, whereabouts.time.timeIntervalSinceNow < -600 { forgetWhereabouts() }
+        if !isDemo, !followsMoves, let whereabouts, whereabouts.time.timeIntervalSinceNow < -600 { forgetWhereabouts() }
         #endif
         change { $0.returned(at: .now) }
     }
@@ -653,7 +677,7 @@ final class Commute {
     #if os(iOS)
     /// Runs when the app comes to the screen and when you choose a Train, which is when it asks.
     func prepareAlerts() async {
-        alertsAreOff = !(await alerts.prepare(forReminders: reminders.isOn))
+        alertsAreOff = !(await alerts.prepare(forReminders: wantsNotices))
     }
     #endif
 

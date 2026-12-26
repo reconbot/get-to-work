@@ -14,7 +14,8 @@ final class AlertCenter: NSObject {
     private var realtime: Realtime?
     private var places = Places()
     private static let planKey = "alertPlan"
-    private var reminders: [Reminder] = []
+    private var notices: [Notice] = []
+    private var hasSound = true
     private var wantsReminders = false
 
     override init() {
@@ -49,29 +50,29 @@ final class AlertCenter: NSObject {
         }
         let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
         plan.ahead(of: .now).filter { !pending.contains($0.id) }.forEach(schedule)
-        reminders.filter { !pending.contains($0.id) && $0.at > .now }.forEach(schedule)
+        notices.filter { !pending.contains($0.id) && $0.at > .now }.forEach(schedule)
         return true
     }
 
     /// Replaces every reminder of your Routine, so one for a day or a time you've dropped goes too.
-    func remind(of latest: [Reminder]) {
-        guard latest != reminders || latest.isEmpty else { return }
-        reminders = latest
+    func remind(of latest: [Notice], hasSound: Bool) {
+        guard latest != notices || latest.isEmpty || hasSound != self.hasSound else { return }
+        (notices, self.hasSound) = (latest, hasSound)
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(RoutineJourney.idPrefix) }
-            let wanted = Set(reminders.map(\.id)), dropped = old.filter { !wanted.contains($0) }
+            let wanted = Set(notices.map(\.id)), dropped = old.filter { !wanted.contains($0) }
             if !dropped.isEmpty { center.removePendingNotificationRequests(withIdentifiers: dropped) }
-            reminders.filter { $0.at > .now }.forEach(schedule)
-            if !reminders.isEmpty { Debug.note("alert", "\(reminders.count) reminders, next at \(reminders[0].at.formatted(.iso8601))") }
+            notices.filter { $0.at > .now }.forEach(schedule)
+            if !notices.isEmpty { Debug.note("alert", "\(notices.count) reminders, next at \(notices[0].at.formatted(.iso8601))") }
         }
     }
 
-    private func schedule(_ reminder: Reminder) {
+    private func schedule(_ notice: Notice) {
         let content = UNMutableNotificationContent()
-        (content.title, content.body) = reminder.words
-        content.sound = .default
-        let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.components, repeats: false)
-        let id = reminder.id
+        (content.title, content.body) = notice.words
+        content.sound = hasSound ? .default : nil
+        let trigger = UNCalendarNotificationTrigger(dateMatching: notice.components, repeats: false)
+        let id = notice.id
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { @Sendable error in
             if let error { Debug.note("alert", "iOS refused \(id)", error) }
         }
