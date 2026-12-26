@@ -12,6 +12,7 @@ struct SpotPicker: View {
     @State private var query = UserDefaults.standard.string(forKey: "query") ?? ""
     @State private var isSearching = true
     @State private var found: [Place] = []
+    @State private var finder = AddressFinder()
     @State private var problem: String?
     @State private var lines: [Station.ID: [String]] = [:]
     @Environment(\.palette) private var palette
@@ -149,7 +150,7 @@ struct SpotPicker: View {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         do {
-            let answers = try await AppleMaps.search(query)
+            let answers = try await finder.addresses(for: query)
             guard !Task.isCancelled else { return }
             found = answers.compactMap { commute.schedule.place(name: $0.name, address: $0.shortDetail, at: $0.coordinate) }
             Debug.note("maps", "destination search found \(answers.count), \(found.count) near a station")

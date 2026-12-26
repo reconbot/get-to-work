@@ -21,18 +21,27 @@ enum AppleMaps {
 
     // MapKit's results aren't Sendable, so each is turned into ours inside its callback.
 
-    static func search(_ query: String) async throws -> [Address] {
+    /// Around all three railroads: Coney Island up to Wassaic, and the Hudson across to Montauk. It's only a hint.
+    static var region: MKCoordinateRegion {
+        MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 41.2, longitude: -73.3),
+                           span: MKCoordinateSpan(latitudeDelta: 1.5, longitudeDelta: 2.9))
+    }
+
+    /// Takes the words as finished, so an address gets one answer. `AddressFinder` suggests several.
+    @MainActor static func search(_ query: String) async throws -> [Address] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.resultTypes = [.address, .pointOfInterest]
-        // Around all three railroads: Coney Island up to Wassaic, and the Hudson across to Montauk. It's only a hint.
-        request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 41.2, longitude: -73.3),
-                                            span: MKCoordinateSpan(latitudeDelta: 1.5, longitudeDelta: 2.9))
-        return try await withCheckedThrowingContinuation { continuation in
+        request.region = region
+        return try await search(request, named: query)
+    }
+
+    @MainActor fileprivate static func search(_ request: MKLocalSearch.Request, named name: String) async throws -> [Address] {
+        try await withCheckedThrowingContinuation { continuation in
             MKLocalSearch(request: request).start { response, error in
                 guard let response else { return continuation.resume(throwing: error ?? URLError(.unknown)) }
                 continuation.resume(returning: response.mapItems.map { item in
-                    Address(name: item.name ?? query, detail: item.placemark.title ?? "", coordinate: Coordinate(item.placemark.coordinate))
+                    Address(name: item.name ?? name, detail: item.placemark.title ?? "", coordinate: Coordinate(item.placemark.coordinate))
                 })
             }
         }
@@ -75,6 +84,94 @@ enum AppleMaps {
                 continuation.resume(returning: Walk(duration: route.expectedTravelTime, path: points.map(Coordinate.init)))
             }
         }
+    }
+}
+
+/// Several matches for an address that may be half typed. Apple's suggestions are only words, so each takes
+/// a search of its own to place on a map.
+@MainActor final class AddressFinder: NSObject {
+    private struct Words: Hashable { let title, subtitle: String }
+    private typealias Suggested = CheckedContinuation<Void, any Error>
+
+    private let completer = MKLocalSearchCompleter()
+    private var waiting: (id: UUID, continuation: Suggested)?
+    /// Apple limits how often an app may search, and the next letter often keeps the same suggestions.
+    private var known: [Words: AppleMaps.Address] = [:]
+    private static let most = 5
+
+    override init() {
+        super.init()
+        completer.resultTypes = [.address, .pointOfInterest]
+        completer.region = AppleMaps.region
+        completer.delegate = self
+    }
+
+    func addresses(for query: String) async throws -> [AppleMaps.Address] {
+        try await suggest(query)
+        try Task.checkCancellation()
+        let suggestions = completer.results.prefix(Self.most).map { (words: Words(title: $0.title, subtitle: $0.subtitle), request: MKLocalSearch.Request(completion: $0)) }
+        guard !suggestions.isEmpty else { return try await AppleMaps.search(query) }
+        var problem: (any Error)?
+        let searches = suggestions.filter { known[$0.words] == nil }.map { suggestion in
+            Task { (suggestion.words, try await AppleMaps.search(suggestion.request, named: suggestion.words.title).first) }
+        }
+        for search in searches {
+            do {
+                let (words, address) = try await search.value
+                known[words] = address
+            } catch { problem = error }
+        }
+        var found: [AppleMaps.Address] = []
+        for suggestion in suggestions {
+            if let address = known[suggestion.words], !found.contains(address) { found.append(address) }
+        }
+        if found.isEmpty, let problem { throw problem }
+        return found
+    }
+
+    /// Returns once the completer has its results for `query`.
+    private func suggest(_ query: String) async throws {
+        // Asked for the same words again, it says nothing.
+        if completer.queryFragment == query, !completer.isSearching, !completer.results.isEmpty { return }
+        finish(with: CancellationError())
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                waiting = (id, continuation)
+                // Set to the same words, it wouldn't search again after a failure.
+                if completer.queryFragment == query { completer.queryFragment = "" }
+                completer.queryFragment = query
+            }
+        } onCancel: {
+            Task { @MainActor in
+                if self.waiting?.id == id { self.finish(with: CancellationError()) }
+            }
+        }
+    }
+
+    private func finish(with error: (any Error)?) {
+        let continuation = waiting?.continuation
+        waiting = nil
+        if let error { continuation?.resume(throwing: error) } else { continuation?.resume() }
+    }
+}
+
+extension AddressFinder: MKLocalSearchCompleterDelegate {
+    // MapKit calls these on the main thread.
+
+    nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        MainActor.assumeIsolated {
+            guard self.completer.isSearching, let id = waiting?.id else { return finish(with: nil) }
+            // The first ones can be for fewer letters, but don't wait on better ones for long.
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if waiting?.id == id { finish(with: nil) }
+            }
+        }
+    }
+
+    nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) {
+        MainActor.assumeIsolated { finish(with: error) }
     }
 }
 

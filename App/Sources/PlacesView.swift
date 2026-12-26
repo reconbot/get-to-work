@@ -208,6 +208,7 @@ struct AddressPicker: View {
     let pick: (AppleMaps.Address) -> Void
     @State private var query = ""
     @State private var results: [AppleMaps.Address] = []
+    @State private var finder = AddressFinder()
     @State private var problem: String?
     @State private var isLocating = false
     @State private var isSearching = false
@@ -292,7 +293,7 @@ struct AddressPicker: View {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         do {
-            let found = try await AppleMaps.search(query)
+            let found = try await finder.addresses(for: query)
             guard !Task.isCancelled else { return }
             Debug.note("maps", "search found \(found.count)")
             results = found
