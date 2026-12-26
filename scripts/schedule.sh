@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Downloads the current Metro-North Schedule and packs it into Shared/Resources/schedule.packed,
-# which both apps bundle. Run it before `xcodegen generate`; each run picks up timetable changes.
+# which both apps bundle. Run it before `xcodegen generate`; each run picks up schedule changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

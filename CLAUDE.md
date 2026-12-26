@@ -1,13 +1,13 @@
 # Get to Work
 
-iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in and live data fetched from the MTA. A build given a Mirror's address and key reads that instead (ADR 0002, 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
+iPhone and Watch app in Swift/SwiftUI, with the Metro-North Schedule built in and live data from the Mirror (ADR 0002). A build without the Mirror's address and key reads the MTA instead (ADR 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
 
 - `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
 - `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
 - `scripts/schedule.sh` packs the live Schedule into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
 - `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
-Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an MTA address: reading the MTA directly is a stopgap until the Mirror replaces it (ADR 0006).
+Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an MTA address.
 
 Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`

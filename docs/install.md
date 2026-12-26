@@ -1,6 +1,6 @@
 # Installing
 
-The timetable is built into the app. The iPhone downloads changes to it, when you open the app and now and then in the background, and sends the Watch the next 30 days. Once a copy is a week old, both apps say so.
+The schedule is built into the app. The iPhone downloads changes to it, when you open the app and now and then in the background, and sends the Watch the next 30 days. Once a copy is a week old, both apps say so.
 
 ## Without the paid Apple membership
 

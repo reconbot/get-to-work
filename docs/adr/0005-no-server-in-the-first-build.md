@@ -1,6 +1,6 @@
 # 5. No server in the first build
 
-**Status:** accepted, except that live data now comes straight from the MTA ([ADR 0006](0006-read-the-mta-until-the-mirror-exists.md))
+**Status:** superseded by [ADR 0002](0002-mirror-the-mta-feeds.md), now that the Mirror runs. The Schedule is still built into the app, and GPS still measures delays when there's no connection.
 
 The first build ships with the whole Schedule inside the app and has no server. The Mirror (ADR 0002) waits.
 

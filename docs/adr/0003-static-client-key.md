@@ -1,6 +1,6 @@
 # 3. A static client key on the Mirror
 
-**Status:** accepted, deferred by [ADR 0005](0005-no-server-in-the-first-build.md)
+**Status:** accepted, and in use since the Mirror started on 2026-12-24
 
 The Mirror is public, and a CloudFront Function refuses requests without a client key that ships in the app. Anyone who unpacks the app can read the key; it stops casual scraping, which is all we need while the data is public anyway.
 

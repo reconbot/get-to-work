@@ -73,7 +73,7 @@ let usualTrip = Trip(from: "74", to: "1")
         #expect(options("1", "4", "2026-12-23 17:00", "2026-12-23 18:00").isEmpty)
     }
 
-    @Test func theTimetablesEarlyDepartureNoteIsKept() throws {
+    @Test func theSchedulesEarlyDepartureNoteIsKept() throws {
         let option = try #require(options("4", "74", "2026-12-23 17:00", "2026-12-23 18:00").first)
         #expect(option.legs[0].mayLeaveEarly)
     }

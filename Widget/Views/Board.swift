@@ -54,7 +54,7 @@ struct Board {
     init(_ moment: NextTrainsTimeline.Moment, in schedule: Schedule, forecasts: Forecasts = [:]) {
         let now = moment.date
         guard schedule.covers(now) else {
-            (freshness, title, isWarning) = ("Open the app", "Timetable out of date", true)
+            (freshness, title, isWarning) = ("Open the app", "Schedule out of date", true)
             return
         }
         guard let trip = moment.trip else {

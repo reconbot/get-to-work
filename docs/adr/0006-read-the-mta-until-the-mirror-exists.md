@@ -1,6 +1,6 @@
 # 6. Read the MTA's feeds directly until the Mirror exists
 
-**Status:** accepted, until the Mirror is deployed
+**Status:** the Mirror has run since 2026-12-24 ([ADR 0002](0002-mirror-the-mta-feeds.md)), so reading the MTA directly is now only for a build without its address and key. How the data is read, matched and refreshed, below, holds for both.
 
 The app fetches the Realtime Feed and the Schedule from the MTA's own addresses, through `Feeds`, which also knows the Mirror's. Both serve the same bytes, so a build given `MIRROR_HOST` and `MIRROR_CLIENT_KEY` (`Config/Base.xcconfig`) reads the Mirror, one without them reads the MTA, and nothing changes about how data is read, cached or shown.
 
