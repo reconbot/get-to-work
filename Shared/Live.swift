@@ -49,6 +49,7 @@ private struct Live: ViewModifier {
             .onChange(of: Riding(phase: phase, option: commute.ride?.option), initial: true) { _, new in
                 switch new.phase {
                 case .active: follower.appeared(commute)
+                case .inactive: follower.leaving()
                 case .background: follower.disappeared()
                 default: break
                 }

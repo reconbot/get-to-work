@@ -15,5 +15,6 @@ Consequences:
 - It costs battery and shows iOS's location indicator, from up to three hours before the Train until it arrives.
 - `CLLocationUpdate.liveUpdates` [stops while you stand still](https://developer.apple.com/forums/thread/810433), as you do when waiting for a Track, so `RideFollower` uses `CLLocationManager` with automatic pausing off.
 - It holds no `CLBackgroundActivitySession`. iOS [keeps one after the app ends](https://developer.apple.com/videos/play/wwdc2023/10180/), and on a phone the indicator outlasted the Ride. Updates started on screen with `allowsBackgroundLocationUpdates` keep the app running without it.
+- The indicator can still outlast the Ride, and even the app, when following ends off screen or within a second of starting. iOS gives no way to ask, so `LocationMark` remembers how following last ended, and the next time the app is open it follows nothing for three seconds, which clears it.
 - Focus modes can silence alerts. Time Sensitive notifications would get through, but need an entitlement, which the unsigned archive can't carry (ADR 0001).
 - The debug log's `alert` and `follow` lines say what was scheduled, and when iOS paused the app anyway.
