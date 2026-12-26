@@ -1,0 +1,98 @@
+import Foundation
+
+/// The Stations a Trip could use: those around where you start, and around where you're going. Each time,
+/// the Trains decide which.
+public struct Reaches: Sendable, Equatable {
+    public let starts, ends: [Schedule.Reach]
+    /// Where you were, when `starts` go by that.
+    let from: Coordinate?
+
+    /// Walking this far, other Stations may have come near.
+    private static let moved = 400.0
+    /// Another Station has to save you this many seconds door to door.
+    private static let worthAnotherStation: TimeInterval = 600
+
+    var hasChoice: Bool { starts.count > 1 || ends.count > 1 }
+    var longestWalk: TimeInterval { starts.map(\.walk).max() ?? 0 }
+
+    func isLike(_ other: Reaches) -> Bool {
+        guard ends == other.ends else { return false }
+        guard let from, let there = other.from else { return starts == other.starts }
+        return from.metres(to: there) < Self.moved
+    }
+
+    func covers(_ option: Option) -> Bool {
+        starts.contains { $0.station == option.legs[0].origin.id } && ends.contains { $0.station == option.legs[option.legs.count - 1].destination.id }
+    }
+
+    /// Those that leave the door later or get there sooner than every one of the Trip's `own`, by enough to matter.
+    func betterThan(_ own: [Option], among found: [Option], realtime: Realtime?) -> [Option] {
+        guard let first = found.first, let last = found.last else { return [] }
+        let hours = first.departure.addingTimeInterval(-3_600)...last.departure.addingTimeInterval(3_600)
+        // A canceled Train is no reason to leave out another way there.
+        let rivals = own.filter { hours.contains($0.departure) && !Outlook($0, realtime: realtime).isCanceled }.compactMap(doorToDoor)
+        let usual = Set(own.map(\.id))
+        return found.filter { option in
+            guard !usual.contains(option.id), let mine = doorToDoor(option) else { return false }
+            return !rivals.contains { its in
+                max(0, mine.leave.timeIntervalSince(its.leave)) + max(0, its.arrive.timeIntervalSince(mine.arrive)) < Self.worthAnotherStation
+            }
+        }
+    }
+
+    private func doorToDoor(_ option: Option) -> (leave: Date, arrive: Date)? {
+        guard let start = starts.first(where: { $0.station == option.legs[0].origin.id }),
+              let end = ends.first(where: { $0.station == option.legs[option.legs.count - 1].destination.id }) else { return nil }
+        return (option.departure.addingTimeInterval(-start.walk), option.arrival.addingTimeInterval(end.walk))
+    }
+}
+
+extension Schedule {
+    /// A few of each System's, as the nearest subway Station says little about the railroad.
+    private static let mostAround = 5
+
+    /// The Stations you could walk to from `coordinate`, nearest first.
+    func stations(around coordinate: Coordinate) -> [Reach] {
+        let near = stations
+            .map { (system: $0.system, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
+            .filter { $0.reach.walk <= Walk.longest }
+            .sorted { ($0.reach.walk, $0.reach.station) < ($1.reach.walk, $1.reach.station) }
+        return System.allCases.flatMap { system in near.filter { $0.system == system }.prefix(Self.mostAround).map(\.reach) }
+    }
+}
+
+extension CommuteState {
+    /// A Station you picked is the only one. Around a Place, or where you are, it's every one in reach.
+    func reach(of trip: Trip, at time: Date) -> Reaches {
+        func around(_ station: Station.ID, isPicked: Bool) -> (reaches: [Schedule.Reach], from: Coordinate?) {
+            let own = places.end(atOwn: station)
+            guard !isPicked else { return ([Schedule.Reach(station: station)], nil) }
+            if let own { return (with(Schedule.Reach(station: station, walk: own.walk.duration), schedule.stations(around: own.coordinate)), nil) }
+            guard station == trip.origin, let position = position(at: time), let start = schedule.station(station) else { return ([Schedule.Reach(station: station)], nil) }
+            let walk = Walk.estimated(from: position, to: start.coordinate).duration
+            // Too far to walk there, so not somewhere to choose between Stations from.
+            guard walk <= Walk.longest else { return ([Schedule.Reach(station: station)], nil) }
+            return (with(Schedule.Reach(station: station, walk: walk), schedule.stations(around: position)), position)
+        }
+        func with(_ own: Schedule.Reach, _ others: [Schedule.Reach]) -> [Schedule.Reach] { [own] + others.filter { $0.station != own.station } }
+
+        func isPicked(_ spot: Spot?) -> Bool { if case .station = spot { true } else { false } }
+        let start = around(trip.origin, isPicked: isPicked(startPick)), end = around(trip.destination, isPicked: isPicked(destinationPick))
+        // From somewhere that's also near where you're going, you'd walk.
+        let ends = Set(end.reaches.map(\.station))
+        let starts = start.reaches.filter { $0.station == trip.origin || !ends.contains($0.station) }
+        let startStations = Set(starts.map(\.station))
+        return Reaches(starts: starts, ends: end.reaches.filter { $0.station == trip.destination || !startStations.contains($0.station) }, from: start.from)
+    }
+}
+
+extension Places {
+    /// The Place that uses this very Station.
+    fileprivate func end(atOwn station: Station.ID) -> Place? {
+        switch spot(at: station) {
+        case .address(let place): place
+        case .place(let kind): self[kind]
+        case .station: nil
+        }
+    }
+}

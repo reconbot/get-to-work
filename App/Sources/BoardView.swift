@@ -54,6 +54,10 @@ struct BoardView: View {
         // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
             if let station = UserDefaults.standard.string(forKey: "pick") { commute.go(to: .station(station)) }
+            if UserDefaults.standard.bool(forKey: "theater"),
+               let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
+                commute.go(to: .address(theater))
+            }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
             if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
@@ -331,7 +335,7 @@ struct BoardView: View {
         let option = outlook.option
         // The Ride knows the GPS delay too, so the row agrees with the banner.
         let ride = commute.ride.flatMap { $0.option == option ? $0 : nil }
-        let train = TrainRow(outlook: outlook, plan: ride.map { commute.plan($0) } ?? commute.plan(outlook), role: role, now: commute.now, isRiding: ride != nil)
+        let train = TrainRow(outlook: outlook, plan: ride.map { commute.plan($0) } ?? commute.plan(outlook), role: role, now: commute.now, isRiding: ride != nil, namesStart: commute.hasOtherStarts)
         switch role {
         case .selected:
             Button { viewing = option } label: { train }

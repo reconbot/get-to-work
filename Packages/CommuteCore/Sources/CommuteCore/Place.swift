@@ -20,6 +20,9 @@ public struct Walk: Sendable, Hashable, Codable {
         Walk(duration: place.metres(to: station) * 1.3 / 1.35, path: [place, station], isMeasured: false)
     }
 
+    /// Further than this, a Station isn't one to walk to unless you said so.
+    static let longest: TimeInterval = 1_800
+
     /// Rounded up, so it never promises a shorter walk.
     public var minutes: Int { Int((duration / 60).rounded(.up)) }
 }
@@ -40,6 +43,13 @@ public struct Place: Sendable, Hashable, Codable {
         self.station = station.id
         walk = .estimated(from: coordinate, to: station.coordinate)
     }
+
+    /// The same Place with another Station, if that's near enough to walk to.
+    func using(_ other: Station) -> Place? {
+        if other.id == station { return self }
+        let place = Place(name: name, address: address, coordinate: coordinate, station: other)
+        return place.walk.duration <= Walk.longest ? place : nil
+    }
 }
 
 /// Where you live and work, and how early you like to be on the platform.
@@ -53,6 +63,8 @@ public struct Places: Sendable, Hashable, Codable {
     public var saved: [Spot] = []
     /// The addresses the Trip on screen, or your Ride, is from and to. They're for now, so they aren't kept.
     public internal(set) var picked: [Place] = []
+    /// The Stations you picked as such. You're going no further, even if home is a walk away.
+    var pickedStations: Set<Station.ID> = []
 
     public enum Kind: String, Sendable, Codable, CaseIterable, Identifiable {
         case home, work
@@ -79,7 +91,7 @@ public struct Places: Sendable, Hashable, Codable {
     /// Without what's only for now.
     public var kept: Places {
         var kept = self
-        kept.picked = []
+        (kept.picked, kept.pickedStations) = ([], [])
         return kept
     }
 

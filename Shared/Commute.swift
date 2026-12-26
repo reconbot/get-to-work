@@ -21,6 +21,8 @@ final class Commute {
     private(set) var nearby: Ride?
     private(set) var earlier: [Outlook] = []
     private(set) var upcoming: [Outlook] = []
+    /// Each Train has to say which Station it leaves from.
+    private(set) var hasOtherStarts = false
     private(set) var selected: Option?
     private(set) var plannedStart: Date?
     private(set) var isPlanningTomorrow = false
@@ -172,6 +174,7 @@ final class Commute {
         set(\.nearby, state.nearby)
         set(\.earlier, state.earlier)
         set(\.upcoming, state.upcoming)
+        set(\.hasOtherStarts, state.hasOtherStarts)
         set(\.selected, state.selected)
         set(\.plannedStart, state.plannedStart)
         set(\.isPlanningTomorrow, state.isPlanningTomorrow)
@@ -187,12 +190,12 @@ final class Commute {
     private func runSearch() {
         guard let wanted = state.search, wanted != search else { return }
         // Asked for again every minute until it's done, for a window a minute later.
-        if let search, search.trip == wanted.trip, abs(search.window.lowerBound.timeIntervalSince(wanted.window.lowerBound)) < 600 { return }
+        if let search, search.isLike(wanted), abs(search.window.lowerBound.timeIntervalSince(wanted.window.lowerBound)) < 600 { return }
         search = wanted
         let schedule = schedule
         Task {
             let started = ContinuousClock.now
-            let options = await Task.detached(priority: .userInitiated) { schedule.options(for: wanted.trip, leaving: wanted.window) }.value
+            let options = await Task.detached(priority: .userInitiated) { wanted.options(in: schedule) }.value
             Debug.note("feed", "\(options.count) trips found in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
             if search == wanted { search = nil }
             change { $0.found(options, for: wanted, at: .now) }

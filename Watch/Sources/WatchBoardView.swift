@@ -76,7 +76,7 @@ struct WatchBoardView: View {
             }
             ForEach(day.outlooks) { outlook in
                 Button { viewing = outlook.option } label: {
-                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next))
+                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next), namesStart: commute.hasOtherStarts)
                 }
                 .accessibilityHint("Shows the journey")
             }

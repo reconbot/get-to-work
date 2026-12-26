@@ -34,9 +34,23 @@ public struct CommuteState: Sendable {
     /// Options that take too long to find for the main actor. Run it elsewhere, then call `found`.
     public struct Search: Sendable, Equatable {
         public let trip: Trip
+        /// Every Station to walk to or from, with the Trip's own among them.
+        public let reach: Reaches
         public let window: ClosedRange<Date>
         /// Counts the Schedules received, so an answer from an older one is told apart.
         fileprivate let edition: Int
+
+        /// Its answer does for `other` too, but perhaps for other times.
+        public func isLike(_ other: Search) -> Bool {
+            trip == other.trip && edition == other.edition && reach.isLike(other.reach)
+        }
+
+        public func options(in schedule: Schedule) -> [Option] {
+            guard reach.hasChoice else { return schedule.options(for: trip, leaving: window) }
+            // Its window is for when you set out.
+            let setOut = window.lowerBound.addingTimeInterval(-reach.longestWalk)...window.upperBound
+            return schedule.connections(from: reach.starts, to: reach.ends, leaving: setOut).filter { window.contains($0.departure) }
+        }
     }
 
     /// The Search the list is waiting for, if any. Until it's done, the list shows what the last one found.
@@ -316,8 +330,12 @@ public struct CommuteState: Sendable {
         let picks = [destinationPick, startPick].compactMap(\.self)
         let addresses = picks.compactMap { if case .address(let place) = $0 { place } else { nil } }
         let stations = Set(picks.compactMap(places.station))
-        let ridden = Set([ride?.option.legs.first?.origin.id, ride?.option.legs.last?.destination.id].compactMap(\.self))
-        places.picked = addresses + places.picked.filter { ridden.contains($0.station) && !stations.contains($0.station) }
+        let ridden = [ride?.option.legs.first?.origin, ride?.option.legs.last?.destination].compactMap(\.self)
+        places.picked = addresses + places.picked.filter { old in
+            ridden.contains { old.using($0) != nil } && !stations.contains(old.station) && !addresses.contains { $0.isSameAddress(as: old) }
+        }
+        places.pickedStations = Set(picks.compactMap { if case .station(let id) = $0 { id } else { nil } })
+            .union(places.pickedStations.intersection(ridden.map(\.id)))
     }
 
     /// Apple Maps has timed the Walk to an address you picked.
@@ -392,6 +410,8 @@ public struct CommuteState: Sendable {
     /// What you picked gives way to a Trip that's another.
     private mutating func showTrip(of option: Option, at time: Date) {
         let ends = TripEnds(from: option.legs[0].origin.id, to: option.legs[option.legs.count - 1].destination.id)
+        // It's already one of those for the Trip on screen.
+        if trip.map({ reach(of: $0, at: time) })?.covers(option) == true { return }
         if ends != self.ends { (destinationPick, startPick) = (nil, nil) }
         keepPicked()
         show(ends, at: time)
@@ -411,7 +431,7 @@ public struct CommuteState: Sendable {
         var listed: [Option] = []
         search = nil
         if let trip {
-            listed = options(for: trip, leaving: plannedStart.map { Schedule.listing(from: $0, for: trip) } ?? Schedule.listingWithLate(from: now, for: trip))
+            listed = options(for: trip, at: time)
         }
         if let asOf = realtime?.asOf, now.timeIntervalSince(asOf) > Realtime.lifetime { realtime = nil }
         let position = position(at: time)
@@ -423,19 +443,26 @@ public struct CommuteState: Sendable {
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
     }
 
-    /// A Search covers an hour more than the list, so it's repeated hourly rather than every minute.
-    private mutating func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
-        guard trip.needsConnections else { return schedule.options(for: trip, leaving: window) }
+    /// The Trip's own Trains are there at once, for days ahead. What other Stations nearby offer for the next
+    /// hours joins them when a Search has found it. A Trip that needs connections has only the Search.
+    private mutating func options(for trip: Trip, at time: Date) -> [Option] {
+        let reach = reach(of: trip, at: time)
+        let own = trip.needsConnections ? [] : schedule.options(for: trip, leaving: plannedStart.map { Schedule.listing(from: $0, for: trip) } ?? Schedule.listingWithLate(from: now, for: trip))
+        guard trip.needsConnections || reach.hasChoice else { return own }
+        let window = (plannedStart ?? now.addingTimeInterval(-1_800))...(plannedStart ?? now).addingTimeInterval(Schedule.searchedAhead)
+        // It covers an hour more than the list, so it's repeated hourly rather than every minute.
+        let wanted = Search(trip: trip, reach: reach, window: window.lowerBound...window.upperBound.addingTimeInterval(3_600), edition: edition)
         let last = searched?.search
-        if last?.trip != trip || last?.edition != edition || last?.window.contains(window.lowerBound) != true || last?.window.contains(window.upperBound) != true {
-            search = Search(trip: trip, window: window.lowerBound...window.upperBound.addingTimeInterval(3_600), edition: edition)
-        }
-        return last?.trip == trip ? searched!.options.filter { window.contains($0.departure) } : []
+        if last?.isLike(wanted) != true || last?.window.contains(window.lowerBound) != true || last?.window.contains(window.upperBound) != true { search = wanted }
+        guard let searched, searched.search.trip == trip, searched.search.reach.ends == reach.ends else { return own }
+        let found = searched.options.filter { window.contains($0.departure) }
+        guard !trip.needsConnections else { return found }
+        return (own + searched.search.reach.betterThan(own, among: found, realtime: realtime)).sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
     }
 
     /// Passes over the answer to a Search it's no longer waiting for.
     public mutating func found(_ options: [Option], for done: Search, at time: Date) {
-        guard let search, done.trip == search.trip, done.edition == search.edition else { return }
+        guard let search, done.isLike(search) else { return }
         searched = (done, options)
         refresh(at: time)
     }
@@ -450,8 +477,14 @@ public struct CommuteState: Sendable {
         if outlook.hasLeft(at: now) { return true }
         // One you picked stays, as you may know better.
         guard plannedStart == nil, outlook.option != selected, outlook.option != ride?.option else { return false }
-        return outlook.isOutOfReach(from: position, places: places, at: now)
+        if outlook.isOutOfReach(from: position, places: places, at: now) { return true }
+        // Of several Stations around you, the nearest may not be the one it leaves from.
+        guard let position, let walk = searched?.search.reach.from.map({ _ in Walk.estimated(from: position, to: outlook.option.legs[0].origin.coordinate) }) else { return false }
+        return outlook.option.legs[0].origin.id != trip?.origin && outlook.departure.timeIntervalSince(now) < walk.duration
     }
+
+    /// Not every Train listed leaves from the Trip's own Station, so each has to say where from.
+    public var hasOtherStarts: Bool { upcoming.contains { $0.option.legs[0].origin.id != trip?.origin } }
 }
 
 extension Ride {
