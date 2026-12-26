@@ -71,7 +71,7 @@ On the Ride's Train, going by where you are and how you're moving. You can Follo
 _Avoid_: Riding, on board
 
 **Next step**:
-The one thing to do next on your Journey, and when: leave, board, get off or walk. The Watch leads with it.
+The one thing to do next on your Journey, and when: leave, board, get off or walk, or pick another Train once yours is canceled. The Watch leads with it.
 _Avoid_: Stage, status, progress
 
 **Nearby**:

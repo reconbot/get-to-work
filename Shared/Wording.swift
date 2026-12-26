@@ -1,51 +1,11 @@
 import CommuteCore
-import SwiftUI
-
-extension Date {
-    /// "5:48 PM", in the railroad's time zone wherever the phone is.
-    var clock: String {
-        var style = Date.FormatStyle(date: .omitted, time: .shortened)
-        style.timeZone = Schedule.timeZone
-        return formatted(style)
-    }
-
-    /// "Tomorrow, Dec 24", or "Friday, Dec 25" further off.
-    func day(from now: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = Schedule.timeZone
-        var style = Date.FormatStyle().month(.abbreviated).day()
-        style.timeZone = Schedule.timeZone
-        var weekday = Date.FormatStyle().weekday(.wide)
-        weekday.timeZone = Schedule.timeZone
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: self)).day
-        let name = switch days {
-        case 0: "Today"
-        case 1: "Tomorrow"
-        default: formatted(weekday)
-        }
-        return "\(name), \(formatted(style))"
-    }
-
-    /// Whole minutes from `now`, both as a clock shows them.
-    func minutes(from now: Date) -> Int {
-        Int((timeIntervalSince1970 / 60).rounded(.down) - (now.timeIntervalSince1970 / 60).rounded(.down))
-    }
-
-    func countdown(from now: Date) -> String {
-        switch minutes(from: now) {
-        case ..<0: "Departed"
-        case 0: "now"
-        case let minutes where minutes < 60: "in \(minutes) min"
-        case let minutes where minutes < 1_440: "in \(minutes / 60) hr \(minutes % 60) min"
-        case let minutes: "in \(minutes / 1_440) d \(minutes % 1_440 / 60) hr"
-        }
-    }
-}
+import Foundation
 
 extension Commute {
     /// "Home at 5:58 PM", counting the Walk at the end. A Station's name when it isn't home or work.
     func arrivalLine(_ ride: Ride) -> String {
-        let journey = journey(ride)
+        let journey = journey(ride), words = nextStep(ride)
+        if words.needsAnotherTrain { return words.title }
         if let finish = journey.finish { return "\(finish.kind.name) at \(journey.arrival.clock)" }
         let destination = ride.option.legs[ride.option.legs.count - 1].destination
         return "\(destination.name) at \(journey.arrival.clock)"
@@ -69,56 +29,7 @@ extension Commute {
     }
 
     func nextStep(_ ride: Ride) -> NextStepWords {
-        NextStepWords(ride, journey: journey(ride), realtime: realtime, presence: presence(on: ride), at: now)
-    }
-
-    /// What to do now.
-    func progressLine(_ ride: Ride) -> String {
-        let journey = journey(ride)
-        switch journey.stage(at: now) {
-        case .beforeLeaving:
-            if let start = journey.start, let leaveBy = journey.leaveBy {
-                return "Leave \(start.kind.rawValue) by \(leaveBy.clock), \(leaveBy.countdown(from: now))"
-            }
-        case .walkingToTrain:
-            return "Walk to \(ride.option.legs[0].origin.name). \(waitingLine(Outlook(ride.option, realtime: realtime)))"
-        case .walkingFromTrain:
-            if presence(on: ride) != .elsewhere, let finish = journey.finish { return "\(finish.place.walk.line) to \(finish.kind.rawValue)" }
-        case .onTrain, .arrived: break
-        }
-        return trainLine(ride)
-    }
-
-    private func trainLine(_ ride: Ride) -> String {
-        switch ride.progress(at: now) {
-        case .waiting: waitingLine(Outlook(ride.option, realtime: realtime))
-        case .riding(_, let next, _) where presence(on: ride) == .elsewhere: "You're not on this train. Its next stop is \(next.name)"
-        case .riding(_, let next, let stopsLeft):
-            stopsLeft == 1 ? "Get off at the next stop, \(next.name)" : "\(stopsLeft) stops left, next is \(next.name)"
-        case .changing(let station, let leg):
-            "Change at \(station.name) to the \(ride.option.legs[leg].departure.clock) to \(ride.option.legs[leg].headsign)"
-        case .arrived: "Arrived"
-        }
-    }
-
-    private func waitingLine(_ outlook: Outlook) -> String {
-        let leaves = "Leaves \(outlook.option.legs[0].origin.name) \(outlook.departure.countdown(from: now))"
-        guard case .posted(let track) = outlook.legs[0].track else { return leaves }
-        return "\(leaves), track \(track)"
-    }
-
-    /// How far to trust the arrival, and what it's based on.
-    func delayLine(_ ride: Ride) -> String {
-        if Outlook(ride.option, realtime: realtime).isCanceled { return "This train is canceled" }
-        if ride.mayMissChange { return "Running late: you may miss your change" }
-        guard let delay = ride.delay(at: now) else { return "Scheduled time" }
-        let minutes = Int((delay.seconds / 60).rounded())
-        let when = "\(delay.source == .position ? "by GPS at" : "as of") \(delay.measuredAt.clock)"
-        return switch minutes {
-        case ..<(-1): "About \(-minutes) min early, \(when)"
-        case 2...: "About \(minutes) min late, \(when)"
-        default: "On time, \(when)"
-        }
+        NextStepWords(ride, realtime: realtime, places: places, presence: presence(on: ride), at: now)
     }
 
     private var freshness: Freshness { Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now) }
@@ -230,18 +141,12 @@ extension JourneyAlert {
 }
 
 extension Places.Kind {
-    var name: String { self == .home ? "Home" : "Work" }
     var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
 }
 
 /// "Harlem line", or "Harlem line, change at Stamford".
 func lineName(_ line: String, change: Station?) -> String {
     "\(line) line" + (change.map { ", change at \($0.name)" } ?? "")
-}
-
-extension Walk {
-    /// "8 min walk", or "About 9 min walk" when it's only a guess.
-    var line: String { "\(isMeasured ? "" : "About ")\(minutes) min walk" }
 }
 
 extension Outlook {
@@ -256,19 +161,6 @@ extension Outlook {
         }
     }
 
-    var statusColor: Color {
-        if isCanceled { return .red }
-        return minutesLate > 0 ? .orange : .green
-    }
-
-    var trackLine: String? {
-        if option.legs[0].isBus { return nil }
-        return switch legs[0].track {
-        case .posted(let track): "Track \(track)"
-        case .planned(let track): "Planned track \(track)"
-        case nil: nil
-        }
-    }
-
-    var hasPostedTrack: Bool { if case .posted = legs[0].track { true } else { false } }
+    /// "Track 16", or "Planned track 16" until it's posted.
+    var trackLine: String? { trackWords(leg: 0).map { $0.prefix(1).uppercased() + $0.dropFirst() } }
 }

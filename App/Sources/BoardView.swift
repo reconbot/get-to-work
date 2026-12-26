@@ -274,13 +274,14 @@ struct BoardView: View {
     }
 
     private func banner(_ ride: Ride) -> some View {
-        Button { viewing = ride.option } label: {
+        let words = commute.nextStep(ride)
+        return Button { viewing = ride.option } label: {
             HStack(spacing: 14) {
                 StopMark(kind: .train, line: ride.option.legs[0].line).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(commute.arrivalLine(ride)).font(.helvetica(20, bold: true))
-                    Text(commute.progressLine(ride)).font(.helvetica(15))
-                    Text(commute.delayLine(ride)).font(.helvetica(13)).foregroundStyle(palette.faint)
+                    Text(words.sentence).font(.helvetica(15))
+                    DelayLabel(words: words, size: 13)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -306,5 +307,18 @@ struct WarningLabel: View {
             .font(.helvetica(15, bold: true))
             .foregroundStyle(palette.warning)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How late the Train is, or in the warning color what's wrong with it.
+struct DelayLabel: View {
+    let words: NextStepWords
+    let size: CGFloat
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(words.delay)
+            .font(.helvetica(size, bold: words.isTrainInTrouble))
+            .foregroundStyle(words.isTrainInTrouble ? palette.hurry : palette.faint)
     }
 }

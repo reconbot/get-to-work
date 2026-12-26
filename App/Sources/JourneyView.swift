@@ -20,6 +20,8 @@ struct JourneyView: View {
     private static let passedID = "passed"
 
     private var journey: Journey { commute.journey(ride) }
+    /// Nil when there's no Train to leave for.
+    private var start: Journey.End? { commute.nextStep(ride).needsAnotherTrain ? nil : journey.start }
     private var isFollowing: Bool { commute.ride?.option == ride.option }
     private var isElsewhere: Bool { commute.presence(on: ride) == .elsewhere }
 
@@ -93,23 +95,23 @@ struct JourneyView: View {
     }
 
     private var summary: some View {
-        Button { isOpen.toggle() } label: {
+        let words = commute.nextStep(ride)
+        return Button { isOpen.toggle() } label: {
             VStack(alignment: .leading, spacing: 10) {
                 Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity)
                 HStack(spacing: 10) {
                     StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(currentLeg.departure.time) to \(currentLeg.headsign)").font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(commute.delayLine(ride))
-                            .font(.helvetica(14, bold: ride.mayMissChange))
-                            .foregroundStyle(ride.mayMissChange ? palette.hurry : palette.faint)
+                        DelayLabel(words: words, size: 14)
                     }
                     Spacer(minLength: 0)
                     // Keeps the space that the real one is drawn over.
                     JourneyButtonLabel(kind: isFollowing ? .end : .follow, font: Self.buttonFont).frame(height: 0).hidden()
                 }
+                if words.needsAnotherTrain { Text(words.title).font(.helvetica(28, bold: true)) }
                 HStack(alignment: .top, spacing: 16) {
-                    ForEach(times, id: \.name) { time in
+                    ForEach(words.times, id: \.name) { time in
                         VStack(alignment: .leading, spacing: 0) {
                             Text(time.name).font(.helvetica(15, bold: true))
                             Text(time.date.time, tightenedBy: 1.5).font(.helvetica(44, bold: true))
@@ -157,41 +159,6 @@ struct JourneyView: View {
         }
     }
 
-    private struct JourneyTime {
-        let name: String
-        let date: Date
-        let detail: String
-    }
-
-    /// The next thing to do, and the end of the Journey.
-    private var times: [JourneyTime] {
-        let step = NextStep(ride, journey: journey, at: commute.now), legs = ride.option.legs
-        let countdown = step.date.countdown(from: commute.now), last = legs[legs.count - 1].destination.name
-        let end = if let finish = journey.finish {
-            JourneyTime(name: finish.kind.name, date: journey.arrival, detail: "\(last) \(journey.trainArrival.time)")
-        } else {
-            JourneyTime(name: last, date: journey.trainArrival, detail: journey.trainArrival.countdown(from: commute.now))
-        }
-        switch step.kind {
-        case .leave(let start): return [JourneyTime(name: "Leave \(start.rawValue)", date: step.date, detail: countdown), end]
-        case .board(let leg): return [JourneyTime(name: leg > 0 ? "Next train leaves" : legs[0].isBus ? "Bus leaves" : "Train leaves", date: step.date, detail: countdown), end]
-        case .getOff(let leg, let isNext):
-            let isLast = leg == legs.count - 1
-            guard case .riding(_, let next, let stopsLeft) = ride.progress(at: commute.now) else { return [end] }
-            let name = isNext && !isElsewhere ? (isLast ? "Get off next" : "Change next") : legs[leg].destination.name
-            let first = JourneyTime(name: name, date: step.date, detail: isNext ? countdown : "\(countdown), \(stopsLeft) stations")
-            // Someone else's Train doesn't end with your Walk.
-            if isElsewhere { return isNext ? [first] : [first, JourneyTime(name: "Next station", date: nextArrival ?? step.date, detail: next.name)] }
-            if isLast, let finish = journey.finish {
-                return [first, JourneyTime(name: finish.kind.name, date: journey.arrival, detail: finish.place.walk.line)]
-            }
-            return isLast ? [first] : [first, end]
-        case .walk, .arrived: return [isElsewhere ? JourneyTime(name: last, date: journey.trainArrival, detail: "Arrived") : end]
-        }
-    }
-
-    private var nextArrival: Date? { ride.stops(at: commute.now).first { !$0.isPassed }?.time }
-
     /// The Journey as one line: dotted on foot, and each Train's own color. Long runs of Stations fold
     /// into a row, which opens and closes them.
     private var steps: some View {
@@ -201,7 +168,7 @@ struct JourneyView: View {
         return ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    if passed.isEmpty, let start = journey.start, let leaveBy = journey.leaveBy {
+                    if passed.isEmpty, let start, let leaveBy = journey.leaveBy {
                         LineRow(mark: StopMark(kind: .place(start.kind)), above: .none, below: .walk) {
                             entry("Leave \(start.kind.rawValue) by", leaveBy, isMain: true)
                         }
@@ -293,7 +260,7 @@ struct JourneyView: View {
 
     @ViewBuilder private func station(_ row: StationRow, isFirst: Bool) -> some View {
         let first = row.stops[0], last = row.stops[row.stops.count - 1]
-        let isWalkedTo = isFirst && !row.isPassed && journey.start != nil
+        let isWalkedTo = isFirst && !row.isPassed && start != nil
         let above: LineTrack = isWalkedTo ? .walk : isFirst ? .none : .line(color(first))
         let below: LineTrack = last.kind != .alight ? .line(color(last)) : journey.finish == nil || isElsewhere ? .none : .walk
         if row.stops.count > 1 {
@@ -332,12 +299,7 @@ struct JourneyView: View {
 
     private func train(_ index: Int) -> some View {
         let leg = ride.option.legs[index]
-        let track: String? = switch Outlook(ride.option, realtime: commute.realtime).legs[index].track {
-        case _ where leg.isBus: nil
-        case .posted(let track): "track \(track)"
-        case .planned(let track): "planned track \(track)"
-        case nil: nil
-        }
+        let track = Outlook(ride.option, realtime: commute.realtime).trackWords(leg: index)
         let name = leg.isBus ? "Bus to \(leg.headsign)" : "Train \(leg.train) to \(leg.headsign)"
         let line = [name, track, leg.isPeak ? "peak" : "off-peak"].compactMap { $0 }.joined(separator: ", ")
         return LineRow(above: .line(palette.line(leg.line)), below: .line(palette.line(leg.line))) {

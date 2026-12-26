@@ -18,7 +18,7 @@ struct RideBoard {
 
     init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
         let journey = Journey(ride, realtime: realtime, places: places), delay = ride.delay(at: now)
-        words = NextStepWords(ride, journey: journey, realtime: realtime, presence: presence, at: now)
+        words = NextStepWords(ride, realtime: realtime, places: places, presence: presence, at: now)
         let minutes = Int(((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
         title = words.warning ?? (minutes > 1 ? "\(minutes) min late" : "\(leg.departure.time) to \(leg.headsign)")
         isWarning = words.warning != nil || minutes > 1
@@ -26,11 +26,12 @@ struct RideBoard {
         line = leg.line
         fraction = ride.fraction(at: now)
         stationCount = ride.stops(at: now).count
-        arrival = journey.trainArrival.time
+        arrival = words.needsAnotherTrain ? "" : journey.trainArrival.time
     }
 
     var spoken: String {
-        [title, "\(words.title) \(words.big)\(words.unit.isEmpty ? "" : words.big == "1" ? " minute" : " minutes")", words.detail, freshness].compactMap(\.self).joined(separator: ". ")
+        if words.needsAnotherTrain { return [title, words.title, words.detail].joined(separator: ". ") }
+        return [title, "\(words.title) \(words.big)\(words.unit.isEmpty ? "" : words.big == "1" ? " minute" : " minutes")", words.detail, freshness].compactMap(\.self).joined(separator: ". ")
     }
 }
 

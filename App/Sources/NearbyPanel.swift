@@ -8,7 +8,7 @@ struct NearbyPanel: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let journey = commute.journey(ride)
+        let journey = commute.journey(ride), words = commute.nextStep(ride)
         let last = ride.option.legs[ride.option.legs.count - 1].destination
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -24,12 +24,12 @@ struct NearbyPanel: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            Text(commute.delayLine(ride)).font(.helvetica(14)).foregroundStyle(palette.faint)
+            DelayLabel(words: words, size: 14)
             RideStrip(stops: ride.stops(at: commute.now), lines: ride.option.legs.map(\.line))
                 .frame(height: 56)
                 .padding(.horizontal, -16)
                 .accessibilityHidden(true)
-            Text(commute.progressLine(ride)).font(.helvetica(15))
+            Text(words.sentence).font(.helvetica(15))
         }
         .foregroundStyle(palette.text)
         .padding(16)

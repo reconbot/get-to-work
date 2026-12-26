@@ -119,21 +119,9 @@ struct Board {
     }
 }
 
-extension Date {
-    /// "5:48", in the railroad's time zone. AM and PM would crowd a widget, and FormatStyle without
-    /// them writes "05:48", which reads as morning.
-    var time: String {
-        let is24Hour = [.zeroToTwentyThree, .oneToTwentyFour].contains(Locale.current.hourCycle)
-        let calendar = Calendar(identifier: .gregorian)
-        return formatted(is24Hour
-            ? Date.VerbatimFormatStyle(format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-                                       timeZone: Schedule.timeZone, calendar: calendar)
-            : Date.VerbatimFormatStyle(format: "\(hour: .defaultDigits(clock: .twelveHour, hourCycle: .oneBased)):\(minute: .twoDigits)",
-                                       timeZone: Schedule.timeZone, calendar: calendar))
-    }
-
+private extension Date {
     /// Not for the last Trains of the evening, which are tonight's to anyone catching one.
-    fileprivate func isTomorrow(from now: Date) -> Bool {
+    func isTomorrow(from now: Date) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Schedule.timeZone
         return !calendar.isDate(self, inSameDayAs: now) && timeIntervalSince(now) > 10_800

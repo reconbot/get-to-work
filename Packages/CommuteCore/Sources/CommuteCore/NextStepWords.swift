@@ -1,0 +1,163 @@
+import Foundation
+
+/// A Ride's next step in words, for every screen that shows a Ride: the iPhone, the Watch and the widget.
+public struct NextStepWords: Sendable, Hashable {
+    /// What the number is: "To Grand Central", "Leave home in".
+    public let title: String
+    /// Minutes, a time of day when a count would be long, or a cross when there's nothing to wait for.
+    public let big: String
+    public let unit: String
+    /// "Arrives 2:09, work 2:19".
+    public let detail: String
+    /// The step and the end of the Journey, for a screen with room for both. Empty when you need another Train.
+    public let times: [Time]
+    /// All of it in one line: "8 stops left, next is Harlem-125 St".
+    public let sentence: String
+    /// How far to trust the arrival, and what it's based on: "About 4 min late, by GPS at 5:34 PM".
+    public let delay: String
+    /// The Train you're waiting for, or one after it, isn't running.
+    public let needsAnotherTrain: Bool
+    /// The Train is canceled, or late enough to miss the next one. `delay` says which.
+    public let isTrainInTrouble: Bool
+    /// For the ways it can go wrong: trouble with the Train, or one you follow but aren't on.
+    public let warning: String?
+
+    public struct Time: Sendable, Hashable {
+        public let name: String
+        public let date: Date
+        public let detail: String
+    }
+
+    public init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
+        let journey = Journey(ride, realtime: realtime, places: places)
+        let step = NextStep(ride, journey: journey, at: now), outlook = Outlook(ride.option, realtime: realtime)
+        let legs = ride.option.legs, isElsewhere = presence == .elsewhere
+        let minutes = step.date.minutes(from: now), countdown = step.date.countdown(from: now)
+        let count: Int? = (1..<100).contains(minutes) ? minutes : nil
+        /// "Leave home in 5 min", "Leave home at 7:51", or "Leave home" and "Now".
+        func lead(_ words: String) -> String { minutes < 1 ? words : "\(words) \(count == nil ? "at" : "in")" }
+        var number = count.map { ("\($0)", "min") } ?? (minutes < 1 ? "Now" : step.date.time, "")
+        let last = legs[legs.count - 1].destination.name
+        // The last Station's own time, when the end of the Journey is further on.
+        let end = journey.finish.map { "\($0.kind.rawValue)\u{a0}\(journey.arrival.time)" }
+        let endTime = if let finish = journey.finish {
+            Time(name: finish.kind.name, date: journey.arrival, detail: "\(last) \(journey.trainArrival.time)")
+        } else {
+            Time(name: last, date: journey.trainArrival, detail: journey.trainArrival.countdown(from: now))
+        }
+        let trouble = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "You may miss your change" : nil
+        isTrainInTrouble = trouble != nil
+        delay = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "Running late: you may miss your change" : ride.delayWords(at: now)
+        var warning = trouble
+        let waitingFor: Int? = switch step.kind {
+        case .leave: 0
+        case .board(let leg): leg
+        case .getOff, .walk, .arrived: nil
+        }
+        let canceled = waitingFor.flatMap { outlook.legs[$0...].firstIndex(where: \.isCanceled) }.map { legs[$0] }
+        needsAnotherTrain = canceled != nil
+
+        switch step.kind {
+        case _ where canceled != nil:
+            title = "Pick another train"
+            number = ("✕", "")
+            detail = canceled.map { "The \($0.departure.time) to \($0.headsign)" } ?? ""
+            times = []
+            sentence = detail
+        case .leave(let start):
+            title = lead("Leave \(start.rawValue)")
+            detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(journey.trainArrival.time)")"
+            times = [Time(name: "Leave \(start.rawValue)", date: step.date, detail: countdown), endTime]
+            sentence = "Leave \(start.rawValue) by \(step.date.clock), \(countdown)"
+        case .board(let leg):
+            let origin = legs[leg].origin.name, track = outlook.trackWords(leg: leg)
+            title = lead(leg > 0 ? "Next train" : legs[leg].isBus ? "Bus leaves" : "Train leaves")
+            detail = (["The \(step.date.time) from \(origin)", track].compactMap(\.self)).joined(separator: ", ")
+            times = [Time(name: leg > 0 ? "Next train leaves" : legs[leg].isBus ? "Bus leaves" : "Train leaves", date: step.date, detail: countdown), endTime]
+            if leg > 0 {
+                sentence = "Change at \(origin) to the \(legs[leg].departure.clock) to \(legs[leg].headsign)"
+            } else {
+                var leaves = "Leaves \(origin) \(countdown)"
+                if case .posted(let name) = outlook.legs[0].track { leaves += ", track \(name)" }
+                // Past the Leave-by time, if you've a Walk at all.
+                sentence = journey.start != nil && now < journey.departure ? "Walk to \(origin). \(leaves)" : leaves
+            }
+        case .getOff(let leg, let isNext):
+            let station = legs[leg].destination.name, isLast = leg == legs.count - 1
+            let ahead = ride.stops(at: now).filter { $0.leg == leg && !$0.isPassed }, next = ahead.first
+            let nextName = next?.station.name ?? station
+            let first = Time(name: isNext && !isElsewhere ? (isLast ? "Get off next" : "Change next") : station,
+                             date: step.date, detail: isNext ? countdown : "\(countdown), \(ahead.count) stations")
+            if isElsewhere {
+                title = lead("Gets to \(station)")
+                detail = "Arrives \(step.date.time)"
+                warning = warning ?? "You're not on this train"
+                // Someone else's Train doesn't end with your Walk.
+                times = isNext ? [first] : [first, Time(name: "Next station", date: next?.time ?? step.date, detail: nextName)]
+                sentence = "You're not on this train. Its next stop is \(nextName)"
+            } else {
+                title = isNext ? (isLast ? "Get off next" : "Change next") : "To \(station)"
+                detail = (["\(isNext ? station : "Arrives") \(step.date.time)", isLast ? end : nil].compactMap(\.self)).joined(separator: ", ")
+                if isLast {
+                    times = [first] + (journey.finish.map { [Time(name: $0.kind.name, date: journey.arrival, detail: $0.place.walk.line)] } ?? [])
+                } else {
+                    times = [first, endTime]
+                }
+                sentence = isNext ? "Get off at the next stop, \(nextName)" : "\(ahead.count) stops left, next is \(nextName)"
+            }
+        case .walk(let finish) where !isElsewhere:
+            title = "Walk to \(finish.rawValue)"
+            detail = "\(finish.name) at \(step.date.time)"
+            times = [endTime]
+            sentence = journey.finish.map { "\($0.place.walk.line) to \(finish.rawValue)" } ?? "Arrived"
+        case .arrived where !isElsewhere:
+            title = "Arrived at \(journey.finish?.kind.rawValue ?? last)"
+            number = (journey.arrival.time, "")
+            detail = "You're there"
+            times = [endTime]
+            sentence = "Arrived"
+        case .walk, .arrived:
+            title = "Arrived at \(last)"
+            number = (journey.trainArrival.time, "")
+            detail = "The \(legs[0].departure.time) is in"
+            times = [Time(name: last, date: journey.trainArrival, detail: "Arrived")]
+            sentence = "Arrived"
+        }
+        (big, unit) = number
+        self.warning = warning
+    }
+}
+
+private extension Ride {
+    func delayWords(at now: Date) -> String {
+        guard let delay = delay(at: now) else { return "Scheduled time" }
+        let minutes = Int((delay.seconds / 60).rounded())
+        let when = "\(delay.source == .position ? "by GPS at" : "as of") \(delay.measuredAt.clock)"
+        return switch minutes {
+        case ..<(-1): "About \(-minutes) min early, \(when)"
+        case 2...: "About \(minutes) min late, \(when)"
+        default: "On time, \(when)"
+        }
+    }
+}
+
+extension Outlook {
+    /// "track 16" once it's posted, and "planned track 16" until then.
+    public func trackWords(leg: Int) -> String? {
+        if option.legs[leg].isBus { return nil }
+        return switch legs[leg].track {
+        case .posted(let track): "track \(track)"
+        case .planned(let track): "planned track \(track)"
+        case nil: nil
+        }
+    }
+}
+
+extension Places.Kind {
+    public var name: String { self == .home ? "Home" : "Work" }
+}
+
+extension Walk {
+    /// "8 min walk", or "About 9 min walk" when it's only a guess.
+    public var line: String { "\(isMeasured ? "" : "About ")\(minutes) min walk" }
+}

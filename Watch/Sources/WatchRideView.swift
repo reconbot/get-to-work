@@ -62,13 +62,13 @@ struct WatchRideView: View {
             }
             .lineLimit(1)
             Text(words.detail).font(.footnote).lineLimit(2)
-            Text(words.warning ?? commute.delayLine(ride))
+            Text(words.warning ?? words.delay)
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
                 .lineLimit(2)
             // The other warnings are about the Train, and stand in for this.
             if words.warning != nil, commute.presence(on: ride) == .elsewhere {
-                Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
+                Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
             }
             if !isFollowing {
                 Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
@@ -99,7 +99,7 @@ struct WatchRideView: View {
             }
             if case .riding = ride.progress(at: commute.now) {
                 LineRow(mark: StopMark(kind: .train, line: line), above: .line(palette.past), below: .line(palette.line(line))) {
-                    Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).padding(.vertical, 8)
+                    Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).padding(.vertical, 8)
                 }
             }
             ForEach(Array(ahead.enumerated()), id: \.element.id) { index, stop in

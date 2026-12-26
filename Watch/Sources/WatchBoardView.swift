@@ -151,7 +151,7 @@ struct WatchBoardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Nearby: the \(ride.option.departure.time)", systemImage: "location.fill").font(.system(.footnote, weight: .bold))
                 Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
-                Text(commute.delayLine(ride)).font(.footnote).foregroundStyle(palette.faint)
+                Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(palette.faint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)

@@ -10,7 +10,14 @@ struct WidgetGallery: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            if page == 3 {
+            if page == 4 {
+                medium(ride(at: -40, isCanceled: true), .light)
+                small(ride(at: -40, isCanceled: true), .dark)
+                HStack(spacing: 22) {
+                    LockScreenRide(board: ride(at: -40, isCanceled: true)).foregroundStyle(.white).frame(width: 160, height: 72)
+                    LockScreenCount(big: ride(at: -40, isCanceled: true).words.big, caption: ride(at: -40, isCanceled: true).words.unit).foregroundStyle(.white).frame(width: 72, height: 72)
+                }
+            } else if page == 3 {
                 medium(ride(at: -40), .light)
                 medium(ride(at: 12, late: 4), .dark)
                 HStack(spacing: 22) {
@@ -65,11 +72,11 @@ struct WidgetGallery: View {
     }
 
     /// The demo's Ride, some minutes after it leaves.
-    private func ride(at minutes: Double, late: Double = 0, presence: Boarding.Presence? = .aboard) -> RideBoard {
+    private func ride(at minutes: Double, late: Double = 0, presence: Boarding.Presence? = .aboard, isCanceled: Bool = false) -> RideBoard {
         let option = Demo.riding.moment(in: schedule).2!.option
         var ride = Ride(option)
         let now = option.departure.addingTimeInterval(minutes * 60), leg = option.legs[0]
-        let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60, track: leg.track)
+        let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60, track: leg.track, isCanceled: isCanceled)
         let realtime = Realtime(asOf: now.addingTimeInterval(-20), calls: Dictionary(uniqueKeysWithValues: leg.calls.map {
             (Realtime.Key(train: leg.train, station: $0.station.id, scheduled: $0.departure), call)
         }))
