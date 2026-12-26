@@ -30,7 +30,10 @@ extension CommuteState {
         let legs = ride.option.legs, kept = legs[..<trouble.leg], old = legs[trouble.leg]
         guard let option = next(after: old, following: kept.last.map { ride.expected($0.calls[$0.calls.count - 1], leg: trouble.leg - 1).arrival },
                                 to: legs[legs.count - 1].destination.id, instead: legs[trouble.leg...], at: time) else { return nil }
-        var new = Ride(Option(legs: kept + option.legs), keeping: trouble.leg, of: ride)
+        // The way there is still the same.
+        var rest = option.legs
+        rest[0].walk = old.walk
+        var new = Ride(Option(legs: kept + rest), keeping: trouble.leg, of: ride)
         if let realtime { new.update(from: realtime) }
         return (new, Switch(reason: trouble.reason, departure: old.departure, headsign: old.headsign, leg: trouble.leg))
     }
@@ -66,7 +69,7 @@ extension CommuteState {
 
     /// The Option that gets in first, of those that leave after `old` and you can still make.
     private func next(after old: Option.Leg, following arrival: Date?, to destination: Station.ID, instead: ArraySlice<Option.Leg>, at time: Date) -> Option? {
-        let earliest = max(now, arrival?.addingTimeInterval(TimeInterval(Schedule.changeTime)) ?? old.departure, arrival == nil ? old.departure : .distantPast)
+        let earliest = max(now, arrival?.addingTimeInterval(old.walk ?? TimeInterval(Schedule.changeTime)) ?? old.departure, arrival == nil ? old.departure : .distantPast)
         let position = position(at: time)
         let trip = Trip(from: old.origin.id, to: destination)
         // From further back, as one due before then may be running late.
@@ -74,7 +77,7 @@ extension CommuteState {
             .map { Outlook($0, realtime: realtime) }
             .filter { outlook in
                 guard outlook.departure >= earliest, !outlook.hasLeft(at: now), !outlook.isCanceled, !outlook.mayMissChange,
-                      outlook.option.legs != Array(instead) else { return false }
+                      outlook.id != Option(legs: Array(instead)).id else { return false }
                 return arrival != nil || isInTime(outlook, from: position, late: old)
             }
             .min { ($0.arrival, $1.departure) < ($1.arrival, $0.departure) }?.option

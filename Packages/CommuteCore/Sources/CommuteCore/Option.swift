@@ -22,6 +22,8 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
         public let mayLeaveEarly: Bool
         /// Every Station from boarding to getting off, both included.
         public let calls: [Call]
+        /// How long it takes to walk here from the leg before, when that ends at another Station.
+        public var walk: TimeInterval? = nil
 
         public var origin: Station { calls[0].station }
         public var destination: Station { calls[calls.count - 1].station }

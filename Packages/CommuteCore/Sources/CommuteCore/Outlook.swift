@@ -62,7 +62,9 @@ public struct Outlook: Sendable, Hashable, Identifiable {
     public var minutesLate: Int { Int((departure.timeIntervalSince(option.departure) / 60).rounded()) }
 
     /// A Train is due to leave before the one feeding it arrives.
-    public var mayMissChange: Bool { zip(legs, legs.dropFirst()).contains { $0.arrival > $1.departure } }
+    public var mayMissChange: Bool {
+        legs.indices.dropFirst().contains { legs[$0 - 1].arrival.addingTimeInterval(option.legs[$0].walk ?? 0) > legs[$0].departure }
+    }
 
     public func hasLeft(at now: Date) -> Bool {
         legs[0].hasDeparted || Int(departure.timeIntervalSince1970 / 60) < Int(now.timeIntervalSince1970 / 60)
