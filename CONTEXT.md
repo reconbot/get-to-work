@@ -92,7 +92,7 @@ _Avoid_: Location, address
 The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.
 
 **Journey**:
-You getting somewhere, around a time or on demand, until you arrive or end it. Going home and going to work are the two that repeat. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
+You getting somewhere, until you arrive or end it. You start one yourself, or it starts on a schedule, as going to work and going home can. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
 _Avoid_: Commute, trip
 
 **Plan**:
