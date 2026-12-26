@@ -13,11 +13,11 @@ The app saves these on your iPhone, and sends your Watch what it needs, using Ap
 - **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
 - **Your destinations**: the stations, places and addresses you star, with where each is and its station, and the last three stations you picked. An address you go to without starring it isn't saved.
 - **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
-- **Your reminders to leave**: the days you go to work, home and any destination you starred, and when you want to be there by.
+- **Your reminders to leave**: the days you go to work, home and any destination you starred, when you want to be there by, where you leave from, and a day you skip.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app and its widget did, including when they used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 
-**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves your position only if you set home or work with "Use where I am now".
+**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch, and time your alerts and reminders to leave. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves your position only if you set home or work with "Use where I am now".
 
 **Contacts.** If you choose an address from Contacts, Apple's contact picker gives the app only the address you pick. The app can't read the rest of your contacts.
 

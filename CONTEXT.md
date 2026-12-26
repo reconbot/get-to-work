@@ -104,7 +104,7 @@ You getting somewhere, until you arrive or end it. You start one yourself, or yo
 _Avoid_: Commute, trip
 
 **Routine**:
-Where you go each week: to work, home, or any Spot you saved, each with its days and when you want to be there by. It reminds you to leave for the last Train that does it. You set out from where the day's last one took you, or from home. When one is due within two hours, it's where the app guesses you're going. On screen it's "Reminders to leave".
+Where you go each week: to work, home, or any Spot you saved, each with its days and when you want to be there by. It reminds you to leave for the last Train that does it. You set out from where the day's last one took you, or from home, unless you pick another start. In the five hours before, opening the app has it go by where you are. The app mentions the next one, which you can skip for the day, and takes it to be where you're going 45 minutes before you have to leave. On screen it's "Reminders to leave".
 _Avoid_: Schedule, scheduled journey, commute
 
 **Plan**:

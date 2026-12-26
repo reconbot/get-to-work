@@ -38,6 +38,8 @@ final class Commute {
     /// Where you asked to go and to start from. Nil leaves it to the app.
     private(set) var destinationPick: Spot?
     private(set) var startPick: Spot?
+    /// What your Routine has next, while it's near enough to mention.
+    private(set) var due: RoutineJourney?
     /// The last few you picked, newest first.
     private(set) var recentStations = UserDefaults.standard.stringArray(forKey: "recent-stations") ?? []
     #if os(iOS)
@@ -51,6 +53,8 @@ final class Commute {
     /// The coming week's, soonest first.
     private(set) var routineJourneys: [RoutineJourney] = []
     private var routineSearch: Task<Void, Never>?
+    /// Where you were when the app last came to the screen, for when to leave. Never saved.
+    private var whereabouts: Fix?
     #endif
 
     /// The last fetched for each Station, however old.
@@ -185,6 +189,7 @@ final class Commute {
         set(\.isSearching, state.search != nil)
         set(\.destinationPick, state.destinationPick)
         set(\.startPick, state.startPick)
+        set(\.due, state.due)
         runSearch()
     }
 
@@ -362,15 +367,19 @@ final class Commute {
     @discardableResult
     func planRoutine() -> Task<Void, Never> {
         routineSearch?.cancel()
-        let routine = routine, schedule = schedule, places = places, start = isDemo ? now : .now
+        let routine = routine, schedule = schedule, places = places, start = isDemo ? now : .now, whereabouts = whereabouts
         let search = Task {
             // Several changes in a row, as when setting a time, need only the last.
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            let found = await Task.detached(priority: .utility) { routine.journeys(in: schedule, places: places, from: start) }.value
+            let found = await Task.detached(priority: .utility) { routine.journeys(in: schedule, places: places, from: start, at: whereabouts) }.value
             guard !Task.isCancelled else { return }
             routineJourneys = found
-            guard !isDemo else { return }
+            guard !isDemo else {
+                // Only for its own shot, as it can change where the list goes.
+                if UserDefaults.standard.bool(forKey: "due") { change { $0.expect(found, at: start) } }
+                return
+            }
             Debug.note("routine", "\(found.count) journeys this week")
             change { $0.expect(found, at: .now) }
             remindOfRoutine()
@@ -381,6 +390,22 @@ final class Commute {
 
     private func remindOfRoutine() {
         alerts.remind(of: routineJourneys.filter { !$0.isCovered(by: state.choice) })
+    }
+
+    /// You're not going this time, so there's no reminder either.
+    func skip(_ journey: RoutineJourney) {
+        routineJourneys.removeAll { $0.id == journey.id }
+        change { $0.skip(journey, at: isDemo ? now : .now) }
+        // The day's others may start somewhere else now, which this looks for.
+        routine[journey.destination].skip(on: journey.by)
+    }
+
+    /// When to leave depends on where you are. It takes a search, so not for every fix.
+    private func planRoutine(from fix: Fix) {
+        guard !isDemo, fix.accuracy <= 500, (fix.speed ?? 0) < 3, routine.isDueSoon(at: .now) else { return }
+        if let last = whereabouts, last.coordinate.metres(to: fix.coordinate) < 400, fix.time.timeIntervalSince(last.time) < 1_800 { return }
+        whereabouts = fix
+        planRoutine()
     }
     #endif
 
@@ -401,7 +426,10 @@ final class Commute {
     func located(at fix: Fix, isFirst: Bool) {
         #if os(iOS)
         // Not on a Ride, where the way you're going is still the one to show past half way.
-        if ride == nil { sight(fix, isFirst: isFirst) }
+        if ride == nil {
+            sight(fix, isFirst: isFirst)
+            if isFirst { planRoutine(from: fix) }
+        }
         #endif
         let old = state
         change { $0.located(at: fix, isFirst: isFirst, at: .now) }

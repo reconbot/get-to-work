@@ -13,7 +13,7 @@ struct RoutineView: View {
                     .font(.helvetica(34, bold: true))
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 8)
-                Text("For the last train that gets you there in time. If you open the app when it's time to go, your journey has already started.")
+                Text("For the last train that gets you there in time. Open the app in the hours before, and it goes by where you are. When it's time to go, your journey has already started.")
                     .font(.helvetica(15))
                     .foregroundStyle(palette.faint)
                     .padding(.bottom, 20)
@@ -65,6 +65,31 @@ struct RoutineView: View {
         }
     }
 
+    private func from(_ spot: Spot) -> some View {
+        let picked = commute.routine[spot].from
+        let usual = commute.routine.start(to: spot, places: commute.places)
+        return HStack {
+            Text("From").font(.helvetica(17)).accessibilityHidden(true)
+            Spacer(minLength: 8)
+            Menu {
+                Picker("From", selection: $commute.routine[spot].from) {
+                    Text("Wherever I was before").tag(Spot?.none)
+                    ForEach(commute.routineSpots.filter { !$0.isSame(as: spot) }, id: \.self) { Text(commute.words(for: $0).name).tag(Spot?.some($0)) }
+                }
+            } label: {
+                Text((picked ?? usual).map { commute.words(for: $0).name } ?? "Depends on the day")
+                    .font(.helvetica(17))
+                    .foregroundStyle(palette.text)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .background(palette.chip, in: .capsule)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityLabel("From \((picked ?? usual).map { commute.words(for: $0).name } ?? "wherever you were before")")
+        }
+    }
+
     private func visit(_ spot: Spot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             palette.text.opacity(0.15).frame(height: 2).padding(.vertical, 12)
@@ -74,10 +99,19 @@ struct RoutineView: View {
             .frame(minHeight: 44)
             if commute.routine[spot].isOn {
                 days(spot)
+                from(spot)
                 DatePicker(spot.by, selection: $commute.routine[spot].time, displayedComponents: .hourAndMinute)
                     .font(.helvetica(17))
                     // The railroad's clock, wherever the phone is.
                     .environment(\.timeZone, Schedule.timeZone)
+                if commute.routine[spot].isSkipped(on: commute.now) {
+                    HStack {
+                        Text("Skipped today").font(.helvetica(15)).foregroundStyle(palette.faint)
+                        Spacer(minLength: 8)
+                        Button { commute.routine[spot].unskip() } label: { Text("Undo").font(.helvetica(15)).underline().frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect) }
+                            .buttonStyle(.plain)
+                    }
+                }
                 if let next = commute.routineJourneys.first(where: { $0.destination.isSame(as: spot) }) {
                     let train = next.option.legs[0]
                     Text("\(next.leaveBy.day(from: commute.now)): leave \(commute.words(for: next.start).name.asStart(next.start)) by \(next.leaveBy.time) for the \(train.departure.time)")

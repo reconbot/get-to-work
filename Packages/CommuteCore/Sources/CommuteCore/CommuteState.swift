@@ -326,7 +326,7 @@ public struct CommuteState: Sendable {
     /// Time alone can change the guess. It leaves a list you've done something with alone.
     private mutating func guessAgain(at time: Date) {
         let latest = expectedJourney(at: time)
-        guard latest?.id != expected?.id else { return }
+        guard latest != expected else { return }
         expected = latest
         guard followsLocation, !hasPicks, plannedStart == nil, selected == nil, ride == nil, nearby == nil else { return }
         showPicks(at: time)
@@ -384,6 +384,12 @@ public struct CommuteState: Sendable {
         routineJourneys = journeys
         startDueJourney(at: time)
         guessAgain(at: time)
+    }
+
+    /// You're not going this time.
+    public mutating func skip(_ journey: RoutineJourney, at time: Date) {
+        if let destinationPick, destinationPick.isSame(as: journey.destination) { go(to: nil, from: nil, at: time) }
+        expect(routineJourneys.filter { $0.id != journey.id }, at: time)
     }
 
     private mutating func startDueJourney(at time: Date) {
