@@ -37,7 +37,10 @@ struct BoardView: View {
                 }
         }
         // It also ends by itself, a while after you arrive.
-        .onChange(of: commute.ride?.option) { old, new in if new == nil, viewing == old { viewing = nil } }
+        .onChange(of: commute.ride?.option) { old, new in
+            // Ended, or another Train took its place.
+            if viewing == old, new == nil || commute.recentSwitch != nil { viewing = new }
+        }
         .sheet(item: $picking) { end in
             StationPicker(title: end.rawValue, stations: commute.schedule.stations) { pick($0, for: end) }
         }

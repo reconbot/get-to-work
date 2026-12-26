@@ -62,6 +62,7 @@ struct WatchRideView: View {
             }
             .lineLimit(1)
             Text(words.detail).font(.footnote).lineLimit(2)
+            if isFollowing, let change = commute.recentSwitch { Text(change.words).font(.footnote.bold()).lineLimit(2) }
             Text(words.warning ?? words.delay)
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)

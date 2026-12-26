@@ -121,7 +121,7 @@ extension Umbrella {
 }
 
 extension JourneyAlert {
-    func words(for ride: Ride, realtime: Realtime?) -> (title: String, body: String) {
+    func words(for ride: Ride, realtime: Realtime?, places: Places) -> (title: String, body: String) {
         let train = ride.option.legs[leg]
         let name = "\(train.departure.clock) to \(train.headsign)"
         switch kind {
@@ -136,6 +136,21 @@ extension JourneyAlert {
             guard leg + 1 < ride.option.legs.count else { return ("\(train.destination.name) is next", "Get off at \(arrival).") }
             let next = ride.option.legs[leg + 1]
             return ("\(train.destination.name) is next", "Change there at \(arrival) to the \(next.departure.clock) to \(next.headsign).")
+        case .switched(let change):
+            let leaveBy = leg == 0 ? Plan(ride, realtime: realtime, places: places).leaveBy : nil
+            let then = leaveBy.map { $0 > .now ? "Leave by \($0.clock)." : "Go now." } ?? "It leaves \(train.origin.name)."
+            return ("Take the \(name)", "\(change.words). \(then)")
+        }
+    }
+}
+
+extension Switch {
+    /// Why, as a sentence with no full stop.
+    var words: String {
+        switch reason {
+        case .canceled: "The \(departure.clock) is canceled"
+        case .missed: "You can't make the \(departure.clock)"
+        case .missedChange: "Your train gets in too late for the \(departure.clock)"
         }
     }
 }

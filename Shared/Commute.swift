@@ -15,6 +15,8 @@ final class Commute {
     var trip: Trip? { ends.trip }
     private(set) var now: Date
     private(set) var ride: Ride?
+    /// Why the app changed your Train, while that's still news.
+    private(set) var recentSwitch: Switch?
     private var presence: Boarding.Presence?
     private(set) var nearby: Ride?
     private(set) var earlier: [Outlook] = []
@@ -97,6 +99,11 @@ final class Commute {
         guard !isDemo else { return }
         let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places != old.places, hasNewChoice = state.choice != old.choice
         if hasNewChoice { UserDefaults.standard.set(try? JSONEncoder().encode(state.choice), forKey: Self.choiceKey) }
+        if hasNewChoice, let choice = state.choice, let change = choice.switched {
+            Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")")
+            // The other device passes over its own back, as it's no newer.
+            link.send(choice)
+        }
         if hasNewRide { save() }
         if hasNewPlaces {
             AppGroup.places = places
@@ -118,6 +125,7 @@ final class Commute {
         set(\.ends, state.ends)
         set(\.now, state.now)
         set(\.ride, state.ride)
+        set(\.recentSwitch, state.recentSwitch)
         set(\.presence, state.presence)
         set(\.nearby, state.nearby)
         set(\.earlier, state.earlier)
@@ -362,7 +370,7 @@ final class Commute {
 
     private func updateAlerts() {
         #if os(iOS)
-        alerts.update(ride, realtime: realtime, places: places, position: state.position(at: .now))
+        alerts.update(ride, switched: recentSwitch, realtime: realtime, places: places, position: state.position(at: .now))
         #endif
     }
 
