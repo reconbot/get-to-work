@@ -45,7 +45,6 @@ public struct FeedCheck: Sendable, Equatable {
     private static let limit: TimeInterval = 300
     /// The app asks every 30 seconds while it's on screen.
     private static let lifetime: TimeInterval = 120
-    private static let realtimeLifetime: TimeInterval = 3_600
 
     /// `newest` is the timestamp of the latest Feed we hold after this request, or nil with none.
     public init(at time: Date, newest: Date?) {
@@ -60,6 +59,6 @@ public struct FeedCheck: Sendable, Equatable {
         guard time.timeIntervalSince(newest) > Self.limit else { return nil }
         // The app's clock ticks by the minute, so it can be behind the check.
         let age = max(now, time).timeIntervalSince(newest)
-        return StalledFeed(minutesOld: age <= Self.realtimeLifetime ? Int(age / 60) : nil)
+        return StalledFeed(minutesOld: age <= Realtime.lifetime ? Int(age / 60) : nil)
     }
 }

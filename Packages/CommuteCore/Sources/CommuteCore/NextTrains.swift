@@ -162,12 +162,10 @@ public struct NextTrainsTimeline: Sendable {
     /// The Countdown changes by the minute. This far ahead, because iOS often runs a widget later than asked.
     private static let minutes = 180
     private static let length: TimeInterval = 43_200
-    private static let realtimeLifetime: TimeInterval = 3_600
 
     public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, sighting: Sighting? = nil) {
         let listing = Schedule.listing(from: now)
-        // Two hours back, so a Train running that late is still coming.
-        let window = now.addingTimeInterval(-7_200)...listing.upperBound
+        let window = now.addingTimeInterval(-Outlook.mostLate)...listing.upperBound
         let trips = places.usualTrip.map { [$0, $0.reversed] } ?? []
         let options = Dictionary(uniqueKeysWithValues: trips.map { ($0, schedule.options(for: $0, leaving: window)) })
         let live = options.mapValues { $0.map { Outlook($0, realtime: realtime) } }
@@ -180,7 +178,7 @@ public struct NextTrainsTimeline: Sendable {
 
         func moment(at date: Date) -> Moment {
             let trip = places.likelyTrip(at: date, sighting: sighting)
-            let isLive = realtime.map { date.timeIntervalSince($0.asOf) <= Self.realtimeLifetime } ?? false
+            let isLive = realtime.map { date.timeIntervalSince($0.asOf) <= Realtime.lifetime } ?? false
             return Moment(date: date, trip: trip,
                           trains: NextTrains(trip.flatMap { (isLive ? live : planned)[$0] } ?? [], places: places, at: date),
                           freshness: Freshness(asOf: isLive ? realtime?.asOf : nil, now: date), isByTheMinute: date < detailed)
@@ -192,7 +190,7 @@ public struct NextTrainsTimeline: Sendable {
             let lastCall = leaveBy?.addingTimeInterval(Double(places.minutesToSpare) * 60)
             dates.formUnion([leaveBy, lastCall, outlook.departure].compactMap { $0?.nextMinute })
         }
-        if let realtime { dates.insert(realtime.asOf.addingTimeInterval(Self.realtimeLifetime).nextMinute) }
+        if let realtime { dates.insert(realtime.asOf.addingTimeInterval(Realtime.lifetime).nextMinute) }
         if let sighting { dates.insert(sighting.seenAt.addingTimeInterval(Sighting.lifetime).nextMinute) }
         for hour in [4, 12] {
             Schedule.calendar.nextDate(after: now, matching: DateComponents(hour: hour), matchingPolicy: .nextTime).map { _ = dates.insert($0) }

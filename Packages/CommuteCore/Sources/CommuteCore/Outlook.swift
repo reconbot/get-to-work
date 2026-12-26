@@ -4,6 +4,8 @@ import Foundation
 public struct Outlook: Sendable, Hashable, Identifiable {
     public let option: Option
     public let legs: [Leg]
+    /// How far back a list looks, so a Train running that late is still coming.
+    static let mostLate: TimeInterval = 7_200
 
     public struct Leg: Sendable, Hashable {
         public let departure: Date
