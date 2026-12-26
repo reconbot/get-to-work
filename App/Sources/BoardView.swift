@@ -54,9 +54,13 @@ struct BoardView: View {
         // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
             if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
-            if UserDefaults.standard.bool(forKey: "preview") { viewing = commute.upcoming.first?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
+        }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "preview") else { return }
+            while commute.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
+            viewing = commute.upcoming.first?.option
         }
         .task {
             guard UserDefaults.standard.bool(forKey: "end") else { return }
@@ -245,9 +249,16 @@ struct BoardView: View {
         }
     }
 
-    private var empty: some View {
-        ContentUnavailableView(commute.plannedStart == nil ? "No trains today or tomorrow" : "No trains that day or the next", systemImage: "tram",
-                               description: Text("The app looks for direct trains and trips with changes."))
+    @ViewBuilder private var empty: some View {
+        if commute.isSearching {
+            ProgressView("Looking for trains").padding(.vertical, 60)
+        } else {
+            let isPlanned = commute.plannedStart != nil
+            let hours = isPlanned ? "No trains in the 3 hours after that" : "No trains in the next 3 hours"
+            let days = isPlanned ? "No trains that day or the next" : "No trains today or tomorrow"
+            ContentUnavailableView(commute.trip?.needsConnections == true ? hours : days, systemImage: "tram",
+                                   description: Text("The app looks for direct trains and trips with changes."))
+        }
     }
 
     private func nearbyPanel(_ ride: Ride) -> some View {

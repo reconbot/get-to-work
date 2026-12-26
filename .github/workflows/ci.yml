@@ -46,6 +46,7 @@ jobs:
       - run: scripts/schedule.sh
       - run: xcodegen generate
       # The scheme embeds the Watch app, so this builds both.
+      # Optimized, as finding trips over the subway takes many times longer without.
       - name: Build for the simulators, unsigned
         run: >
           xcodebuild build -quiet
@@ -54,6 +55,7 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/derived
           CODE_SIGNING_ALLOWED=NO
+          SWIFT_OPTIMIZATION_LEVEL=-O
       # App Store Connect refuses an upload without them.
       - name: Check each bundle has its privacy manifest
         run: |

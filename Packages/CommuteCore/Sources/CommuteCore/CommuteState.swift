@@ -31,8 +31,18 @@ public struct CommuteState: Sendable {
     private var lookedAt = Date.distantPast
     /// Every Train that may be running on the Trip, either way. Nil until a position needs it.
     private var running: [Outlook]?
-    /// The last search for a Trip that takes a long one, and what it covered.
-    private var searched: (trip: Trip, window: ClosedRange<Date>, options: [Option])?
+    /// Options that take too long to find for the main actor. Run it elsewhere, then call `found`.
+    public struct Search: Sendable, Equatable {
+        public let trip: Trip
+        public let window: ClosedRange<Date>
+        /// Counts the Schedules received, so an answer from an older one is told apart.
+        fileprivate let edition: Int
+    }
+
+    /// The Search the list is waiting for, if any. Until it's done, the list shows what the last one found.
+    public private(set) var search: Search?
+    private var searched: (search: Search, options: [Option])?
+    private var edition = 0
 
     private var tooLate: [Outlook] = []
     /// The last Options to have gone or be out of reach, then those you can still catch.
@@ -103,7 +113,7 @@ public struct CommuteState: Sendable {
 
     public mutating func received(_ latest: Schedule, at time: Date) {
         schedule = latest
-        searched = nil
+        edition += 1
         refresh(at: time)
     }
 
@@ -300,6 +310,7 @@ public struct CommuteState: Sendable {
         running = nil
         if let nearby, now.timeIntervalSince(nearbySeenAt) > Self.nearbyLifetime || now > nearby.arrival { self.nearby = nil }
         var listed: [Option] = []
+        search = nil
         if let trip {
             listed = options(for: trip, leaving: plannedStart.map { Schedule.listing(from: $0, for: trip) } ?? Schedule.listingWithLate(from: now, for: trip))
         }
@@ -313,14 +324,21 @@ public struct CommuteState: Sendable {
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
     }
 
-    /// A long search covers an hour more than the list, so it's repeated hourly rather than every minute.
+    /// A Search covers an hour more than the list, so it's repeated hourly rather than every minute.
     private mutating func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
         guard trip.needsConnections else { return schedule.options(for: trip, leaving: window) }
-        if searched?.trip != trip || searched?.window.contains(window.lowerBound) != true || searched?.window.contains(window.upperBound) != true {
-            let wide = window.lowerBound...window.upperBound.addingTimeInterval(3_600)
-            searched = (trip, wide, schedule.options(for: trip, leaving: wide))
+        let last = searched?.search
+        if last?.trip != trip || last?.edition != edition || last?.window.contains(window.lowerBound) != true || last?.window.contains(window.upperBound) != true {
+            search = Search(trip: trip, window: window.lowerBound...window.upperBound.addingTimeInterval(3_600), edition: edition)
         }
-        return searched!.options.filter { window.contains($0.departure) }
+        return last?.trip == trip ? searched!.options.filter { window.contains($0.departure) } : []
+    }
+
+    /// Passes over the answer to a Search it's no longer waiting for.
+    public mutating func found(_ options: [Option], for done: Search, at time: Date) {
+        guard let search, done.trip == search.trip, done.edition == search.edition else { return }
+        searched = (done, options)
+        refresh(at: time)
     }
 
     /// The Realtime Feeds with the Trains on screen, and the ones you follow.

@@ -88,15 +88,23 @@ private extension DateFormatter {
         let merged = try Schedule(merging: [schedule, SystemTests().subway])
         let start = at("2026-12-23 06:00"), trip = Trip(from: "74", to: "subway:418")
         var state = CommuteState(schedule: merged, ends: TripEnds(trip), at: start)
-        #expect(state.liveFeeds == [.metroNorth, .numbers])
+        let search = try #require(state.search)
+        #expect(state.upcoming.isEmpty)
+        state.found(merged.options(for: search.trip, leaving: search.window), for: search, at: start)
+        #expect(state.search == nil && state.liveFeeds == [.metroNorth, .numbers])
         let option = try #require(state.upcoming.first?.option)
         // Searched once, and still right an hour on.
         for minutes in [30.0, 59, 95] {
             state.tick(to: start + minutes * 60)
             #expect(state.upcoming.map(\.option) == (option.departure >= state.now ? [option] : []))
         }
+        #expect(state.search != nil)
+        // Once you've turned to another Trip, its answer is no use.
         state.choose(TripEnds(usualTrip), at: start)
-        #expect(state.liveFeeds == [.metroNorth])
+        #expect(state.search == nil && state.liveFeeds == [.metroNorth])
+        let listed = state.upcoming
+        state.found([], for: search, at: start)
+        #expect(state.upcoming == listed)
     }
 
     @Test func theWidgetKeepsOnlyTheLinesYouUse() throws {

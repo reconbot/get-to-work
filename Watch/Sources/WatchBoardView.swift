@@ -64,6 +64,9 @@ struct WatchBoardView: View {
         }
         // You may only get to this once you're on board.
         if !commute.earlier.isEmpty { earlierRow }
+        if commute.isSearching, commute.upcoming.isEmpty {
+            LineRow(above: .line(color), below: .line(color)) { Text("Looking for trains").font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8) }
+        }
         ForEach(Array(commute.upcoming.prefix(12)).byDay) { day in
             // Today goes without saying.
             if day.start > commute.now {

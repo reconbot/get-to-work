@@ -20,7 +20,7 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **The app fetches only the live Feeds it needs**: those with the Trains on screen and the ones you follow. Together they're as old as the oldest of them.
 
-**The long search covers three hours, not two days,** and its answer is kept for up to an hour. It takes up to half a second, on the main actor, and the list is redrawn every minute.
+**The long search covers three hours, not two days,** and its answer is kept for up to an hour. It takes up to half a second, so the apps run it off the main actor and show the last answer until it's done.
 
 **The widget has a Schedule of its own**: the coming week, and only the lines between the two ends of the Usual Trip. iOS is reported to end a widget at about 30 MB, and reading the whole file takes about 12 MB and briefly 19. The Watch is sent 30 days, compressed, at most once a day.
 

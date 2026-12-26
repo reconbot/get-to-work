@@ -48,6 +48,10 @@ final class Commute {
     let isDemo: Bool
     private let store = FeedStore()
     private var feeds = LiveFeeds()
+    /// The Search that's running.
+    private var search: CommuteState.Search?
+    /// The list has nothing to show yet, for want of a Search.
+    private(set) var isSearching = false
     private static let rideKey = "ride", choiceKey = "choice"
     private let link = WatchLink()
     #if os(iOS)
@@ -69,7 +73,7 @@ final class Commute {
             let started = ContinuousClock.now
             state = CommuteState(schedule: FeedStore.savedSchedule(), places: AppGroup.places ?? Places(),
                                  ride: Self.saved(Ride.self, Self.rideKey), choice: Self.saved(Choice.self, Self.choiceKey), at: .now)
-            Debug.note("feed", "schedule read and searched in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
+            Debug.note("feed", "schedule read and trains listed in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
         }
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
         show(state)
@@ -142,6 +146,23 @@ final class Commute {
         set(\.suggestedStart, state.suggestedStart)
         set(\.plannableTimes, state.plannableTimes)
         set(\.shownPlaces, state.places)
+        set(\.isSearching, state.search != nil)
+        runSearch()
+    }
+
+    private func runSearch() {
+        guard let wanted = state.search, wanted != search else { return }
+        // Asked for again every minute until it's done, for a window a minute later.
+        if let search, search.trip == wanted.trip, abs(search.window.lowerBound.timeIntervalSince(wanted.window.lowerBound)) < 600 { return }
+        search = wanted
+        let schedule = schedule
+        Task {
+            let started = ContinuousClock.now
+            let options = await Task.detached(priority: .userInitiated) { schedule.options(for: wanted.trip, leaving: wanted.window) }.value
+            Debug.note("feed", "\(options.count) trips found in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
+            if search == wanted { search = nil }
+            change { $0.found(options, for: wanted, at: .now) }
+        }
     }
 
     private func replaceSchedule(with latest: Schedule) {
