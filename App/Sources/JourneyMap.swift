@@ -71,7 +71,7 @@ private struct MovingMap: View, Animatable {
 
     private static let timeAlone: Duration = .seconds(1)
 
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
+    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
         get { AnimatablePair(panelHeight, AnimatablePair(left, AnimatablePair(top, width))) }
         set { (panelHeight, left, top, width) = (newValue.first, newValue.second.first, newValue.second.second.first, newValue.second.second.second) }
     }
