@@ -55,19 +55,19 @@ An Option as it's expected to run: the Schedule, corrected by the Realtime Feed.
 _Avoid_: Prediction, estimate
 
 **Follow**:
-To make an Option your Ride. It says which Train you care about, not that you're on it: that's Aboard.
+To choose an Option as your Journey's Ride, which starts a Journey if you're not on one. It doesn't say you're on the Train: that's Aboard.
 _Avoid_: Board, take, start
 
 **Ride**:
-The one Option you follow, with how late it's running, until you end it or have arrived. The iPhone and the Watch share it.
+The Option your Journey counts on right now, with how late it's running. Another takes its place when you Follow that one, or can't make this one.
 _Avoid_: Active trip, journey
 
 **Aboard**:
-On the Ride's Train, going by where you are and how you're moving. You can Follow a Train without being Aboard: you may have missed it, or be meeting someone. The app says "you" about a Train only when you're Aboard.
+On the Ride's Train, going by where you are and how you're moving. You can Follow a Train without being Aboard: it may not have come yet, or you may have missed it. The app says "you" about a Train only when you're Aboard.
 _Avoid_: Riding, on board
 
 **Next step**:
-The one thing to do next on a Journey, and when: leave, board, get off or walk. The Watch leads with it.
+The one thing to do next on your Journey, and when: leave, board, get off or walk. The Watch leads with it.
 _Avoid_: Stage, status, progress
 
 **Nearby**:
@@ -92,8 +92,12 @@ _Avoid_: Location, address
 The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.
 
 **Journey**:
-Door to door: the Walk to the Train, the Option or Ride, and the Walk at the other end. Every Option has one to look at; only a Ride is Followed, and ended.
+You getting somewhere, around a time or on demand, until you arrive or end it. Going home and going to work are the two that repeat. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
 _Avoid_: Commute, trip
+
+**Plan**:
+One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey.
+_Avoid_: Journey, itinerary
 
 **Minutes to spare**:
 How long before a Train leaves you like to be at its Station. You set it once, for every Train.
@@ -111,7 +115,7 @@ A Train still to leave that you'd miss even by leaving now with no Minutes to sp
 _Avoid_: Missed, too late
 
 **Alert**:
-A tap on the wrist or a buzz of the phone during a Ride: leave now, a posted Track, or your Station is next.
+A tap on the wrist or a buzz of the phone during a Journey: leave now, a posted Track, your Station is next, or a different Ride.
 _Avoid_: Notification, reminder, push
 
 ### Data
