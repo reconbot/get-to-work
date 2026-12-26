@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1](https://github.com/reconbot/get-to-work/compare/v0.12.0...v0.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* glide the journey map with the panel, and remove its location button ([#38](https://github.com/reconbot/get-to-work/issues/38)) ([97f2914](https://github.com/reconbot/get-to-work/commit/97f29149b4f5c9e95e37ab5a5fbe7d7d71a236eb))
+* list subway trips that two routes answer about as fast ([#41](https://github.com/reconbot/get-to-work/issues/41)) ([d5bb92c](https://github.com/reconbot/get-to-work/commit/d5bb92c9b0138b8c7b767973075ea3738aa460e1))
+
 ## [0.12.0](https://github.com/reconbot/get-to-work/compare/v0.11.0...v0.12.0) (2026-12-26)
 
 
