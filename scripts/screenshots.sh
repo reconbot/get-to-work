@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boots a simulator and photographs each `-demo` scenario (Shared/Commute.swift) into build/shots.
+# Boots a simulator and photographs each `-demo` scenario (Shared/Demo.swift) into build/shots.
 # screenshots.sh <built iPhone app>
 set -euo pipefail
 cd "$(dirname "$0")/.."

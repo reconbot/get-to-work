@@ -40,7 +40,6 @@ final class Whereabouts {
     }
 
     func follow(_ commute: Commute) async {
-        guard Demo.requested == nil else { return }
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         var lastNoted = Date.distantPast
         var isFirst = true

@@ -66,7 +66,7 @@ struct WidgetGallery: View {
 
     /// The demo's Ride, some minutes after it leaves.
     private func ride(at minutes: Double, late: Double = 0, presence: Boarding.Presence? = .aboard) -> RideBoard {
-        let option = Demo.riding.state(in: schedule).2!.option
+        let option = Demo.riding.moment(in: schedule).2!.option
         var ride = Ride(option)
         let now = option.departure.addingTimeInterval(minutes * 60), leg = option.legs[0]
         let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60, track: leg.track)

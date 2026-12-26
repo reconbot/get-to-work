@@ -3,7 +3,9 @@ import SwiftUI
 
 extension View {
     /// Keeps `commute` on time, live and located while the app is on screen.
-    func live(_ commute: Commute) -> some View { modifier(Live(commute: commute)) }
+    @ViewBuilder func live(_ commute: Commute) -> some View {
+        if commute.isDemo { self } else { modifier(Live(commute: commute)) }
+    }
 }
 
 private struct Live: ViewModifier {
