@@ -12,6 +12,7 @@ struct SpotPicker: View {
     @State private var query = UserDefaults.standard.string(forKey: "query") ?? ""
     @State private var isSearching = true
     @State private var found: [Place] = []
+    @State private var finder = AddressFinder()
     @State private var problem: String?
     @State private var lines: [Station.ID: [String]] = [:]
     @Environment(\.palette) private var palette
@@ -66,14 +67,14 @@ struct SpotPicker: View {
         }
         if !found.isEmpty {
             Section { ForEach(found, id: \.self) { address($0) } } header: { heading("Places and addresses") } footer: {
-                // A still map this small comes without Apple's own mark.
-                Text("Places and maps from Apple Maps").font(.helvetica(12)).foregroundStyle(palette.faint)
+                AppleMapsCredit()
             }
         }
         if let problem { Text(problem).font(.helvetica(15)).foregroundStyle(palette.faint) }
     }
 
-    /// Apple's terms ask for its map wherever its answers are shown.
+    /// Apple's terms (Attachment 6, 2.4) ask for its map wherever its answers are shown:
+    /// https://developer.apple.com/support/terms/apple-developer-program-license-agreement/
     private func address(_ place: Place) -> some View {
         HStack(spacing: 8) {
             Button { choose(.address(place)) } label: {
@@ -149,7 +150,7 @@ struct SpotPicker: View {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         do {
-            let answers = try await AppleMaps.search(query)
+            let answers = try await finder.addresses(for: query)
             guard !Task.isCancelled else { return }
             found = answers.compactMap { commute.schedule.place(name: $0.name, address: $0.shortDetail, at: $0.coordinate) }
             Debug.note("maps", "destination search found \(answers.count), \(found.count) near a station")
@@ -185,8 +186,15 @@ struct StarButton: View {
     }
 }
 
+/// A still map this small comes without Apple's own mark.
+struct AppleMapsCredit: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View { Text("Places and maps from Apple Maps").font(.helvetica(12)).foregroundStyle(palette.faint) }
+}
+
 /// A still of Apple's map with a pin in the middle. A live map for every row would be slow to scroll.
-private struct MiniMap: View {
+struct MiniMap: View {
     let coordinate: Coordinate
     @State private var image: UIImage?
     @Environment(\.colorScheme) private var scheme
