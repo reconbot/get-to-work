@@ -60,7 +60,9 @@ struct PlacesView: View {
         .sheet(item: $pickingStation) { kind in
             StationPicker(title: "\(kind.name) station", schedule: commute.schedule) { setStation($0, of: kind) }
         }
-        .sheet(isPresented: $picksWay) {
+        // Captured, so that `body` reads it: a sheet's closure alone doesn't make it a dependency, and it
+        // would keep showing the nil from before the Ways were found.
+        .sheet(isPresented: $picksWay) { [ways] in
             WayPicker(ways: ways, current: commute.places.usualTrip, schedule: commute.schedule) { way in
                 Debug.note("places", "way \(way.home.name) to \(way.work.name)")
                 commute.places.take(way)
@@ -196,11 +198,15 @@ struct PlacesView: View {
     private func findWays() async {
         ways = nil
         guard let home = commute.places.home, let work = commute.places.work else { return ways = [] }
-        let schedule = commute.schedule, now = commute.now
+        let schedule = commute.schedule, now = commute.now, start = ContinuousClock.now
         let found = await Task.detached(priority: .userInitiated) { schedule.ways(from: home, to: work, at: now) }.value
         guard !Task.isCancelled else { return }
         ways = found
+        Debug.note("places", "\(found.count) ways compared in \(Int((ContinuousClock.now - start) / .milliseconds(1))) ms")
         offerWays()
+        // Opened a while after they're found, as a tap does. `-ways YES` opens before.
+        guard UserDefaults.standard.string(forKey: "ways") == "found", (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        picksWay = true
     }
 
     /// Offers the Ways when a new address brings any but the one it starts with.
