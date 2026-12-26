@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.11.0](https://github.com/reconbot/get-to-work/compare/v0.10.0...v0.11.0) (2026-12-26)
+
+
+### Features
+
+* find trips that change between Metro-North, the LIRR and the subway ([#35](https://github.com/reconbot/get-to-work/issues/35)) ([0124d03](https://github.com/reconbot/get-to-work/commit/0124d03a69a31a20b0536c454880eb15c247c7ac))
+* read live delays for the LIRR and the subway ([#36](https://github.com/reconbot/get-to-work/issues/36)) ([5a8b929](https://github.com/reconbot/get-to-work/commit/5a8b9297522fb51a795cee7bf965bce65540070f))
+* read the LIRR and subway Schedules ([#32](https://github.com/reconbot/get-to-work/issues/32)) ([8fe89a3](https://github.com/reconbot/get-to-work/commit/8fe89a349d645579002355af81a8f1793eeb2c55))
+* switch to the next train when you can't make yours ([#34](https://github.com/reconbot/get-to-work/issues/34)) ([350bded](https://github.com/reconbot/get-to-work/commit/350bded38c11210787e0430ddfe4fd4b3b7675c8))
+
+
+### Bug Fixes
+
+* let go of location as soon as it isn't needed ([#27](https://github.com/reconbot/get-to-work/issues/27)) ([7e8854c](https://github.com/reconbot/get-to-work/commit/7e8854c63e372fe3e715153b55acfeb8ebe8b7ef))
+* say "Schedule" on screen, and define a Journey ([#30](https://github.com/reconbot/get-to-work/issues/30)) ([eae72a8](https://github.com/reconbot/get-to-work/commit/eae72a83653d9a3d9395ad54814e455c2fd245ed))
+* say that following another train replaces yours ([#33](https://github.com/reconbot/get-to-work/issues/33)) ([e15b742](https://github.com/reconbot/get-to-work/commit/e15b7421f42b8799b1793d8d63bf26e7a594be50))
+* say to pick another train when yours is canceled ([#31](https://github.com/reconbot/get-to-work/issues/31)) ([04f1273](https://github.com/reconbot/get-to-work/commit/04f127351f3924664bec53486de67b2c312dd194))
+
 ## [0.10.0](https://github.com/reconbot/get-to-work/compare/v0.9.2...v0.10.0) (2026-12-26)
 
 

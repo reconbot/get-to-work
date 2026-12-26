@@ -11,7 +11,7 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.10.0" # x-release-please-version
+    MARKETING_VERSION: "0.11.0" # x-release-please-version
     CURRENT_PROJECT_VERSION: "1"
     # Xcode's recommended settings; set here so its "Update to recommended settings" stops asking.
     DEAD_CODE_STRIPPING: YES
