@@ -93,7 +93,7 @@ The Stations up to half an hour's walk from a Place, or from where you are. The 
 _Avoid_: Ways, nearby stations
 
 **Spot**:
-Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by where you are. A star saves one. On screen it's a "destination", or "From".
+Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by your Routine and where you are. A star saves one. On screen it's a "destination", or "From".
 _Avoid_: Location, stop, favorite
 
 **Walk**:
@@ -104,7 +104,7 @@ You getting somewhere, until you arrive or end it. You start one yourself, or yo
 _Avoid_: Commute, trip
 
 **Routine**:
-The days you go to work and home again, and when you want to be there by. It reminds you to leave for the last Train that does it. On screen it's "Reminders to leave".
+Where you go each week: to work, home, or any Spot you saved, each with its days and when you want to be there by. It reminds you to leave for the last Train that does it. You set out from where the day's last one took you, or from home. When one is due within two hours, it's where the app guesses you're going. On screen it's "Reminders to leave".
 _Avoid_: Schedule, scheduled journey, commute
 
 **Plan**:

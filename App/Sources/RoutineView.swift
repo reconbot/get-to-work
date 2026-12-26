@@ -1,7 +1,7 @@
 import CommuteCore
 import SwiftUI
 
-/// The days and times of your Routine, and when it would have you leave next.
+/// Where your Routine takes you, on which days and by when, and when it would have you leave next.
 struct RoutineView: View {
     @Bindable var commute: Commute
     @Environment(\.palette) private var palette
@@ -17,9 +17,11 @@ struct RoutineView: View {
                     .font(.helvetica(15))
                     .foregroundStyle(palette.faint)
                     .padding(.bottom, 20)
-                days
-                direction(.work)
-                direction(.home)
+                ForEach(commute.routineSpots, id: \.self) { visit($0) }
+                if commute.places.saved.isEmpty {
+                    palette.text.opacity(0.15).frame(height: 2).padding(.vertical, 12)
+                    Text("Star a destination in the search to add it here.").font(.helvetica(15)).foregroundStyle(palette.faint)
+                }
                 if commute.alertsAreOff, !commute.routineJourneys.isEmpty, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                     Link(destination: settings) {
                         Text("Notifications are off, so no reminder can come. Turn them on in Settings.")
@@ -41,14 +43,14 @@ struct RoutineView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
     }
 
-    private var days: some View {
+    private func days(_ spot: Spot) -> some View {
         let calendar = Calendar.current
         // From the first day of the week where you are.
         let order = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
         return HStack(spacing: 4) {
             ForEach(order, id: \.self) { day in
-                let isOn = commute.routine.days.contains(day)
-                Button { commute.routine.days.formSymmetricDifference([day]) } label: {
+                let isOn = commute.routine[spot].days.contains(day)
+                Button { commute.routine[spot].days.formSymmetricDifference([day]) } label: {
                     Text(calendar.veryShortStandaloneWeekdaySymbols[day - 1])
                         .font(.helvetica(17, bold: true))
                         .foregroundStyle(isOn ? palette.ground : palette.text)
@@ -63,21 +65,22 @@ struct RoutineView: View {
         }
     }
 
-    private func direction(_ kind: Places.Kind) -> some View {
-        let isOn = commute.routine.isOn(to: kind)
-        return VStack(alignment: .leading, spacing: 8) {
+    private func visit(_ spot: Spot) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             palette.text.opacity(0.15).frame(height: 2).padding(.vertical, 12)
-            Toggle(isOn: kind == .work ? $commute.routine.goesToWork : $commute.routine.goesHome) {
-                Text(kind == .home ? "Go home" : "Go to work").font(.helvetica(20, bold: true))
+            Toggle(isOn: $commute.routine[spot].isOn) {
+                Text(spot.goingThere(named: commute.words(for: spot).name)).font(.helvetica(20, bold: true))
             }
             .frame(minHeight: 44)
-            if isOn {
-                DatePicker(kind == .work ? "At work by" : "Home by", selection: $commute.routine[arrivingAt: kind], displayedComponents: .hourAndMinute)
+            if commute.routine[spot].isOn {
+                days(spot)
+                DatePicker(spot.by, selection: $commute.routine[spot].time, displayedComponents: .hourAndMinute)
                     .font(.helvetica(17))
                     // The railroad's clock, wherever the phone is.
                     .environment(\.timeZone, Schedule.timeZone)
-                if let next = commute.routineJourneys.first(where: { $0.destination == kind }) {
-                    Text("\(next.leaveBy.day(from: commute.now)): leave by \(next.leaveBy.time) for the \(next.option.legs[0].departure.time)")
+                if let next = commute.routineJourneys.first(where: { $0.destination.isSame(as: spot) }) {
+                    let train = next.option.legs[0]
+                    Text("\(next.leaveBy.day(from: commute.now)): leave \(commute.words(for: next.start).name.asStart(next.start)) by \(next.leaveBy.time) for the \(train.departure.time)")
                         .font(.helvetica(15))
                         .foregroundStyle(palette.faint)
                 }
@@ -86,13 +89,41 @@ struct RoutineView: View {
     }
 }
 
-extension Routine {
-    /// "Mon to Fri, at work by 8:30 AM, home by 6:00 PM".
-    var summary: String {
-        let times = [goesToWork ? "at work by \(self[arrivingAt: .work].clock)" : nil, goesHome ? "home by \(self[arrivingAt: .home].clock)" : nil].compactMap(\.self)
-        guard !times.isEmpty, !days.isEmpty else { return "Off" }
-        let names = Calendar.current.shortStandaloneWeekdaySymbols
+private extension Spot {
+    func goingThere(named name: String) -> String {
+        switch self {
+        case .place(.home): "Go home"
+        case .place(.work): "Go to work"
+        default: "Go to \(name)"
+        }
+    }
+
+    var by: String {
+        switch self {
+        case .place(.home): "Home by"
+        case .place(.work): "At work by"
+        default: "There by"
+        }
+    }
+}
+
+private extension String {
+    /// "home" and "work" aren't names inside a sentence.
+    func asStart(_ spot: Spot) -> String { if case .place = spot { lowercased() } else { self } }
+}
+
+extension Commute {
+    /// Work first, as the day goes.
+    var routineSpots: [Spot] { [Places.Kind.work, .home].filter { places[$0] != nil }.map(Spot.place) + places.saved }
+
+    /// "Mon to Fri, work by 8:30 AM, home by 6:00 PM", with no days when they differ.
+    var routineSummary: String {
+        let visits = routineSpots.map { routine[$0] }.filter { $0.isOn && !$0.days.isEmpty }.sorted { $0.arriveBy < $1.arriveBy }
+        guard let first = visits.first else { return "Off" }
+        let names = Calendar.current.shortStandaloneWeekdaySymbols, days = first.days
         let when = days == [2, 3, 4, 5, 6] ? "\(names[1]) to \(names[5])" : days.count == 7 ? "Every day" : days.sorted().map { names[$0 - 1] }.joined(separator: ", ")
-        return ([when] + times).joined(separator: ", ")
+        let times = visits.map { "\(words(for: $0.spot).name.asStart($0.spot)) by \($0.time.clock)" }
+        let line = ((visits.allSatisfy { $0.days == days } ? [when] : []) + times).joined(separator: ", ")
+        return line.prefix(1).uppercased() + line.dropFirst()
     }
 }

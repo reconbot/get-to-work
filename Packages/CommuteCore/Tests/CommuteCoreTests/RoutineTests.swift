@@ -43,7 +43,7 @@ private let line: Schedule = {
 
     private var routine: Routine {
         var routine = Routine()
-        (routine.goesToWork, routine.goesHome) = (true, true)
+        for kind in Places.Kind.allCases { routine[.place(kind)].isOn = true }
         return routine
     }
 
@@ -64,7 +64,8 @@ private let line: Schedule = {
 
     @Test func keepsToItsDaysAndDirections() {
         var saturdays = routine
-        (saturdays.days, saturdays.goesHome) = ([7], false)
+        saturdays[.place(.work)].days = [7]
+        saturdays[.place(.home)].isOn = false
         #expect(journeys(saturdays, from: "2026-12-23 06:00").map(\.id) == ["routine-work-20261226"])
         #expect(journeys(Routine(), from: "2026-12-23 06:00").isEmpty)
     }
@@ -75,6 +76,77 @@ private let line: Schedule = {
 
     @Test func needsBothPlaces() {
         #expect(routine.journeys(in: line, places: Places(home: places.home), from: at("2026-12-23 06:00")).isEmpty)
+    }
+
+    // MARK: Anywhere else
+
+    /// A Wednesday class at 125th Street, by 5:45 after work.
+    private var library: Place { Place(name: "Library", address: "2 Main St", coordinate: line.station("4")!.coordinate, station: line.station("4")!) }
+    private var withLibrary: (places: Places, routine: Routine) {
+        var places = places, routine = routine
+        places.toggleSaved(.address(library))
+        routine[.address(library)].isOn = true
+        routine[.address(library)].days = [4]
+        routine[.address(library)].arriveBy = 17 * 60 + 32
+        return (places, routine)
+    }
+
+    @Test func leavesFromWhereYouWereBefore() {
+        let (places, routine) = withLibrary
+        let next = routine.journeys(in: line, places: places, from: at("2026-12-23 06:00"), days: 1)
+        #expect(next.map(\.start) == [.place(.home), .place(.work), .address(library)])
+        #expect(next.map { $0.option.legs[0].train } == ["730", "1720", "1720"] || next.map { $0.option.legs[0].train } == ["730", "1720", "1725"])
+        #expect(next[1].option.legs[0].destination.id == "4" && next[2].option.legs[0].origin.id == "4")
+        // Not on a Thursday, when it's from work to home.
+        let thursday = routine.journeys(in: line, places: places, from: at("2026-12-24 06:00"), days: 1)
+        #expect(thursday.map(\.start) == [.place(.home), .place(.work)])
+    }
+
+    @Test func oneDueSoonIsTheGuess() {
+        let (places, routine) = withLibrary
+        let start = at("2026-12-23 14:00"), soon = at("2026-12-23 15:30")
+        var state = CommuteState(schedule: line, places: places, at: start)
+        locate(&state, places.work!.coordinate, "2026-12-23 14:00")
+        state.expect(routine.journeys(in: line, places: places, from: start), at: start)
+        #expect(state.destination == .place(.home))
+        state.tick(to: soon)
+        #expect(state.destination == .address(library) && state.trip == Trip(from: "1", to: "4") && !state.hasPicks)
+        // It gives way to what you pick, and comes back after.
+        state.go(to: .place(.home), at: soon)
+        #expect(state.destination == .place(.home))
+        state.go(to: nil, at: soon)
+        #expect(state.destination == .address(library))
+    }
+
+    @Test func itIsntTheGuessOnceYouAreThere() {
+        let (places, routine) = withLibrary
+        var state = CommuteState(schedule: line, places: places, at: at("2026-12-23 16:50"))
+        locate(&state, library.coordinate, "2026-12-23 16:50")
+        state.expect(routine.journeys(in: line, places: places, from: at("2026-12-23 16:50")), at: at("2026-12-23 16:50"))
+        #expect(state.destination == .place(.home))
+    }
+
+    @Test func itsJourneyCountsTheWalkThere() {
+        let (places, routine) = withLibrary
+        var state = CommuteState(schedule: line, places: places, at: at("2026-12-23 16:50"))
+        locate(&state, places.work!.coordinate, "2026-12-23 16:50")
+        state.expect(routine.journeys(in: line, places: places, from: at("2026-12-23 16:50")), at: at("2026-12-23 16:50"))
+        #expect(state.ride.map { Plan($0, realtime: nil, places: state.places).finish?.name } == "Library")
+    }
+
+    @Test func forgetsSomewhereYouNoLongerSave() {
+        var (places, routine) = withLibrary
+        places.toggleSaved(.address(library))
+        routine.keepOnly(savedIn: places)
+        #expect(routine.visits.map(\.spot) == [.place(.home), .place(.work)])
+    }
+
+    @Test func readsWhatAnOlderVersionSaved() throws {
+        let old = #"{"days":[2,3],"goesToWork":true,"goesHome":false,"atWorkBy":540,"homeBy":1000}"#
+        let routine = try JSONDecoder().decode(Routine.self, from: Data(old.utf8))
+        #expect(routine[.place(.work)].isOn && routine[.place(.work)].arriveBy == 540 && routine[.place(.work)].days == [2, 3])
+        #expect(!routine[.place(.home)].isOn && routine[.place(.home)].arriveBy == 1_000)
+        #expect(try JSONDecoder().decode(Routine.self, from: JSONEncoder().encode(routine)) == routine)
     }
 
     @Test func startsByItselfNearHomeWhenItIsTime() {

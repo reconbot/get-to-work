@@ -100,7 +100,7 @@ final class Commute {
         guard !isDemo else {
             #if os(iOS)
             if demo == .board {
-                (routine.goesToWork, routine.goesHome) = (true, true)
+                for kind in Places.Kind.allCases { routine[.place(kind)].isOn = true }
                 planRoutine()
             }
             #endif
@@ -148,6 +148,7 @@ final class Commute {
             AppGroup.places = places
             #if os(iOS)
             link.send(places)
+            routine.keepOnly(savedIn: places)
             if state.places.usualTrip != old.places.usualTrip { shareScheduleWithWidget() }
             planRoutine()
             #endif

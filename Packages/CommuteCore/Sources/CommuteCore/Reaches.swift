@@ -62,22 +62,28 @@ extension Schedule {
 }
 
 extension CommuteState {
-    /// A Station you picked is the only one. Around a Place, or where you are, it's every one in reach.
     func reach(of trip: Trip, at time: Date) -> Reaches {
-        func around(_ station: Station.ID, isPicked: Bool) -> (reaches: [Schedule.Reach], from: Coordinate?) {
+        schedule.reach(of: trip, places: places, position: position(at: time), isStartPicked: startPick?.isStation == true,
+                       isEndPicked: (destinationPick ?? (hasPicks ? nil : expected?.destination))?.isStation == true)
+    }
+}
+
+extension Schedule {
+    /// A Station you picked is the only one. Around a Place, or where you are, it's every one in reach.
+    func reach(of trip: Trip, places: Places, position: Coordinate? = nil, isStartPicked: Bool, isEndPicked: Bool) -> Reaches {
+        func around(_ station: Station.ID, isPicked: Bool) -> (reaches: [Reach], from: Coordinate?) {
             let own = places.end(atOwn: station)
-            guard !isPicked else { return ([Schedule.Reach(station: station)], nil) }
-            if let own { return (with(Schedule.Reach(station: station, walk: own.walk.duration), schedule.stations(around: own.coordinate)), nil) }
-            guard station == trip.origin, let position = position(at: time), let start = schedule.station(station) else { return ([Schedule.Reach(station: station)], nil) }
+            guard !isPicked else { return ([Reach(station: station)], nil) }
+            if let own { return (with(Reach(station: station, walk: own.walk.duration), stations(around: own.coordinate)), nil) }
+            guard station == trip.origin, let position, let start = self.station(station) else { return ([Reach(station: station)], nil) }
             let walk = Walk.estimated(from: position, to: start.coordinate).duration
             // Too far to walk there, so not somewhere to choose between Stations from.
-            guard walk <= Walk.longest else { return ([Schedule.Reach(station: station)], nil) }
-            return (with(Schedule.Reach(station: station, walk: walk), schedule.stations(around: position)), position)
+            guard walk <= Walk.longest else { return ([Reach(station: station)], nil) }
+            return (with(Reach(station: station, walk: walk), stations(around: position)), position)
         }
-        func with(_ own: Schedule.Reach, _ others: [Schedule.Reach]) -> [Schedule.Reach] { [own] + others.filter { $0.station != own.station } }
+        func with(_ own: Reach, _ others: [Reach]) -> [Reach] { [own] + others.filter { $0.station != own.station } }
 
-        func isPicked(_ spot: Spot?) -> Bool { if case .station = spot { true } else { false } }
-        let start = around(trip.origin, isPicked: isPicked(startPick)), end = around(trip.destination, isPicked: isPicked(destinationPick))
+        let start = around(trip.origin, isPicked: isStartPicked), end = around(trip.destination, isPicked: isEndPicked)
         // From somewhere that's also near where you're going, you'd walk.
         let ends = Set(end.reaches.map(\.station))
         let starts = start.reaches.filter { $0.station == trip.origin || !ends.contains($0.station) }

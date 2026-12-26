@@ -5,6 +5,23 @@ public enum Spot: Sendable, Hashable, Codable {
     case place(Places.Kind)
     case station(Station.ID)
     case address(Place)
+
+    var isStation: Bool { if case .station = self { true } else { false } }
+
+    /// A copy of an address can have an older Walk, so it's known by where it is.
+    public func isSame(as other: Spot) -> Bool {
+        if case .address(let mine) = self, case .address(let other) = other { return mine.isSameAddress(as: other) }
+        return self == other
+    }
+
+    /// The same at every launch.
+    var key: String {
+        switch self {
+        case .place(let kind): kind.rawValue
+        case .station(let id): "station-\(id)"
+        case .address(let place): "address-\(place.coordinate.latitude),\(place.coordinate.longitude)"
+        }
+    }
 }
 
 extension Places {
@@ -23,12 +40,14 @@ extension Places {
         return kind(at: station).map { .place($0) } ?? .station(station)
     }
 
-    /// The saved copy of an address keeps an older Walk, so it's known by where it is.
-    private func savedIndex(of spot: Spot) -> Int? {
-        saved.firstIndex { old in
-            if case .address(let old) = old, case .address(let new) = spot { return old.isSameAddress(as: new) }
-            return old == spot
-        }
+    private func savedIndex(of spot: Spot) -> Int? { saved.firstIndex { $0.isSame(as: spot) } }
+
+    /// As they'd be with the Trip between these.
+    func picking(_ spots: [Spot]) -> Places {
+        var places = self
+        places.picked = spots.compactMap { if case .address(let place) = $0 { place } else { nil } }
+        places.pickedStations = Set(spots.compactMap { if case .station(let id) = $0 { id } else { nil } })
+        return places
     }
 
     public func isSaved(_ spot: Spot) -> Bool { savedIndex(of: spot) != nil }
