@@ -63,6 +63,8 @@ public struct CommuteState: Sendable {
     public private(set) var startPick: Spot?
     /// The next Journeys of your Routine. Each starts by itself, if the app is open when it's time.
     public private(set) var routineJourneys: [RoutineJourney] = []
+    /// The one of those that decides where the list goes, while you've picked nothing.
+    private(set) var expected: RoutineJourney?
     /// When the app last came to the screen.
     private(set) var openedAt: Date
 
@@ -122,6 +124,7 @@ public struct CommuteState: Sendable {
         endFinishedRide()
         switchRide(at: time)
         startDueJourney(at: time)
+        guessAgain(at: time)
         refresh(at: time)
     }
 
@@ -166,7 +169,7 @@ public struct CommuteState: Sendable {
         let hasMoved = places.home?.station != old.home?.station || places.work?.station != old.work?.station
         if places.usualEnds != old.usualEnds, hasMoved || followsLocation && !hasPicks {
             (destinationPick, startPick) = (nil, nil)
-            show(places.usualEnds(startingNear: position(at: time), in: schedule), at: time)
+            show(guess(at: time), at: time)
         }
     }
 
@@ -224,7 +227,8 @@ public struct CommuteState: Sendable {
     }
 
     private mutating func start(near location: Coordinate, at time: Date) {
-        if hasPicks { return showPicks(at: time) }
+        expected = expectedJourney(at: time)
+        if hasPicks || expected != nil { return showPicks(at: time) }
         if let trip, places.home != nil || time.timeIntervalSince(pickedAt) < Self.pickLifetime {
             return show(TripEnds(trip.starting(near: location, in: schedule)), at: time)
         }
@@ -311,8 +315,25 @@ public struct CommuteState: Sendable {
         if !hasPicks { pickedAt = .distantPast } else if let trip { places.standIn(from: trip) }
     }
 
+    /// What your Routine has you do next, or else the Usual Trip from the end you're nearer.
+    private func guess(at time: Date) -> TripEnds {
+        let usual = places.usualEnds(startingNear: position(at: time), in: schedule)
+        guard let expected, let destination = places.station(for: expected.destination), destination != usual.destination,
+              let origin = startingStation(to: destination, at: time) ?? places.station(for: expected.start), origin != destination else { return usual }
+        return TripEnds(from: origin, to: destination)
+    }
+
+    /// Time alone can change the guess. It leaves a list you've done something with alone.
+    private mutating func guessAgain(at time: Date) {
+        let latest = expectedJourney(at: time)
+        guard latest?.id != expected?.id else { return }
+        expected = latest
+        guard followsLocation, !hasPicks, plannedStart == nil, selected == nil, ride == nil, nearby == nil else { return }
+        showPicks(at: time)
+    }
+
     private mutating func showPicks(at time: Date) {
-        let guess = places.usualEnds(startingNear: position(at: time), in: schedule)
+        let guess = guess(at: time)
         let destination = destinationPick.flatMap(places.station) ?? guess.destination
         var origin = startPick.flatMap(places.station)
         if origin == nil {
@@ -327,7 +348,7 @@ public struct CommuteState: Sendable {
 
     /// The addresses you picked, and those your Ride is still from or to.
     private mutating func keepPicked() {
-        let picks = [destinationPick, startPick].compactMap(\.self)
+        let picks = (hasPicks ? [destinationPick, startPick] : [expected?.destination, expected?.start]).compactMap(\.self)
         let addresses = picks.compactMap { if case .address(let place) = $0 { place } else { nil } }
         let stations = Set(picks.compactMap(places.station))
         let ridden = [ride?.option.legs.first?.origin, ride?.option.legs.last?.destination].compactMap(\.self)
@@ -362,10 +383,12 @@ public struct CommuteState: Sendable {
     public mutating func expect(_ journeys: [RoutineJourney], at time: Date) {
         routineJourneys = journeys
         startDueJourney(at: time)
+        guessAgain(at: time)
     }
 
     private mutating func startDueJourney(at time: Date) {
         guard let journey = dueJourney(at: time) else { return }
+        expected = journey
         showTrip(of: journey.option, at: time)
         follow(journey.option, at: time)
     }

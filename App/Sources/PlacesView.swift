@@ -25,7 +25,7 @@ struct PlacesView: View {
                 line
                 palette.text.opacity(0.15).frame(height: 2).padding(16)
                 spare
-                if commute.knowsHomeAndWork { routine }
+                if commute.places.home != nil, commute.places.work != nil || !commute.places.saved.isEmpty { routine }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Addresses are kept on your iPhone and Watch. Apple Maps is asked for the walk.")
                         .font(.helvetica(14))
@@ -149,7 +149,7 @@ struct PlacesView: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Reminders to leave").font(.helvetica(20, bold: true))
-                    Text(commute.routine.summary).font(.helvetica(14)).foregroundStyle(palette.faint)
+                    Text(commute.routineSummary).font(.helvetica(14)).foregroundStyle(palette.faint)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").fontWeight(.bold)

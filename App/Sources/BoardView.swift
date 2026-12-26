@@ -56,7 +56,11 @@ struct BoardView: View {
             if let station = UserDefaults.standard.string(forKey: "pick") { commute.go(to: .station(station)) }
             if UserDefaults.standard.bool(forKey: "theater"),
                let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
+                commute.places.toggleSaved(.address(theater))
+                commute.routine[.address(theater)].isOn = true
+                commute.planRoutine()
                 commute.go(to: .address(theater))
+                if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: .place(.work)) }
             }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
             if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
@@ -170,8 +174,15 @@ struct BoardView: View {
                 HStack(spacing: 9) {
                     Image(systemName: "magnifyingglass").fontWeight(.bold)
                     if let words {
-                        Text(words.name).font(.helvetica(21, bold: true)).layoutPriority(1)
-                        Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
+                        let name = Text(words.name).font(.helvetica(21, bold: true))
+                        // Beside a long name there's room for only a sliver of it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 9) {
+                                name
+                                Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
+                            }
+                            name
+                        }
                     } else {
                         Text("Where to?").font(.helvetica(19)).foregroundStyle(palette.faint)
                     }

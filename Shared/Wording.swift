@@ -149,8 +149,14 @@ extension JourneyAlert {
 extension RoutineJourney {
     var words: (title: String, body: String) {
         let train = option.legs[0]
-        return ("Leave \(destination == .work ? "home" : "work") now",
-                "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(destination == .work ? "at work" : "home") at \(arrival.clock).")
+        let there = switch destination {
+        case .place(.home): "home"
+        case .place(.work): "at work"
+        case .station: "at \(option.legs[option.legs.count - 1].destination.name)"
+        case .address(let place): "at \(place.name ?? place.address)"
+        }
+        let title = if case .place(let kind) = start { "Leave \(kind.rawValue) now" } else { "Leave now" }
+        return (title, "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(there) at \(arrival.clock).")
     }
 }
 
