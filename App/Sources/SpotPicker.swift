@@ -65,7 +65,10 @@ struct SpotPicker: View {
             Section { ForEach(stations.prefix(found.isEmpty ? stations.count : Self.mostStations)) { spot(.station($0.id)) } } header: { heading("Stations") }
         }
         if !found.isEmpty {
-            Section { ForEach(found, id: \.self) { address($0) } } header: { heading("Places and addresses") }
+            Section { ForEach(found, id: \.self) { address($0) } } header: { heading("Places and addresses") } footer: {
+                // A still map this small comes without Apple's own mark.
+                Text("Places and maps from Apple Maps").font(.helvetica(12)).foregroundStyle(palette.faint)
+            }
         }
         if let problem { Text(problem).font(.helvetica(15)).foregroundStyle(palette.faint) }
     }

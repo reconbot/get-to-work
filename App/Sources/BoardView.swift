@@ -194,7 +194,7 @@ struct BoardView: View {
         HStack(spacing: 0) {
             Button { picking = .origin } label: {
                 HStack(spacing: 6) {
-                    Text("From \(commute.origin.map { commute.words(for: $0).name } ?? "…")").font(.helvetica(17))
+                    Text(fromLine).font(.helvetica(17))
                     if commute.startPick == nil { Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)) }
                 }
                 .foregroundStyle(commute.startPick == nil ? palette.faint : palette.text)
@@ -212,6 +212,14 @@ struct BoardView: View {
             .accessibilityLabel("Swap start and destination")
         }
         .padding(.leading, 4)
+    }
+
+    /// "From Beacon", or "From Work, Grand Central": which Station it is matters most here.
+    private var fromLine: String {
+        guard let origin = commute.origin else { return "From …" }
+        let words = commute.words(for: origin)
+        if case .station = origin { return "From \(words.name)" }
+        return "From \(words.name), \(words.detail)"
     }
 
     private func clear(_ name: String, action: @escaping () -> Void) -> some View {

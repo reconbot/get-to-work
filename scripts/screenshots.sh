@@ -61,7 +61,8 @@ shoot "$phone" net.rbrtr.gettowork search-light -demo board -search YES
 shoot "$phone" net.rbrtr.gettowork search-station-light -demo board -search YES -query bea
 # Apple Maps answers over the network, then draws each result's map.
 settle=12 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -search YES -query "beacon theatre"
-settle=12 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "1 main st, beacon"
+settle=12 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
+settle=12 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
 shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork routine-light -demo board -places YES -routine-screen YES
