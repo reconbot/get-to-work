@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.0](https://github.com/reconbot/get-to-work/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### Features
+
+* go home or to work with one tap, and get reminders to leave ([#39](https://github.com/reconbot/get-to-work/issues/39)) ([4972d05](https://github.com/reconbot/get-to-work/commit/4972d0505831c4a44d578f75317f0a4549bc480c))
+* take the subway and the LIRR, with live delays ([#37](https://github.com/reconbot/get-to-work/issues/37)) ([fd929d8](https://github.com/reconbot/get-to-work/commit/fd929d8c3acd98221417d1dd0baa71243ba95ec1))
+
 ## [0.11.0](https://github.com/reconbot/get-to-work/compare/v0.10.0...v0.11.0) (2026-12-26)
 
 
