@@ -102,7 +102,7 @@ struct JourneyView: View {
                 HStack(spacing: 10) {
                     StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(currentLeg.name(at: currentLeg.departure.time)).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(currentLeg.system == .subway ? currentLeg.name : currentLeg.name(at: currentLeg.departure.time)).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
                         DelayLabel(words: words, size: 14)
                     }
                     Spacer(minLength: 0)

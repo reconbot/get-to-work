@@ -37,8 +37,8 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
             isBus ? "Bus to \(headsign)" : system == .subway ? "\(line) train to \(headsign)" : "Train \(train) to \(headsign)"
         }
 
-        /// "5:33 to Wassaic", or "5:33 4 train to Woodlawn".
-        public func name(at time: String) -> String { system == .subway ? "\(time) \(name)" : "\(time) to \(headsign)" }
+        /// "5:33 to Wassaic", or "4 train at 5:33": a line's number beside a time reads as part of it.
+        public func name(at time: String) -> String { system == .subway ? "\(line) train at \(time)" : "\(time) to \(headsign)" }
     }
 
     public struct Call: Sendable, Hashable, Codable {
