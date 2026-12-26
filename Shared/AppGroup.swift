@@ -16,6 +16,9 @@ enum AppGroup {
     /// False when signing dropped the App Group, which is otherwise invisible: the widget just never learns your Places.
     static var isShared: Bool { container != nil }
 
+    /// What the widget did, for the app's debug report. The widget writes it, and the app reads and clears it.
+    static let widgetLog = DebugLog(file: support.appending(path: "widget.log"), limit: 50_000)
+
     private static func folder(_ path: String) -> URL? {
         guard let folder = container?.appending(path: path) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

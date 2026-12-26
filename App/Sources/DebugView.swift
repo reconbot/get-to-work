@@ -6,6 +6,7 @@ struct DebugView: View {
     let commute: Commute
     @State private var crashes = CrashReports.saved
     @State private var log = ""
+    @State private var widgetLog = ""
     @State private var watchReport: String?
     @State private var isCopied = false
     @State private var asksToCrash = false
@@ -47,6 +48,7 @@ struct DebugView: View {
         }
         Section {
             NavigationLink("iPhone log") { DebugText(title: "iPhone log", text: log, opensAtEnd: true) }
+            NavigationLink("Widget log") { DebugText(title: "Widget log", text: widgetLog, opensAtEnd: true) }
             if let watchReport {
                 NavigationLink("Watch report") { DebugText(title: "Watch report", text: watchReport, opensAtEnd: true) }
             }
@@ -58,6 +60,7 @@ struct DebugView: View {
         Section {
             Button("Clear logs", role: .destructive) {
                 Debug.log.clear()
+                AppGroup.widgetLog.clear()
                 CrashReports.clear()
                 try? FileManager.default.removeItem(at: WatchLink.watchReport)
                 load()
@@ -75,6 +78,7 @@ struct DebugView: View {
         var parts = [Debug.report(commute, title: "Get to Work on iPhone")]
         // The newest few: a pasted message has its limits, and the rest can be shared as files.
         for file in crashes.prefix(3) { parts.append("## Crash log \(file.lastPathComponent)\n\(CrashReports.text(file))") }
+        parts.append("## Widget log\n\(AppGroup.widgetLog.tail(5_000))")
         if let watchReport { parts.append(watchReport) }
         return parts.joined(separator: "\n\n")
     }
@@ -82,6 +86,7 @@ struct DebugView: View {
     private func load() {
         crashes = CrashReports.saved
         log = Debug.log.text
+        widgetLog = AppGroup.widgetLog.text
         watchReport = try? String(contentsOf: WatchLink.watchReport, encoding: .utf8)
     }
 

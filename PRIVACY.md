@@ -13,7 +13,7 @@ The app saves these on your iPhone, and sends your Watch what it needs, using Ap
 - **Home and work**: the addresses you set, where they are, the station you use for each, and the walk between them.
 - **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and which end of your usual trip you were last near, and when.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
-- **A debug log and crash reports**: what the app did and what went wrong. The log names stations and trains, but not your addresses or position.
+- **A debug log and crash reports**: what the app and its widget did, including when they used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 
 **Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch and time your alerts. It goes on with the screen off only while you follow a train, and iOS shows that it's in use. The app doesn't save a history of where you've been. It saves a position only if you set home or work with "Use where I am now".
 
