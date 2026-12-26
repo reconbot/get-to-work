@@ -96,7 +96,7 @@ struct TrainRow: View {
                     .font(.helvetica(isLarge ? 15 : 14, bold: true))
                     .foregroundStyle(outlook.minutesLate > 0 ? palette.warning : palette.text)
             }
-            small(details)
+            small(leaving)
             if option.legs[0].mayLeaveEarly {
                 Text("May leave 5 min early").font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
             }
@@ -126,7 +126,7 @@ struct TrainRow: View {
     }
 
     /// "Leave by 5:45, planned track 16". The large Train's leave-by time has a line of its own.
-    private var details: String {
+    private var leaving: String {
         let leg = option.legs[0]
         var parts: [String] = []
         if case .goNow(let minutes) = role {
