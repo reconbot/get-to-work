@@ -8,6 +8,9 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
     public var id: String { legs.map { "\($0.train)@\(Int($0.departure.timeIntervalSince1970))" }.joined(separator: "+") }
     public var departure: Date { legs[0].departure }
     public var arrival: Date { legs[legs.count - 1].arrival }
+    /// The first leg on a railroad, or else the first of all. A missed subway costs minutes, and a missed Train
+    /// often half an hour.
+    public var mainLeg: Int { legs.firstIndex { $0.system != .subway } ?? 0 }
     public var duration: TimeInterval { arrival.timeIntervalSince(departure) }
 
     public struct Leg: Sendable, Hashable, Codable {

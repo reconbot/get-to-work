@@ -97,6 +97,8 @@ public struct CommuteState: Sendable {
     /// Outlasts a stop between Stations, or a tunnel.
     static let nearbyLifetime: TimeInterval = 300
     static let positionLifetime: TimeInterval = 600
+    /// Moving less than this, in metres, changes no Walk by much more than half a minute.
+    private static let steps = 50.0
     /// In metres a second. Faster than this you're in something.
     static let walkingPace = 3.0
 
@@ -165,6 +167,8 @@ public struct CommuteState: Sendable {
     public mutating func change(_ latest: Places, at time: Date) {
         let old = places
         places = latest
+        // Only this device knows.
+        places.here = old.here
         // A Stand-in that changes under a Trip you picked leaves it alone.
         let hasMoved = places.home?.station != old.home?.station || places.work?.station != old.work?.station
         if places.usualEnds != old.usualEnds, hasMoved || followsLocation && !hasPicks {
@@ -184,6 +188,7 @@ public struct CommuteState: Sendable {
     public mutating func returned(at time: Date) {
         followsLocation = true
         openedAt = time
+        if ride == nil, position(at: time) == nil { places.here = nil }
         if plannedStart != nil, time.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil, at: time) }
         if time.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
         if hasPicks, time.timeIntervalSince(pickedAt) > Self.pickLifetime { go(to: nil, from: nil, at: time) }
@@ -195,7 +200,8 @@ public struct CommuteState: Sendable {
             let wasLost = position(at: time) == nil
             lastFix = fix
             // On your way, a Train that looked out of reach may not be.
-            if wasLost { refresh(at: time) }
+            let isElsewhere = noteWhereYouAre(fix)
+            if wasLost || isElsewhere { refresh(at: time) }
         }
         if let ride {
             observe(fix, on: ride)
@@ -217,6 +223,17 @@ public struct CommuteState: Sendable {
             start(near: fix.coordinate, at: time)
             if fix.accuracy <= 200 { settlesUntil = .distantPast }
         }
+    }
+
+    /// For the Walk from there. On a Journey it stays where you set out, or the Leave-by time would run ahead of
+    /// you. In a car or on a Train there's no Walk to time. True when it's news.
+    private mutating func noteWhereYouAre(_ fix: Fix) -> Bool {
+        guard ride == nil else { return false }
+        let here = isMoving ? nil : fix.coordinate
+        if let here, let last = places.here, last.metres(to: here) < Self.steps { return false }
+        guard here != places.here else { return false }
+        places.here = here
+        return true
     }
 
     /// Finds whether you're on the Ride's Train, and by GPS how late it is. Not from where you are when

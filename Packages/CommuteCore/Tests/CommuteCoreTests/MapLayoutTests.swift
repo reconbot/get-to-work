@@ -42,11 +42,58 @@ import Testing
         #expect(marks.map(\.nameSide) == [.above, .above, .above])
     }
 
-    @Test func fitsTheStretchAheadAndItsNames() {
-        let marks = { home.mapMarks(at: at($0), schedule: schedule, textSize: 12) }
+    @Test func aTrainYouOnlyLookAtFitsWhole() {
+        let marks = { home.mapMarks(of: .whole, plan: plan(home), at: at($0), schedule: schedule, textSize: 12) }
         let waiting = marks("2026-12-23 17:00"), riding = marks("2026-12-23 17:30")
-        let grandCentral = home.option.legs[0].origin.coordinate
         #expect(waiting.contains { $0.coordinate == grandCentral && $0.box.right > 80 && $0.box.bottom > $0.box.right / 10 })
+        #expect(waiting.contains { $0.coordinate == office } && waiting.contains { $0.coordinate == house })
         #expect(riding.allSatisfy { $0.coordinate.metres(to: grandCentral) > 3_000 })
+    }
+
+    // MARK: - Each stretch of a Journey
+
+    /// A few blocks from Grand Central, and from White Plains.
+    let office = Coordinate(latitude: 40.7560, longitude: -73.9800), house = Coordinate(latitude: 41.0300, longitude: -73.7800)
+    let grandCentral = schedule.station("1")!.coordinate, whitePlains = schedule.station("74")!.coordinate
+
+    func plan(_ ride: Ride) -> Plan {
+        let places = Places(home: Place(address: "", coordinate: house, station: schedule.station("74")!),
+                            work: Place(address: "", coordinate: office, station: schedule.station("1")!))
+        return Plan(ride, realtime: nil, places: places)
+    }
+
+    @Test func theMapGoesFromWalkToTrainToWalk() {
+        let stretch = { home.stretch(at: at($0), plan: plan(home), position: $1) }
+        #expect(stretch("2026-12-23 16:55", office) == .walkToTrain)
+        #expect(stretch("2026-12-23 16:55", nil) == .walkToTrain)
+        // Waiting on the platform, the walk is behind you.
+        #expect(stretch("2026-12-23 17:05", grandCentral) == .train(leg: 0))
+        #expect(stretch("2026-12-23 17:30", nil) == .train(leg: 0))
+        #expect(stretch("2026-12-23 17:50", nil) == .walkFromTrain)
+    }
+
+    @Test func withNoWalksTheMapStaysOnTheTrain() {
+        let stretch = { home.stretch(at: at($0), plan: Plan(home, realtime: nil, places: Places()), position: nil) }
+        #expect(stretch("2026-12-23 16:55") == .train(leg: 0) && stretch("2026-12-23 17:50") == .train(leg: 0))
+    }
+
+    @Test func changingLooksAheadToTheNextTrain() throws {
+        let option = try #require(options("74", "116", "2026-12-23 06:00", "2026-12-23 09:00").first { $0.legs.count == 2 })
+        let ride = Ride(option), nowhere = Plan(ride, realtime: nil, places: Places())
+        #expect(ride.stretch(at: option.legs[0].departure, plan: nowhere, position: nil) == .train(leg: 0))
+        #expect(ride.stretch(at: option.legs[0].arrival, plan: nowhere, position: nil) == .train(leg: 1))
+        let marks = { ride.mapMarks(of: .train(leg: $0), plan: nowhere, at: at("2026-12-23 06:00"), schedule: schedule, textSize: 12) }
+        let start = option.legs[0].origin.coordinate, end = option.legs[1].destination.coordinate
+        #expect(marks(0).contains { $0.coordinate == start } && !marks(0).contains { $0.coordinate == end })
+        #expect(marks(1).contains { $0.coordinate == end } && !marks(1).contains { $0.coordinate == start })
+    }
+
+    @Test func aWalkFitsOnlyItsTwoEnds() {
+        let marks = { home.mapMarks(of: $0, plan: plan(home), at: at("2026-12-23 16:55"), schedule: schedule, textSize: 12) }
+        let there = marks(.walkToTrain), back = marks(.walkFromTrain)
+        #expect(there.contains { $0.coordinate == office } && there.contains { $0.coordinate == grandCentral })
+        #expect(there.allSatisfy { $0.coordinate.metres(to: grandCentral) < 1_000 })
+        #expect(back.contains { $0.coordinate == house } && back.contains { $0.coordinate == whitePlains })
+        #expect(back.allSatisfy { $0.coordinate.metres(to: whitePlains) < 2_000 })
     }
 }
