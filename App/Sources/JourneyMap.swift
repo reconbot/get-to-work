@@ -168,8 +168,8 @@ private struct MovingMap: View, Animatable {
             .foregroundStyle(Color(.systemBackground).opacity(0.25))
             .mapOverlayLevel(level: .aboveLabels)
         ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
-            MapPolyline(coordinates: track.points).stroke(palette.ring, lineWidth: 12).mapOverlayLevel(level: .aboveLabels)
-            MapPolyline(coordinates: track.points).stroke(palette.line(track.line), lineWidth: 9).mapOverlayLevel(level: .aboveLabels)
+            MapPolyline(coordinates: track.points).stroke(palette.ring, lineWidth: 8).mapOverlayLevel(level: .aboveLabels)
+            MapPolyline(coordinates: track.points).stroke(palette.line(track.line), lineWidth: 5).mapOverlayLevel(level: .aboveLabels)
         }
     }
 
