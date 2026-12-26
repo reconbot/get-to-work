@@ -60,6 +60,7 @@ shoot "$phone" net.rbrtr.gettowork picked-start-light -demo board -pick 46 -leav
 # The search over every station near both ends takes a few seconds in a simulator.
 settle=12 shoot "$phone" net.rbrtr.gettowork picked-address-light -demo board -theater YES
 settle=12 shoot "$phone" net.rbrtr.gettowork picked-address-from-work-light -demo board -theater YES -leaves-work YES
+settle=14 shoot "$phone" net.rbrtr.gettowork due-light -demo board -due YES
 shoot "$phone" net.rbrtr.gettowork search-light -demo board -search YES
 shoot "$phone" net.rbrtr.gettowork search-station-light -demo board -search YES -query bea
 # Apple Maps answers over the network, then draws each result's map.

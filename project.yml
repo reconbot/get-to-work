@@ -57,6 +57,7 @@ targets:
         MirrorHost: $(MIRROR_HOST)
         MirrorClientKey: $(MIRROR_CLIENT_KEY)
         NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, works out how late your train is running, and can fill in your home or work address. While you follow a train it goes on with the screen off, to time your alerts. Only Apple Maps is asked about an address.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Works out when to leave from where you are, also with the app closed, so a reminder comes in time. Your location stays on your iPhone. Without this the app sends no reminders to leave.
         # HTTPS only, so App Store Connect needn't ask about export compliance on every build.
         ITSAppUsesNonExemptEncryption: false
         # location is for RideFollower. fetch is for ScheduleRefresh, which names the same task.

@@ -53,6 +53,13 @@ struct BoardView: View {
         .onChange(of: listing) { scroll.scrollTo(edge: .top) }
         // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
+            if UserDefaults.standard.bool(forKey: "due"),
+               let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
+                commute.places.toggleSaved(.address(theater))
+                commute.routine[.address(theater)].isOn = true
+                commute.routine[.address(theater)].arriveBy = 19 * 60 + 30
+                commute.planRoutine()
+            }
             if let station = UserDefaults.standard.string(forKey: "pick") { commute.go(to: .station(station)) }
             if UserDefaults.standard.bool(forKey: "theater"),
                let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
@@ -140,6 +147,7 @@ struct BoardView: View {
                 round("Home and work", "house") { showsPlaces = true }
             }
             from
+            DueLine(commute: commute)
             // Beside the chips the freshness wraps to two lines; large type needs a line of its own.
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
