@@ -153,14 +153,10 @@ extension FeedStore {
     }
 
     /// The coming week of `schedule` between the two ends of the Usual Trip, which is all the widget shows.
-    static func saveForWidget(_ schedule: Schedule, _ trip: Trip) {
-        do {
-            guard let packed = try schedule.trimmed(for: trip, from: .now, days: 7)?.packed() else { return }
-            try FileManager.default.createDirectory(at: AppGroup.support, withIntermediateDirectories: true)
-            try packed.write(to: widgetFile, options: .atomic)
-        } catch {
-            Debug.note("feed", "can't save the widget's schedule", error)
-        }
+    static func saveForWidget(_ schedule: Schedule, _ trip: Trip) throws {
+        guard let packed = try schedule.trimmed(for: trip, from: .now, days: 7)?.packed() else { return }
+        try FileManager.default.createDirectory(at: AppGroup.support, withIntermediateDirectories: true)
+        try packed.write(to: widgetFile, options: .atomic)
     }
     #else
     /// The build's own, or a newer one the iPhone sent.

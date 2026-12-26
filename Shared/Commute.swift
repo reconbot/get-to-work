@@ -389,8 +389,12 @@ final class Commute {
         guard let trip = places.usualTrip else { return }
         let schedule = schedule
         Task.detached(priority: .utility) {
-            FeedStore.saveForWidget(schedule, trip)
-            WidgetCenter.shared.reloadAllTimelines()
+            do {
+                try FeedStore.saveForWidget(schedule, trip)
+                WidgetCenter.shared.reloadAllTimelines()
+            } catch {
+                Debug.note("feed", "can't save the widget's schedule", error)
+            }
         }
     }
     #endif
