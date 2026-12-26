@@ -23,6 +23,9 @@ public struct Walk: Sendable, Hashable, Codable {
     /// Further than this, a Station isn't one to walk to unless you said so.
     static let longest: TimeInterval = 1_800
 
+    /// Nearer than this, in metres, you're at the Station.
+    static let shortest = 100.0
+
     /// Rounded up, so it never promises a shorter walk.
     public var minutes: Int { Int((duration / 60).rounded(.up)) }
 }
@@ -63,6 +66,8 @@ public struct Places: Sendable, Hashable, Codable {
     public var saved: [Spot] = []
     /// The addresses the Trip on screen, or your Ride, is from and to. They're for now, so they aren't kept.
     public internal(set) var picked: [Place] = []
+    /// Where you are, for the Walk from there. Never kept, and not followed once you're on a Journey.
+    var here: Coordinate?
     /// The Stations you picked as such. You're going no further, even if home is a walk away.
     var pickedStations: Set<Station.ID> = []
 
@@ -91,7 +96,7 @@ public struct Places: Sendable, Hashable, Codable {
     /// Without what's only for now.
     public var kept: Places {
         var kept = self
-        (kept.picked, kept.pickedStations) = ([], [])
+        (kept.picked, kept.pickedStations, kept.here) = ([], [], nil)
         return kept
     }
 

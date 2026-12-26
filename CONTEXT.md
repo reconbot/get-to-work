@@ -70,6 +70,10 @@ _Avoid_: Riding, on board
 The one thing to do next on your Journey, and when: leave, board, get off or walk, or pick another Train once yours is canceled. The Watch leads with it.
 _Avoid_: Stage, status, progress
 
+**Stretch**:
+The part of a Journey that fills the map while you're on it: the Walk to the first Train, one Train, or the Walk at the end.
+_Avoid_: Stage, step, segment
+
 **Nearby**:
 The Option you seem to be on, going by where you are and how you're moving. It becomes the Ride once you Follow it.
 _Avoid_: Detected train, suggestion
@@ -97,10 +101,10 @@ Anywhere you can pick to go to or start from: a Station or a Place. Until you pi
 _Avoid_: Location, stop, favorite
 
 **Walk**:
-The way on foot between a Place and a Station in its Reach. Measured by Apple Maps, or a guess from the distance until it is.
+The way on foot between a Place, or where you are, and a Station in its Reach. Measured by Apple Maps, or a guess from the distance until it is. From where you are it stays a guess.
 
 **Journey**:
-You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.
+You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it, and open on it.
 _Avoid_: Commute, trip
 
 **Routine**:
@@ -112,7 +116,7 @@ A notice to leave for a Journey of your Routine, at the time or some minutes bef
 _Avoid_: Alert, notification
 
 **Plan**:
-One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey.
+One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey, and those two times lead each row of the lists.
 _Avoid_: Journey, itinerary
 
 **Minutes to spare**:

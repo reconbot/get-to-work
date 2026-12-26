@@ -1,7 +1,7 @@
 import CommuteCore
 import SwiftUI
 
-/// A Train, or two with a change, as one stop on the list's line.
+/// One stop on the list's line: when you leave and when you're there, then the Trains that take you.
 struct TrainRow: View {
     /// The large one is `selected`: yours, or the next Train until you tap another. A canceled one has no countdown.
     enum Role { case past, goNow(minutesLeft: Int), selected(Countdown?), later }
@@ -18,15 +18,31 @@ struct TrainRow: View {
     private var option: Option { outlook.option }
     private var isPast: Bool { if case .past = role { true } else { false } }
     private var isLarge: Bool { if case .selected = role { true } else { false } }
-    /// Nil an hour or more ahead, where the Train's own time is the large one.
+    /// The one you look out for gives the row its color.
+    private var line: String { option.legs[option.mainLeg].line }
+    private var leaves: (name: String, time: String) {
+        switch role {
+        case .goNow: ("Leave", "Now")
+        case .selected(let countdown?) where plan.leaveBy != nil:
+            switch countdown.goal {
+            case .leaving: ("Leave", countdown.date.time)
+            case .goingNow: ("Leave", "Now")
+            // Too late to walk it.
+            case .train: ("Train", outlook.departure.time)
+            }
+        default: (plan.leaveBy == nil ? "Train" : "Leave", (plan.leaveBy ?? outlook.departure).time)
+        }
+    }
+
+    /// Nil an hour or more ahead, where the time of day says enough.
     private var count: CountdownWords? {
         guard case .selected(let countdown?) = role, countdown.minutes != nil else { return nil }
         return CountdownWords(countdown)
     }
 
     var body: some View {
-        let track = LineTrack.line(isPast ? palette.past : palette.line(option.legs[0].line))
-        LineRow(mark: StopMark(kind: mark, line: option.legs[0].line), above: track, below: track) {
+        let track = LineTrack.line(isPast ? palette.past : palette.line(line))
+        LineRow(mark: StopMark(kind: mark, line: line), above: track, below: track) {
             words
         }
     }
@@ -43,23 +59,11 @@ struct TrainRow: View {
     }
 
     private var words: some View {
-        VStack(alignment: .leading, spacing: isLarge ? 4 : 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(outlook.departure.time, tightenedBy: isLarge && count == nil ? 2.5 : 0)
-                    .font(.helvetica(!isLarge ? isPast ? 17 : 26 : count == nil ? 60 : 34, bold: true))
-                    .strikethrough(outlook.isCanceled)
-                    .foregroundStyle(isPast || outlook.isCanceled ? palette.faint : palette.text)
-                    .besideStop()
-                if case .goNow = role { Text("Go now").font(.helvetica(16, bold: true)).foregroundStyle(palette.hurry) }
-                Spacer(minLength: 0)
-                Text(ending)
-                    .font(.helvetica(isLarge ? 19 : isPast ? 14 : 16, bold: !isPast))
-                    .foregroundStyle(outlook.isCanceled ? palette.hurry : isPast ? palette.faint : palette.text)
-                RowChevron(opens: isPast || isLarge)
+        VStack(alignment: .leading, spacing: isLarge ? 4 : 3) {
+            if isPast { past } else {
+                if isLarge { columns } else { times }
+                details
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            if !isPast { details }
         }
         .padding(.top, isPast ? 10 : isLarge ? 8 : 12)
         .padding(.bottom, isPast ? 10 : 12)
@@ -73,43 +77,111 @@ struct TrainRow: View {
         .padding(.vertical, isLarge ? 8 : 0)
     }
 
-    /// "home 6:32", or what became of the Train instead.
-    private var ending: String {
-        if outlook.isCanceled { return "Canceled" }
-        if isPast {
-            guard outlook.hasLeft(at: now) else { return "Leaves \(outlook.departure.countdown(from: now))" }
-            let minutes = -outlook.departure.minutes(from: now)
-            return minutes > 0 ? "Left \(minutes) min ago" : "Left"
+    /// "4:54 train", and what became of it.
+    private var past: some View {
+        let leg = option.legs[0], time = outlook.departure.time
+        return HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(leg.system == .subway ? "\(leg.line) train \(time)" : "\(time) \(leg.isBus ? "bus" : "train")")
+                .strikethrough(outlook.isCanceled)
+                .besideStop()
+            Spacer(minLength: 0)
+            Text(outcome).foregroundStyle(outlook.isCanceled ? palette.hurry : palette.faint)
+            RowChevron(opens: true)
         }
-        return "\(plan.finish?.kind?.rawValue ?? "arrives") \(plan.arrival.time)"
+        .font(.helvetica(15))
+        .foregroundStyle(palette.faint)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    private var outcome: String {
+        if outlook.isCanceled { return "Canceled" }
+        if isRiding { return "Your train" }
+        guard outlook.hasLeft(at: now) else { return "Leaves \(outlook.departure.countdown(from: now))" }
+        let minutes = -outlook.departure.minutes(from: now)
+        return minutes > 0 ? "Left \(minutes) min ago" : "Left"
+    }
+
+    /// "5:48 → 6:51".
+    private var times: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(leaves.time).accessibilityLabel("\(leaves.name) \(leaves.time)")
+                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.faint).accessibilityHidden(true)
+                Text(plan.arrival.time).accessibilityLabel("\(finish) \(plan.arrival.time)")
+            }
+            .font(.helvetica(26, bold: true))
+            .strikethrough(outlook.isCanceled)
+            .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+            .besideStop()
+            Spacer(minLength: 0)
+            if outlook.isCanceled {
+                Text("Canceled").font(.helvetica(16, bold: true)).foregroundStyle(palette.hurry)
+            } else if case .goNow(let minutes) = role {
+                Text("\(minutes) min to spare").font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
+            }
+            RowChevron(opens: false)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    private var finish: String { plan.finish?.name ?? "Arrives" }
+
+    /// The same two times, each under its name.
+    private var columns: some View {
+        HStack(spacing: 12) {
+            column(leaves.name, leaves.time).besideStop()
+            column(finish, plan.arrival.time)
+            RowChevron(opens: true)
+        }
+    }
+
+    private func column(_ name: String, _ time: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name).font(.helvetica(15, bold: true))
+            Text(time, tightenedBy: 1.5)
+                .font(.helvetica(38, bold: true))
+                .strikethrough(outlook.isCanceled)
+                .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var details: some View {
         if outlook.isCanceled {
-            small(option.legs[0].name)
-        } else {
-            if let count {
-                large(count)
-            } else if isLarge, let leaveBy = plan.leaveBy {
-                Text("Leave by \(leaveBy.time)").font(.helvetica(20, bold: true))
-            }
-            if outlook.minutesLate != 0, let status = outlook.status {
-                Text("\(status), scheduled \(option.departure.time)")
-                    .font(.helvetica(isLarge ? 15 : 14, bold: true))
-                    .foregroundStyle(outlook.minutesLate > 0 ? palette.warning : palette.text)
-            }
-            small(leaving)
-            if option.legs[0].mayLeaveEarly {
-                Text("May leave 5 min early").font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
-            }
-            ForEach(Array(option.legs.enumerated().dropFirst()), id: \.offset) { index, leg in
-                let wait = outlook.legs[index].departure.minutes(from: outlook.legs[index - 1].arrival)
-                let change = leg.system == .subway ? "Change to the \(leg.line) at \(leg.origin.name)" : "Change at \(leg.origin.name)"
-                Text(outlook.mayMissChange ? "You may miss the change at \(leg.origin.name)" : "\(change), \(wait) min")
-                    .font(.helvetica(14, bold: outlook.mayMissChange))
-                    .foregroundStyle(outlook.mayMissChange ? palette.hurry : palette.faint)
+            if isLarge { Text("Canceled").font(.helvetica(20, bold: true)).foregroundStyle(palette.hurry) }
+        } else if let count {
+            large(count)
+        }
+        if isRiding { Text("Your train").font(.helvetica(15, bold: true)) }
+        ForEach(option.legs.indices, id: \.self) { train($0) }
+        if !outlook.isCanceled {
+            if option.legs[0].mayLeaveEarly { alert("May leave 5 min early") }
+            if outlook.mayMissChange {
+                alert(option.legs.count == 2 ? "You may miss the change at \(option.legs[1].origin.name)" : "You may miss a change")
             }
         }
+    }
+
+    private func train(_ index: Int) -> some View {
+        let leg = option.legs[index], isLate = !outlook.isCanceled && outlook.minutesLate(leg: index) > 0
+        // A subway Station is worth naming before the first Train too: there may be several near you.
+        let namesStart = namesStart || isLarge && leg.system == .subway
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(palette.line(leg.line)).frame(width: 10, height: 10).accessibilityHidden(true)
+            Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))
+                .font(.helvetica(isLarge ? 16 : 15, bold: isLate))
+                .foregroundStyle(isLate ? palette.warning : isLarge ? palette.text : palette.faint)
+                .multilineTextAlignment(.leading)
+        }
+    }
+
+    private func alert(_ words: String) -> some View {
+        Text(words).font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
     }
 
     private func large(_ count: CountdownWords) -> some View {
@@ -119,33 +191,10 @@ struct TrainRow: View {
                 if !count.unit.isEmpty { Text(count.unit).font(.helvetica(22, bold: true)) }
             }
             .layoutPriority(1)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(count.headline).font(.helvetica(18, bold: true))
-                if let leaveBy = plan.leaveBy { Text("Leave by \(leaveBy.time)").font(.helvetica(16)) }
-            }
+            Text(count.headline).font(.helvetica(18, bold: true))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-    }
-
-    /// "From Tarrytown, leave by 5:45, planned track 16". The large Train's leave-by time has a line of its own.
-    private var leaving: String {
-        let leg = option.legs[0]
-        var parts = namesStart ? ["From \(leg.origin.name)"] : []
-        if case .goNow(let minutes) = role {
-            parts.append("\(minutes) min to spare")
-        } else if !isLarge, let leaveBy = plan.leaveBy {
-            parts.append("leave by \(leaveBy.time)")
-        }
-        if let track = outlook.trackWords(leg: 0) { parts.append(track) }
-        // Every subway Train says its line: the next one here is often another's.
-        if leg.system == .subway { parts.append(leg.name) } else if leg.isBus { parts.append("bus to \(leg.headsign)") } else if isLarge { parts.append("\(leg.headsign) train") }
-        let line = parts.joined(separator: ", ")
-        return line.prefix(1).uppercased() + line.dropFirst()
-    }
-
-    private func small(_ line: String) -> some View {
-        Text(line).font(.helvetica(isLarge ? 15 : 14)).foregroundStyle(isLarge ? palette.text : palette.faint)
     }
 }
 

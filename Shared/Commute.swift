@@ -538,6 +538,12 @@ final class Commute {
     }
     #endif
 
+    /// Not observed: a view that reads it draws again each minute anyway.
+    var position: Coordinate? { state.position(at: .now) }
+
+    /// Moves a demo's fixed clock on.
+    func skip(to time: Date) { if isDemo { change { $0.tick(to: time) } } }
+
     /// Nil when nothing says either way.
     func presence(on ride: Ride) -> Boarding.Presence? {
         if ride.option == self.ride?.option { return presence }
@@ -588,6 +594,14 @@ final class Commute {
         #if os(iOS)
         if !isDemo { Task { await keepScheduleCurrent() } }
         #endif
+    }
+
+    /// When the next Train there leaves after `leg`. Nil across Systems, which would take a long search.
+    func departure(after leg: Option.Leg, to end: Station) -> Date? {
+        let trip = Trip(from: leg.origin.id, to: end.id)
+        guard !trip.needsConnections else { return nil }
+        return schedule.options(for: trip, leaving: leg.departure.addingTimeInterval(60)...leg.departure.addingTimeInterval(7_200))
+            .map { Outlook($0, realtime: realtime) }.first { !$0.isCanceled }?.departure
     }
 
     /// The Ride that following an Option would start. Following nothing: that's `follow`.

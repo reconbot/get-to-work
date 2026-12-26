@@ -16,6 +16,16 @@ public struct StationMark: Sendable, Hashable, Identifiable {
     public var id: Station.ID { station.id }
 }
 
+/// The part of a Journey that fills the map: a Walk, or one Train.
+public enum Stretch: Sendable, Hashable {
+    /// All that's left of it, for a Train you're only looking at.
+    case whole
+    case walkToTrain
+    /// On that Train, or waiting for it.
+    case train(leg: Int)
+    case walkFromTrain
+}
+
 extension Ride {
     /// The Stations still to come, after the one last left, which shows where you are between two.
     public func stationsAhead(at now: Date) -> [Station] {
@@ -54,22 +64,45 @@ extension Ride {
         }
     }
 
-    /// What to keep in view on the way: the Stations still to come, with their names, and the track between.
-    public func mapMarks(at now: Date, schedule: Schedule, textSize: Double) -> [MapMark] {
+    /// What the map shows of your Journey now. On the platform the Walk is behind you, even before the Train comes.
+    public func stretch(at now: Date, plan: Plan, position: Coordinate?) -> Stretch {
+        switch progress(at: now) {
+        case .waiting:
+            let isThere = position.map { $0.metres(to: option.legs[0].origin.coordinate) < Walk.shortest } ?? false
+            return plan.start == nil || isThere ? .train(leg: 0) : .walkToTrain
+        case .riding(let leg, _, _), .changing(_, let leg): return .train(leg: leg)
+        case .arrived: return plan.finish == nil ? .train(leg: option.legs.count - 1) : .walkFromTrain
+        }
+    }
+
+    /// What to keep in view: of the Stations still to come, those in `stretch` with their names, and the way between.
+    public func mapMarks(of stretch: Stretch, plan: Plan, at now: Date, schedule: Schedule, textSize: Double) -> [MapMark] {
         let stations = option.legs.flatMap(\.calls).map(\.station).unique
-        let ahead = stationsAhead(at: now)
-        let names = ahead.map { station in
+        func named(_ station: Station) -> MapMark {
             let side = nameSide(of: station, among: stations)
             let name = NameBox(station, side: side, from: station.coordinate, metresPerPoint: 1, textSize: textSize)
             // The name starts beside the Station's dot.
             return MapMark(coordinate: station.coordinate, box: MapBox(left: -12, top: min(-12, -name.top), right: 13 + name.right, bottom: max(12, -name.bottom)))
         }
-        let track = option.legs.flatMap { leg -> [Coordinate] in
-            let calls = leg.calls.map(\.station).filter(ahead.contains)
-            guard let first = calls.first, let last = calls.last, first != last else { return [] }
-            return schedule.path(of: leg).between(first.coordinate, last.coordinate).simplified(tolerance: 200).points
+        func walk(_ end: Plan.End) -> [MapMark] { [MapMark(end.place.coordinate, radius: 15)] + end.place.walk.path.map { MapMark($0, radius: 6) } }
+        func trains(_ legs: ArraySlice<Option.Leg>) -> [MapMark] {
+            let ahead = stationsAhead(at: now).filter { station in legs.contains { $0.calls.contains { $0.station == station } } }
+            let track = legs.flatMap { leg -> [Coordinate] in
+                let calls = leg.calls.map(\.station).filter(ahead.contains)
+                guard let first = calls.first, let last = calls.last, first != last else { return [] }
+                return schedule.path(of: leg).between(first.coordinate, last.coordinate).simplified(tolerance: 200).points
+            }
+            return ahead.map(named) + track.map { MapMark($0, radius: 6) }
         }
-        return names + track.map { MapMark($0, radius: 6) }
+
+        switch stretch {
+        case .walkToTrain: return [named(option.legs[0].origin)] + (plan.start.map(walk) ?? [])
+        case .train(let leg): return trains(option.legs[leg...leg])
+        case .walkFromTrain: return [named(option.legs[option.legs.count - 1].destination)] + (plan.finish.map(walk) ?? [])
+        case .whole:
+            let ends = [now < plan.departure ? plan.start : nil, plan.finish].compactMap(\.self)
+            return trains(option.legs[...]) + ends.map { MapMark($0.place.coordinate, radius: 15) }
+        }
     }
 
     /// Track running southwest to northeast leaves the lower right clear; northwest to southeast, the upper.

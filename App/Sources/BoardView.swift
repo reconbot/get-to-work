@@ -4,9 +4,11 @@ import SwiftUI
 /// The next Trains for the Trip, as stops on a line, with "Now" between them and those too late to catch.
 struct BoardView: View {
     let commute: Commute
+    /// Closes it, when it's the sheet over the Journey you're on.
+    var close: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "search") ? .destination : UserDefaults.standard.bool(forKey: "from") ? .origin : nil
-    /// The Journey on screen: the Ride's, or a preview of another.
+    /// The Option on screen as a preview.
     @State private var viewing: Option?
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
@@ -31,15 +33,7 @@ struct BoardView: View {
                 .navigationTitle("Trains")
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $showsPlaces) { PlacesView(commute: commute) }
-                .navigationDestination(item: $viewing) { option in
-                    // Following a preview turns it into the Ride.
-                    JourneyView(commute: commute, ride: commute.ride.flatMap { $0.option == option ? $0 : nil } ?? commute.preview(option))
-                }
-        }
-        // It also ends by itself, a while after you arrive.
-        .onChange(of: commute.ride?.option) { old, new in
-            // Ended, or another Train took its place.
-            if viewing == old, new == nil || commute.recentSwitch != nil { viewing = new }
+                .navigationDestination(item: $viewing) { JourneyView(commute: commute, ride: commute.preview($0)) }
         }
         .sheet(item: $picking) { end in
             SpotPicker(commute: commute, isStart: end == .origin) { end == .origin ? commute.start(from: $0) : commute.go(to: $0) }
@@ -51,7 +45,6 @@ struct BoardView: View {
         }
         // One day's Trains look much like another's, so a new list left part way down seems not to have changed.
         .onChange(of: listing) { scroll.scrollTo(edge: .top) }
-        // `-demo riding` shows the board with its banner; the journey has its own shot.
         .onAppear {
             if UserDefaults.standard.bool(forKey: "due"),
                let theater = commute.schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: Coordinate(latitude: 40.7805, longitude: -73.9812)) {
@@ -70,7 +63,6 @@ struct BoardView: View {
                 if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: .place(.work)) }
             }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
-            if UserDefaults.standard.bool(forKey: "journey") { viewing = commute.ride?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
         }
@@ -89,6 +81,15 @@ struct BoardView: View {
 
     private var board: some View {
         VStack(spacing: 0) {
+            if let close {
+                HStack {
+                    Text("Other trains").font(.helvetica(26, bold: true)).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    Button("Done", action: close).font(.helvetica(17, bold: true)).buttonStyle(.plain).frame(minHeight: 44)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+            }
             header
             UmbrellaSign(commute: commute)
             ScrollView {
@@ -109,18 +110,15 @@ struct BoardView: View {
         .foregroundStyle(palette.text)
         .background(palette.ground)
         .tint(palette.line("Harlem"))
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let ride = commute.ride { banner(ride) }
-        }
     }
 
     /// Every Train as a stop: those just gone or out of reach, now, then those to come.
     @ViewBuilder private var line: some View {
         let earlier = commute.plannedStart == nil ? commute.earlier : []
         let days = commute.upcoming.byDay
-        let color = palette.line(commute.upcoming.first?.option.legs[0].line ?? "Harlem")
-        // A time you picked has no Train to hurry for.
-        let trains = commute.plannedStart == nil ? NextTrains(commute.upcoming, places: commute.places, at: commute.now) : nil
+        let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
+        // With a time you picked, or on a Journey, there's no Train to hurry for.
+        let trains = commute.plannedStart == nil && commute.ride == nil ? NextTrains(commute.upcoming, places: commute.places, at: commute.now) : nil
         LineBend(way: .arriving, color: earlier.isEmpty ? color : palette.past)
         ForEach(earlier) { row($0, as: .past) }
         if commute.plannedStart == nil { nowRow(above: earlier.isEmpty ? color : palette.past, below: color) }
@@ -134,7 +132,8 @@ struct BoardView: View {
 
     private func role(of outlook: Outlook, in trains: NextTrains?) -> TrainRow.Role {
         if outlook.option == commute.selected ?? trains?.next?.outlook.option {
-            return .selected(outlook.isCanceled ? nil : Countdown(to: outlook, places: commute.places, at: commute.now))
+            // On a Journey the count would be to leave a place you've already left.
+            return .selected(outlook.isCanceled || commute.ride != nil ? nil : Countdown(to: outlook, places: commute.places, at: commute.now))
         }
         if let trains, outlook == trains.goNow?.outlook { return .goNow(minutesLeft: trains.minutesLeft) }
         return .later
@@ -343,53 +342,36 @@ struct BoardView: View {
     }
 
     private func nearbyPanel(_ ride: Ride) -> some View {
-        Button { viewing = ride.option } label: { NearbyPanel(commute: commute, ride: ride) }
+        Button { open(ride.option) } label: { NearbyPanel(commute: commute, ride: ride) }
             .buttonStyle(.plain)
             .accessibilityHint("Shows the journey")
+    }
+
+    /// Yours is the Journey under the sheet.
+    private func open(_ option: Option) {
+        if let close, option == commute.ride?.option { close() } else { viewing = option }
     }
 
     /// Tapping a Train to come makes it the large one, and tapping that opens its Journey. One that's
     /// too late to catch has no countdown to show, so its first tap opens its Journey.
     @ViewBuilder private func row(_ outlook: Outlook, as role: TrainRow.Role) -> some View {
         let option = outlook.option
-        // The Ride knows the GPS delay too, so the row agrees with the banner.
+        // The Ride knows the GPS delay too, so the row agrees with the Journey.
         let ride = commute.ride.flatMap { $0.option == option ? $0 : nil }
         let train = TrainRow(outlook: outlook, plan: ride.map { commute.plan($0) } ?? commute.plan(outlook), role: role, now: commute.now, isRiding: ride != nil, namesStart: commute.hasOtherStarts)
         switch role {
         case .selected:
-            Button { viewing = option } label: { train }
+            Button { open(option) } label: { train }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isSelected)
                 .accessibilityHint(ride != nil ? "Shows your journey" : "Shows the journey")
         case .past:
-            Button { viewing = option } label: { train }.buttonStyle(.plain).accessibilityHint("Shows the journey")
+            Button { open(option) } label: { train }.buttonStyle(.plain).accessibilityHint("Shows the journey")
         case .goNow, .later:
             Button { withAnimation { commute.select(option) } } label: { train }.buttonStyle(.plain).accessibilityHint("Makes this train the large one")
         }
     }
 
-    private func banner(_ ride: Ride) -> some View {
-        let words = commute.nextStep(ride)
-        return Button { viewing = ride.option } label: {
-            HStack(spacing: 14) {
-                StopMark(kind: .train, line: ride.option.legs[0].line).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(commute.arrivalLine(ride)).font(.helvetica(20, bold: true))
-                    Text(words.sentence).font(.helvetica(15))
-                    DelayLabel(words: words, size: 13)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").fontWeight(.bold)
-            }
-            .foregroundStyle(palette.text)
-            .padding(16)
-            .background(palette.ground)
-            .overlay(alignment: .top) { palette.text.frame(height: 3) }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 /// Something wrong with the data behind the answers.
