@@ -193,7 +193,7 @@ extension Places.Kind {
 }
 
 extension Plan.End {
-    var symbol: String { kind?.symbol ?? "mappin" }
+    var symbol: String { isHere ? "location.fill" : kind?.symbol ?? "mappin" }
 }
 
 extension Commute {
@@ -215,20 +215,4 @@ func lineName(_ line: String, system: System, change: Station?) -> String {
     case .subway: "\(line) train"
     }
     return name + (change.map { ", change at \($0.name)" } ?? "")
-}
-
-extension Outlook {
-    /// "4 min late", or nil when the Realtime Feed has nothing to say about it.
-    var status: String? {
-        if isCanceled { return "Canceled" }
-        guard isLive else { return nil }
-        return switch minutesLate {
-        case 0: "On time"
-        case ..<0: "\(-minutesLate) min early"
-        default: "\(minutesLate) min late"
-        }
-    }
-
-    /// "Track 16", or "Planned track 16" until it's posted.
-    var trackLine: String? { trackWords(leg: 0).map { $0.prefix(1).uppercased() + $0.dropFirst() } }
 }

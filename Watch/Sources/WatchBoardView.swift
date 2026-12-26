@@ -45,7 +45,7 @@ struct WatchBoardView: View {
     }
 
     @ViewBuilder private var trains: some View {
-        let color = palette.line(commute.upcoming.first?.option.legs[0].line ?? "Harlem")
+        let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
         header(start)

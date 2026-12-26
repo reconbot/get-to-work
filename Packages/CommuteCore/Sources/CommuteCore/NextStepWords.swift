@@ -65,10 +65,10 @@ public struct NextStepWords: Sendable, Hashable {
             times = []
             sentence = detail
         case .leave(let start):
-            title = lead("Leave \(start.nameInSentence)")
+            title = lead(start.leaving)
             detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
-            times = [Time(name: "Leave \(start.nameInSentence)", date: step.date, detail: countdown), endTime]
-            sentence = "Leave \(start.nameInSentence) by \(step.date.clock), \(countdown)"
+            times = [Time(name: start.leaving, date: step.date, detail: countdown), endTime]
+            sentence = "\(start.leaving) by \(step.date.clock), \(countdown)"
         case .board(let leg):
             let origin = legs[leg].origin.name, track = outlook.trackWords(leg: leg)
             title = lead(leg > 0 ? "Next train" : legs[leg].isBus ? "Bus leaves" : "Train leaves")
@@ -143,6 +143,22 @@ private extension Ride {
 }
 
 extension Outlook {
+    /// One Train of it in a list: "5 train 5:20 from Fulton St" or "5:35 to Wassaic, 4 min late, track 16".
+    /// It says where from after a change, or when `namesStart`, and otherwise where the Train is going if `namesEnd`.
+    public func trainWords(leg index: Int, namesStart: Bool = false, namesEnd: Bool = false) -> String {
+        let leg = option.legs[index], time = legs[index].departure.time, late = minutesLate(leg: index)
+        let place = index > 0 || namesStart ? " from \(leg.origin.name)" : namesEnd ? " to \(leg.headsign)" : nil
+        let train = if leg.system == .subway {
+            "\(leg.line) train \(time)\(place ?? "")"
+        } else if leg.isBus {
+            "\(time) bus\(place ?? "")"
+        } else {
+            "\(time)\(place ?? " train")"
+        }
+        let status = legs[index].isCanceled ? "canceled" : late == 0 ? nil : late > 0 ? "\(late) min late" : "\(-late) min early"
+        return [train, status, legs[index].isCanceled ? nil : trackWords(leg: index)].compactMap(\.self).joined(separator: ", ")
+    }
+
     /// "track 16" once it's posted, and "planned track 16" until then.
     public func trackWords(leg: Int) -> String? {
         if option.legs[leg].isBus { return nil }

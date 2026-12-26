@@ -10,6 +10,8 @@ struct JourneyMap: View {
     let ride: Ride
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
+    /// Whether it's the Journey you're on, so the map keeps to the Walk or Train you're at. Another shows whole.
+    let isFollowing: Bool
     /// How much of the bottom the panel covers, once it's at rest.
     let panelHeight: CGFloat
 
@@ -33,16 +35,22 @@ struct JourneyMap: View {
         }
     }
 
-    /// The stretch still to go, as large as it fits clear of the buttons.
+    private func stretch(_ plan: Plan) -> Stretch {
+        // A canceled Train is nothing to walk to.
+        guard isFollowing, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
+        let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
+        // Someone else's Train doesn't end with your Walk.
+        return stretch == .walkFromTrain && commute.presence(on: ride) == .elsewhere ? .train(leg: ride.option.legs.count - 1) : stretch
+    }
+
+    /// The stretch to show, as large as it fits clear of the buttons.
     private func frame(in size: CGSize) -> MKMapRect {
         let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
-        var marks = ride.mapMarks(at: commute.now, schedule: commute.schedule, textSize: textSize)
-        if let finish = plan.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
-        if let start = plan.start, commute.now < plan.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
+        let marks = ride.mapMarks(of: stretch(plan), plan: plan, at: commute.now, schedule: commute.schedule, textSize: textSize)
 
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [
-            MapBox(left: 0, top: -60, right: 68, bottom: -2), // back button
+            MapBox(left: 0, top: -60, right: isFollowing ? 150 : 68, bottom: -2), // "Other trains", or the back button
             MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
         ]
         if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
@@ -168,8 +176,8 @@ private struct MovingMap: View, Animatable {
             .foregroundStyle(Color(.systemBackground).opacity(0.25))
             .mapOverlayLevel(level: .aboveLabels)
         ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
-            MapPolyline(coordinates: track.points).stroke(palette.ring, lineWidth: 12).mapOverlayLevel(level: .aboveLabels)
-            MapPolyline(coordinates: track.points).stroke(palette.line(track.line), lineWidth: 9).mapOverlayLevel(level: .aboveLabels)
+            MapPolyline(coordinates: track.points).stroke(palette.ring, lineWidth: 8).mapOverlayLevel(level: .aboveLabels)
+            MapPolyline(coordinates: track.points).stroke(palette.line(track.line), lineWidth: 5).mapOverlayLevel(level: .aboveLabels)
         }
     }
 
@@ -178,12 +186,15 @@ private struct MovingMap: View, Animatable {
             MapPolyline(coordinates: end.place.walk.path.map(CLLocationCoordinate2D.init))
                 .stroke(palette.text, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 7]))
                 .mapOverlayLevel(level: .aboveLabels)
-            Annotation(end.name, coordinate: CLLocationCoordinate2D(end.place.coordinate)) {
-                Image(systemName: end.symbol)
-                    .font(.caption)
-                    .foregroundStyle(palette.ground)
-                    .frame(width: 26, height: 26)
-                    .background(palette.next, in: .rect(cornerRadius: 6))
+            // MapKit's own dot marks where you are.
+            if !end.isHere {
+                Annotation(end.name, coordinate: CLLocationCoordinate2D(end.place.coordinate)) {
+                    Image(systemName: end.symbol)
+                        .font(.caption)
+                        .foregroundStyle(palette.ground)
+                        .frame(width: 26, height: 26)
+                        .background(palette.next, in: .rect(cornerRadius: 6))
+                }
             }
         }
     }

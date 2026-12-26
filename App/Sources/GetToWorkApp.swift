@@ -11,9 +11,9 @@ struct GetToWorkApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if Demo.requested == .widget { WidgetGallery() } else { BoardView(commute: commute).live(commute) }
+            if Demo.requested == .widget { WidgetGallery() } else { HomeView(commute: commute).live(commute) }
             #else
-            BoardView(commute: commute).live(commute)
+            HomeView(commute: commute).live(commute)
             #endif
         }
             .onChange(of: phase) { _, new in

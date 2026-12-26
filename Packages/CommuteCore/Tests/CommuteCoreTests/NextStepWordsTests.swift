@@ -26,6 +26,15 @@ import Testing
         return Realtime(asOf: now, calls: [Realtime.Key(train: leg.train, station: leg.origin.id, scheduled: leg.departure): call])
     }
 
+    @Test func leavingFromWhereYouAreNamesNoPlace() {
+        var places = Places()
+        let whitePlains = schedule.station("74")!.coordinate
+        // Under 9 minutes away.
+        places.here = Coordinate(latitude: whitePlains.latitude - 0.0045, longitude: whitePlains.longitude)
+        let words = words(toWork, at("2026-12-23 06:30"), places: places)
+        #expect(words.title == "Leave in" && words.sentence.hasPrefix("Leave by ") && words.times.first?.name == "Leave")
+    }
+
     @Test func everyScreenSaysTheSameStep() {
         let steps: [(time: String, title: String, sentence: String, names: [String])] = [
             ("06:30", "Leave home in", "Leave home by \(at("2026-12-23 06:38").clock), in 8 min", ["Leave home", "Work"]),
@@ -107,5 +116,27 @@ import Testing
         let posted = words(toWork, now, places: Places(), realtime: live(toWork, now, track: "2"))
         #expect(posted.sentence == "Leaves White Plains in 4 min, track 2" && posted.detail.hasSuffix("from White Plains, track 2"))
         #expect(!words(toWork, now, places: Places()).sentence.contains("track"))
+    }
+
+    // MARK: A Train in a list
+
+    @Test func aTrainSaysWhenItLeavesAndHowLateItIs() {
+        let plain = Outlook(toWork, realtime: nil)
+        #expect(plain.trainWords(leg: 0).hasPrefix("6:49 train"))
+        #expect(plain.trainWords(leg: 0, namesStart: true).hasPrefix("6:49 from White Plains"))
+        #expect(plain.trainWords(leg: 0, namesEnd: true).hasPrefix("6:49 to Grand Central"))
+        let late = Outlook(toWork, realtime: live(toWork, at("2026-12-23 06:30"), late: 240, track: "2"))
+        #expect(late.trainWords(leg: 0) == "6:53 train, 4 min late, track 2")
+        let canceled = Outlook(toWork, realtime: live(toWork, at("2026-12-23 06:30"), isCanceled: true))
+        #expect(canceled.trainWords(leg: 0) == "6:49 train, canceled")
+    }
+
+    @Test func theRailroadIsTheMainTrainAndAChangeSaysWhere() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let toSubway = try #require(merged.options(for: Trip(from: "74", to: "subway:418"), leaving: at("2026-12-23 06:00")...at("2026-12-23 09:00")).first)
+        let words = Outlook(toSubway, realtime: nil).trainWords(leg: 1)
+        #expect(words == "4 train 7:33 from Grand Central-42 St")
+        #expect(toSubway.mainLeg == 0)
+        #expect(Option(legs: toSubway.legs.reversed()).mainLeg == 1 && Option(legs: [toSubway.legs[1]]).mainLeg == 0)
     }
 }

@@ -36,6 +36,7 @@ extension Places {
     /// As they'd be with the Trip between these.
     func picking(_ spots: [Spot]) -> Places {
         var places = self
+        places.here = nil
         places.picked = spots.compactMap { if case .address(let place) = $0 { place } else { nil } }
         places.pickedStations = Set(spots.compactMap { if case .station(let id) = $0 { id } else { nil } })
         return places

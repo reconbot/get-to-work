@@ -41,15 +41,19 @@ shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
 shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
 shoot "$phone" net.rbrtr.gettowork start-light -demo start
 shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
-shoot "$phone" net.rbrtr.gettowork riding-light -demo riding
-shoot "$phone" net.rbrtr.gettowork canceled-light -demo riding -canceled YES
+shoot "$phone" net.rbrtr.gettowork others-light -demo riding -others YES
+shoot "$phone" net.rbrtr.gettowork others-canceled-light -demo riding -canceled YES -others YES
 # A slow runner can take longer than usual to draw its first maps.
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding -journey YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-map-light -demo riding -journey YES -steps NO
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-stations-light -demo riding -journey YES -unfold YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-elsewhere-light -demo riding -journey YES -elsewhere YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-canceled-light -demo riding -journey YES -canceled YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding -journey YES -switched YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-map-light -demo riding -steps NO
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-stations-light -demo riding -unfold YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-elsewhere-light -demo riding -elsewhere YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-canceled-light -demo riding -canceled YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding -switched YES
+# The map at each stretch: walking to the first train, on the subway, then the walk at the end.
+settle=12 shoot "$phone" net.rbrtr.gettowork walk-to-train-light -demo board -follow YES
+settle=12 shoot "$phone" net.rbrtr.gettowork subway-first-light -demo subway -follow YES -skip 3
+settle=12 shoot "$phone" net.rbrtr.gettowork walk-from-train-light -demo board -follow YES -arrived YES
 settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
 shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
@@ -97,7 +101,7 @@ shoot "$phone" net.rbrtr.gettowork settings-dark -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-dark -demo board -places YES -home YES -reminder YES
 shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
 settle=12 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -journey YES
+settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
 sips -Z 1311 build/shots/*.png > /dev/null

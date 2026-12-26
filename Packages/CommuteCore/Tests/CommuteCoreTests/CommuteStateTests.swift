@@ -28,6 +28,54 @@ import Testing
         state.located(at: fix(position, time, accuracy: accuracy, speed: speed), isFirst: isFirst, at: time)
     }
 
+    // MARK: The Walk from where you are
+
+    /// About 9 minutes south of Harlem-125 St, and near no Place.
+    private var nearHarlem: Coordinate {
+        let harlem = schedule.station("4")!.coordinate
+        return Coordinate(latitude: harlem.latitude - 0.005, longitude: harlem.longitude)
+    }
+
+    private func leaveBy(_ state: CommuteState) throws -> Date? { Plan(try #require(state.upcoming.first), places: state.places).leaveBy }
+
+    @Test func awayFromYourPlacesTheWalkCountsFromWhereYouAre() throws {
+        var state = state(at: at("2026-12-23 17:00"))
+        locate(&state, nearHarlem, Self.evening, isFirst: true)
+        state.go(to: .place(.home), at: Self.evening)
+        // The 5:20 may go at 5:15. Take off 9 minutes to walk and 3 to spare.
+        let plan = Plan(try #require(state.upcoming.first), places: state.places)
+        #expect(plan.start?.isHere == true && plan.leaveBy?.clock == at("2026-12-23 17:03").clock)
+        #expect(state.places.kept.here == nil)
+    }
+
+    @Test func atTheStationOrMovingThereIsNoWalkToCount() throws {
+        var state = state()
+        locate(&state, schedule.station("4")!.coordinate, Self.evening, isFirst: true)
+        state.go(to: .place(.home), at: Self.evening)
+        #expect(try leaveBy(state) == nil)
+        locate(&state, nearHarlem, Self.evening + 10, speed: 12)
+        #expect(try leaveBy(state) == nil)
+    }
+
+    @Test func aStationYouPickedToStartFromHasNoWalk() throws {
+        var state = state()
+        locate(&state, nearHarlem, Self.evening, isFirst: true)
+        state.start(from: .station("4"), at: Self.evening)
+        #expect(try leaveBy(state) == nil)
+    }
+
+    @Test func walkingToTheTrainYouFollowKeepsItsLeaveByTime() throws {
+        var state = state()
+        locate(&state, nearHarlem, Self.evening, isFirst: true)
+        state.go(to: .place(.home), at: Self.evening)
+        let option = try #require(state.upcoming.first).option
+        state.follow(option, at: Self.evening)
+        let leaveBy = Plan(try #require(state.ride), realtime: nil, places: state.places).leaveBy
+        locate(&state, schedule.station("4")!.coordinate, Self.evening + 300)
+        let later = Plan(try #require(state.ride), realtime: nil, places: state.places).leaveBy
+        #expect(leaveBy != nil && later == leaveBy)
+    }
+
     // MARK: Which way the Trip goes
 
     @Test func theFirstFixPicksTheDirectionAndLaterOnesDoNot() {

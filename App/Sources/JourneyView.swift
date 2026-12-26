@@ -7,6 +7,8 @@ import SwiftUI
 struct JourneyView: View {
     let commute: Commute
     let ride: Ride
+    /// Shows the other Trains, when this is the Journey you're on and so the app's first screen.
+    var showOthers: (() -> Void)?
     @State private var isOpen = UserDefaults.standard.object(forKey: "steps") == nil || UserDefaults.standard.bool(forKey: "steps")
     @State private var closedHeight: CGFloat = 170
     @State private var lineHeight: CGFloat = 340
@@ -14,7 +16,6 @@ struct JourneyView: View {
     @GestureState private var pull: CGFloat = 0
     /// The runs of Stations opened up, by the ID of their first.
     @State private var unfolded: Set<String> = UserDefaults.standard.bool(forKey: "unfold") ? [Self.passedID, "more-0"] : []
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
     private static let passedID = "passed"
@@ -32,7 +33,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, isFollowing: isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
                     // Always there, or they'd fade in place while the panel slides away from them.
@@ -57,6 +58,13 @@ struct JourneyView: View {
         .navigationTitle(isFollowing ? "" : ride.option.departure.day(from: commute.now))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            if let showOthers {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: showOthers) { Text("Other trains").font(.helvetica(17, bold: true)).foregroundStyle(palette.text) }
+                }
+            }
+        }
     }
 
     /// What shows without pulling the panel up.
@@ -81,10 +89,7 @@ struct JourneyView: View {
     /// Follow and End take turns in one spot.
     @ViewBuilder private var mainButton: some View {
         if isFollowing {
-            EndJourneyButton(font: Self.buttonFont) {
-                dismiss()
-                commute.endRide()
-            }
+            EndJourneyButton(font: Self.buttonFont) { commute.endRide() }
         } else {
             Button { commute.follow(ride.option) } label: { JourneyButtonLabel(kind: .follow, font: Self.buttonFont) }
                 .buttonStyle(.plain)
@@ -101,6 +106,12 @@ struct JourneyView: View {
                     StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(currentLeg.system == .subway ? currentLeg.name : currentLeg.name(at: currentLeg.departure.time)).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                        // Before you set out, the Train to be in time for may not be the first.
+                        if isWaiting, currentLeg.origin != ride.option.legs[0].origin, !words.isTrainInTrouble {
+                            Text(["From \(currentLeg.origin.name)", Outlook(ride.option, realtime: commute.realtime).trackWords(leg: ride.option.mainLeg)].compactMap(\.self).joined(separator: ", "))
+                                .font(.helvetica(14))
+                                .foregroundStyle(palette.faint)
+                        }
                         DelayLabel(words: words, size: 14)
                     }
                     Spacer(minLength: 0)
@@ -122,7 +133,7 @@ struct JourneyView: View {
                     }
                 }
                 if isFollowing, let change = commute.recentSwitch { note("\(change.words), so this is your train now.") }
-                if isElsewhere { note("You're not on this train, just following it.") }
+                if isElsewhere { note("You're not on this train, just following it.") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
             .multilineTextAlignment(.leading)
@@ -150,10 +161,12 @@ struct JourneyView: View {
             .background(palette.chip, in: .rect(cornerRadius: 10))
     }
 
-    /// The Train you're on, or the next one you'll board.
+    private var isWaiting: Bool { ride.progress(at: commute.now) == .waiting }
+
+    /// The Train you're on, or the one to be in time for.
     private var currentLeg: Option.Leg {
         switch ride.progress(at: commute.now) {
-        case .waiting: ride.option.legs[0]
+        case .waiting: ride.option.legs[ride.option.mainLeg]
         case .riding(let leg, _, _): ride.option.legs[leg]
         case .changing(_, let leg): ride.option.legs[leg]
         case .arrived: ride.option.legs[ride.option.legs.count - 1]
@@ -171,7 +184,7 @@ struct JourneyView: View {
                 VStack(spacing: 0) {
                     if passed.isEmpty, let start, let leaveBy = plan.leaveBy {
                         LineRow(mark: StopMark(kind: .place(start.symbol)), above: .none, below: .walk) {
-                            entry("Leave \(start.nameInSentence) by", leaveBy, isMain: true)
+                            entry("\(start.leaving) by", leaveBy, isMain: true)
                         }
                         walk(start.place.walk, to: ride.option.legs[0].origin.name)
                     }

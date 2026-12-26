@@ -16,11 +16,16 @@ public struct Plan: Sendable, Hashable {
         /// Nil for an address you searched for.
         public let kind: Places.Kind?
         public let place: Place
+        /// Where you are, rather than somewhere with a name.
+        public var isHere = false
 
         /// "Home", or "Bryant Park".
         public var name: String { kind?.name ?? place.name ?? place.address }
         /// The same inside a sentence, as in "Leave home".
         public var nameInSentence: String { kind?.rawValue ?? name }
+
+        /// "Leave home", or only "Leave" from where you are.
+        public var leaving: String { isHere ? "Leave" : "Leave \(nameInSentence)" }
 
         /// How much nearer the Station than home or work you have to be to count as on your way.
         private static let onYourWay = 250.0
@@ -42,7 +47,7 @@ public struct Plan: Sendable, Hashable {
 
     private init(_ outlook: Outlook, trainArrival: Date, places: Places) {
         let legs = outlook.option.legs
-        start = places.end(at: legs[0].origin)
+        start = places.end(at: legs[0].origin) ?? places.here(for: legs[0].origin)
         finish = places.end(at: legs[legs.count - 1].destination)
         departure = outlook.departure
         self.trainArrival = trainArrival
@@ -56,6 +61,13 @@ public struct Plan: Sendable, Hashable {
 
 extension Places {
     func place(at station: Station) -> Place? { end(at: station)?.place }
+
+    /// Where you are, when that's a walk from the Station and you didn't pick it to start from.
+    fileprivate func here(for station: Station) -> Plan.End? {
+        guard let here, !pickedStations.contains(station.id), here.metres(to: station.coordinate) >= Walk.shortest else { return nil }
+        let place = Place(address: "", coordinate: here, station: station)
+        return place.walk.duration <= Walk.longest ? Plan.End(kind: nil, place: place, isHere: true) : nil
+    }
 
     /// The Place that uses the Station, or else the nearest one you could walk to it from.
     func end(at station: Station) -> Plan.End? {
