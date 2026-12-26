@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/reconbot/get-to-work/compare/v0.9.2...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* say less when all is well, and list trains out of reach as past ([#23](https://github.com/reconbot/get-to-work/issues/23)) ([cb5b9b9](https://github.com/reconbot/get-to-work/commit/cb5b9b936b64cc96e11e7d3b23f31566b81fd6ca))
+
+
+### Bug Fixes
+
+* clear a location arrow left after following ([#25](https://github.com/reconbot/get-to-work/issues/25)) ([686d49a](https://github.com/reconbot/get-to-work/commit/686d49a62d9b38c9f75ec10597cec6572a99d53e))
+* go back to the top of the list when it changes ([#21](https://github.com/reconbot/get-to-work/issues/21)) ([2535be4](https://github.com/reconbot/get-to-work/commit/2535be444289af9ef0b9f339ce6b936e9c38243f))
+
 ## [0.9.2](https://github.com/reconbot/get-to-work/compare/v0.9.1...v0.9.2) (2026-12-25)
 
 
