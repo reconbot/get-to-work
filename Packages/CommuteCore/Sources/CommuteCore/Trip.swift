@@ -22,7 +22,7 @@ public struct Coordinate: Sendable, Hashable, Codable {
     }
 }
 
-/// A Metro-North station. `id` is its GTFS `stop_id`.
+/// One System's station. `id` is its GTFS `stop_id`, and which System that's from.
 public struct Station: Sendable, Hashable, Identifiable, Codable {
     public let id: String
     public let name: String
@@ -30,6 +30,8 @@ public struct Station: Sendable, Hashable, Identifiable, Codable {
 
     /// Where the app goes until you set work.
     public static let grandCentral: ID = "1"
+
+    public var system: System { System(of: id) }
 
     public init(id: String, name: String, coordinate: Coordinate) {
         self.id = id
@@ -46,6 +48,12 @@ public struct Trip: Sendable, Hashable, Codable {
     public init(from origin: Station.ID, to destination: Station.ID) {
         self.origin = origin
         self.destination = destination
+    }
+
+    /// It uses the subway or two Systems. Within a railroad, one change is enough.
+    public var needsConnections: Bool {
+        let system = System(of: origin)
+        return system == .subway || system != System(of: destination)
     }
 
     public var reversed: Trip { Trip(from: destination, to: origin) }
@@ -88,12 +96,13 @@ public struct TripEnds: Sendable, Hashable {
 }
 
 extension Schedule {
-    /// The Station nearest `location` that has a Train to `target` today or tomorrow, or `target`
-    /// itself. A few Stations see no Trains for days.
+    /// The Station of `target`'s System nearest `location` that has a Train there today or tomorrow, or
+    /// `target` itself. A few Stations see no Trains for days.
     func startingStation(near location: Coordinate, to target: Station.ID, at now: Date) -> Station? {
-        let nearest = stations.sorted { $0.coordinate.metres(to: location) < $1.coordinate.metres(to: location) }
+        let system = System(of: target)
+        let nearest = stations.filter { $0.system == system }.sorted { $0.coordinate.metres(to: location) < $1.coordinate.metres(to: location) }
         return nearest.prefix(3).first {
-            $0.id == target || !options(for: Trip(from: $0.id, to: target), leaving: Self.listing(from: now)).isEmpty
+            $0.id == target || !options(for: Trip(from: $0.id, to: target), leaving: Self.listing(from: now, for: Trip(from: $0.id, to: target))).isEmpty
         } ?? nearest.first
     }
 }

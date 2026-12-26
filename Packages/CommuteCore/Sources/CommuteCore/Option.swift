@@ -30,6 +30,15 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
         public var departure: Date { calls[0].departure }
         public var arrival: Date { calls[calls.count - 1].arrival }
         public var isBus: Bool { track == "BUS" }
+        public var system: System { System(of: origin.id) }
+
+        /// "Train 823 to Wassaic", or "4 train to Woodlawn": subway Trains have no numbers.
+        public var name: String {
+            isBus ? "Bus to \(headsign)" : system == .subway ? "\(line) train to \(headsign)" : "Train \(train) to \(headsign)"
+        }
+
+        /// "5:33 to Wassaic", or "5:33 4 train to Woodlawn".
+        public func name(at time: String) -> String { system == .subway ? "\(time) \(name)" : "\(time) to \(headsign)" }
     }
 
     public struct Call: Sendable, Hashable, Codable {
@@ -47,9 +56,7 @@ extension Schedule {
 
     /// Every Option for `trip` leaving within `window`, soonest first.
     public func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
-        let systems = (System(of: trip.origin), System(of: trip.destination))
-        // Within a railroad, one change is enough.
-        if systems.0 != systems.1 || systems.0 == .subway { return connections(for: trip, leaving: window) }
+        if trip.needsConnections { return connections(for: trip, leaving: window) }
         guard let origin = index(of: trip.origin), let destination = index(of: trip.destination), origin != destination else { return [] }
         let calendar = Self.calendar
         // Trains after midnight belong to the day before.

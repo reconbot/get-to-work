@@ -16,11 +16,16 @@ public struct Switch: Sendable, Hashable, Codable {
     public let headsign: String
     /// The first leg that's new. The ones before it stay as they were.
     public let leg: Int
+    /// The next subway Train on the same line, a few minutes later, isn't worth a tap on the wrist.
+    /// Optional because Rides saved before it lack it.
+    var isRoutine: Bool? = nil
 }
 
 extension CommuteState {
     /// How long after the Train you can't make another still counts as the next.
     private static let longestGap: TimeInterval = 21_600
+    /// Getting in this much later is news, however frequent the Trains are.
+    private static let newsworthy: TimeInterval = 600
     /// Around the start of a leg, in metres. Further off you may be on another Train, or meeting someone.
     private static let nearby = 1_000.0
 
@@ -35,7 +40,8 @@ extension CommuteState {
         rest[0].walk = old.walk
         var new = Ride(Option(legs: kept + rest), keeping: trouble.leg, of: ride)
         if let realtime { new.update(from: realtime) }
-        return (new, Switch(reason: trouble.reason, departure: old.departure, headsign: old.headsign, leg: trouble.leg))
+        let isRoutine = old.system == .subway && option.legs[0].line == old.line && new.arrival.timeIntervalSince(ride.arrival) < Self.newsworthy
+        return (new, Switch(reason: trouble.reason, departure: old.departure, headsign: old.headsign, leg: trouble.leg, isRoutine: isRoutine ? true : nil))
     }
 
     private func trouble(with ride: Ride, chosenAt: Date, at time: Date) -> (reason: Switch.Reason, leg: Int)? {
@@ -73,7 +79,8 @@ extension CommuteState {
         let position = position(at: time)
         let trip = Trip(from: old.origin.id, to: destination)
         // From further back, as one due before then may be running late.
-        return schedule.options(for: trip, leaving: earliest.addingTimeInterval(-Outlook.mostLate)...earliest.addingTimeInterval(Self.longestGap))
+        let (late, gap) = trip.needsConnections ? (1_800, 5_400) : (Outlook.mostLate, Self.longestGap)
+        return schedule.options(for: trip, leaving: earliest.addingTimeInterval(-late)...earliest.addingTimeInterval(gap))
             .map { Outlook($0, realtime: realtime) }
             .filter { outlook in
                 guard outlook.departure >= earliest, !outlook.hasLeft(at: now), !outlook.isCanceled, !outlook.mayMissChange,

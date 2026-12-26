@@ -52,6 +52,8 @@ settle=9 shoot "$phone" net.rbrtr.gettowork journey-canceled-light -demo riding 
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding -journey YES -switched YES
 settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
+shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
+settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
 shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
@@ -72,6 +74,7 @@ shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
 xcrun simctl ui "$phone" appearance dark
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
+shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
 shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
 shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
 shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
@@ -96,5 +99,6 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-canceled -demo riding -canc
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-switched -demo riding -switched YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-look -demo board -preview YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-subway -demo subway
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES

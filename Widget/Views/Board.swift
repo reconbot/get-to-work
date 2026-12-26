@@ -97,6 +97,7 @@ struct Board {
         line = train.option.legs[0].line
         switch train.legs[0].track {
         case _ where train.option.legs[0].isBus: track = "Bus"
+        case _ where train.option.legs[0].system == .subway: track = "\(line) train"
         case .posted(let name): (track, isTrackPosted) = ("Track \(name)", true)
         case .planned(let name): track = "Planned track \(name)"
         case nil: break

@@ -84,6 +84,36 @@ private extension DateFormatter {
         }
     }
 
+    @Test func theAppListsItWithTheFeedsItsTrainsAreIn() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let start = at("2026-12-23 06:00"), trip = Trip(from: "74", to: "subway:418")
+        var state = CommuteState(schedule: merged, ends: TripEnds(trip), at: start)
+        #expect(state.liveFeeds == [.metroNorth, .numbers])
+        let option = try #require(state.upcoming.first?.option)
+        // Searched once, and still right an hour on.
+        for minutes in [30.0, 59, 95] {
+            state.tick(to: start + minutes * 60)
+            #expect(state.upcoming.map(\.option) == (option.departure >= state.now ? [option] : []))
+        }
+        state.choose(TripEnds(usualTrip), at: start)
+        #expect(state.liveFeeds == [.metroNorth])
+    }
+
+    @Test func theWidgetKeepsOnlyTheLinesYouUse() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let start = at("2026-12-23 06:00"), window = start...at("2026-12-23 09:00"), trip = Trip(from: "74", to: "subway:418")
+        let across = try #require(merged.trimmed(for: trip, from: start, days: 1))
+        #expect(across.options(for: trip, leaving: window) == merged.options(for: trip, leaving: window))
+        let along = try #require(merged.trimmed(for: usualTrip, from: start, days: 1))
+        #expect(along.options(for: usualTrip, leaving: window) == merged.options(for: usualTrip, leaving: window))
+        #expect(along.options(for: trip, leaving: window).isEmpty)
+    }
+
+    @Test func severalLinesCanCallAtAStation() throws {
+        let lines = try SystemTests().subway.linesByStation()
+        #expect(lines["subway:631"]?.contains("4") == true)
+    }
+
     @Test func aChangeTakesThreeMinutes() {
         var city = City()
         city.train("A", 8, 0, (City.elm, 0), (City.main, 10))

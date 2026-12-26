@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 25, 2026.
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 26, 2026.
 
 Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
 
@@ -27,7 +27,7 @@ Any service on the internet sees the internet (IP) address a request comes from,
 
 | Service | What it's sent | Why |
 | --- | --- | --- |
-| **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. Never your location, stations or addresses. | Train times, delays and tracks |
+| **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad and for each group of subway lines, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
 | **Apple Maps** | The address you search for or pick from Contacts; your position, when you tap "Use where I am now"; the positions of home, work and their stations; and the area of any map you open. | Finding addresses, measuring walks and drawing maps |
 | **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
 

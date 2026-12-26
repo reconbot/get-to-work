@@ -47,6 +47,7 @@ final class Commute {
     /// Fixed at a moment: what you tap still shows, but nothing is fetched, saved or sent, and `live` does nothing.
     let isDemo: Bool
     private let store = FeedStore()
+    private var feeds = LiveFeeds()
     private static let rideKey = "ride", choiceKey = "choice"
     private let link = WatchLink()
     #if os(iOS)
@@ -65,12 +66,15 @@ final class Commute {
             (state, forecasts, feedCheck) = demo.opening(in: FeedStore.savedSchedule())
         } else {
             forecasts = ForecastStore.saved()
-            state = CommuteState(schedule: FeedStore.savedSchedule(), realtime: store.savedRealtime(), places: AppGroup.places ?? Places(),
+            let started = ContinuousClock.now
+            state = CommuteState(schedule: FeedStore.savedSchedule(), places: AppGroup.places ?? Places(),
                                  ride: Self.saved(Ride.self, Self.rideKey), choice: Self.saved(Choice.self, Self.choiceKey), at: .now)
+            Debug.note("feed", "schedule read and searched in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
         }
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
         show(state)
         guard !isDemo else { return }
+        readSavedFeeds()
         link.choiceArrived = { [weak self] in self?.received($0) }
         if let choice = state.choice { link.send(choice) }
         updateAlerts()
@@ -80,6 +84,7 @@ final class Commute {
         if places != Places() { AppGroup.places = places }
         link.send(places)
         link.send(schedule, etag: FeedStore.scheduleETag)
+        shareScheduleWithWidget()
         #else
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
         // The last run may have crashed before it could send its own.
@@ -109,6 +114,7 @@ final class Commute {
             AppGroup.places = places
             #if os(iOS)
             link.send(places)
+            if state.places.usualTrip != old.places.usualTrip { shareScheduleWithWidget() }
             #endif
         }
         if hasNewRide || hasNewPlaces || hasNewChoice { updateAlerts() }
@@ -157,14 +163,13 @@ final class Commute {
         /// This is a second request, made because the first failed though the phone is online.
         var isRetry = false
         while !Task.isCancelled {
-            do {
-                let latest = try await store.realtime()
-                fetched(problem: nil)
-                change { $0.received(latest, at: .now) }
-                // A Track is news even when the Ride stays the same.
-                if ride != nil, realtime?.asOf == latest.asOf { updateAlerts() }
-                checked(FeedCheck(at: .now, newest: max(latest.asOf, realtime?.asOf ?? .distantPast)))
-            } catch {
+            let wanted = state.liveFeeds
+            var latest = feeds, problem: (any Error)?
+            do { try await store.refresh(&latest, wanted, in: schedule) } catch { problem = error }
+            // The others came in even when one failed.
+            feeds = latest
+            takeFeeds(wanted)
+            if let error = problem {
                 // A failure is a dead spot as often as not: the last copy stands, with its age.
                 if !Task.isCancelled { fetched(problem: Debug.describe(error)) }
                 let check = FeedCheck(at: .now, newest: realtime?.asOf), isAnswer = FeedStore.isAnswer(error)
@@ -176,10 +181,29 @@ final class Commute {
                     continue
                 }
                 if !Task.isCancelled { checked(isOnline ? check : nil) }
+            } else {
+                fetched(problem: nil)
+                checked(FeedCheck(at: .now, newest: feeds.merged(wanted)?.asOf))
             }
             isRetry = false
-            try? await Task.sleep(for: .seconds(isOnScreen ? 30 : ride?.feedInterval(at: .now) ?? 30))
+            let next = Date.now.addingTimeInterval(isOnScreen ? 30 : ride?.feedInterval(at: .now) ?? 30)
+            // Another Trip may need another Feed, and shouldn't wait for it.
+            while !Task.isCancelled, Date.now < next, state.liveFeeds.isSubset(of: wanted) {
+                try? await Task.sleep(for: .seconds(isOnScreen ? 1 : next.timeIntervalSinceNow))
+            }
         }
+    }
+
+    private func readSavedFeeds() {
+        feeds = store.saved(state.liveFeeds, in: schedule)
+        takeFeeds(state.liveFeeds)
+    }
+
+    private func takeFeeds(_ wanted: Set<LiveFeed>) {
+        guard let latest = feeds.merged(wanted) else { return }
+        change { $0.received(latest, at: .now) }
+        // A Track is news even when the Ride stays the same.
+        if ride != nil { updateAlerts() }
     }
 
     /// Runs while the app is on screen, for the Trip shown.
@@ -255,6 +279,7 @@ final class Commute {
             Debug.note("feed", "schedule checked, to \(latest.days.upperBound)")
             replaceSchedule(with: latest)
             link.send(schedule, etag: FeedStore.scheduleETag)
+            shareScheduleWithWidget()
         } catch {
             if !Task.isCancelled { Debug.note("feed", "schedule failed", error) }
         }
@@ -357,6 +382,18 @@ final class Commute {
     #endif
 
     func station(_ id: Station.ID) -> String { schedule.station(id)?.name ?? "Unknown station" }
+
+    #if os(iOS)
+    /// At each launch too, as it holds only the coming week.
+    private func shareScheduleWithWidget() {
+        guard let trip = places.usualTrip else { return }
+        let schedule = schedule
+        Task.detached(priority: .utility) {
+            FeedStore.saveForWidget(schedule, trip)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+    #endif
 
     /// Tells the widget only what it would show differently, because a new delay can come every second.
     private func shareWithWidget() {

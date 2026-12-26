@@ -102,7 +102,7 @@ struct JourneyView: View {
                 HStack(spacing: 10) {
                     StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(currentLeg.departure.time) to \(currentLeg.headsign)").font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(currentLeg.name(at: currentLeg.departure.time)).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
                         DelayLabel(words: words, size: 14)
                     }
                     Spacer(minLength: 0)
@@ -212,6 +212,7 @@ struct JourneyView: View {
                 foldRow(fold.id, closed: "\(fold.stops.count) \(startsLine ? "stations between" : "more stations")",
                         open: "Hide \(fold.stops.count) stations", above: .line(color), color: color)
             }
+            if row.stops[0].kind == .board, row.stops[0].leg > 0, !row.isPassed { change(to: ride.option.legs[row.stops[0].leg]) }
             if !hidden.contains(row.id) { station(row, isFirst: startsLine && row.id == stations.first?.id) }
             if let boarding = row.stops.last, boarding.kind == .board { train(boarding.leg) }
         }
@@ -240,7 +241,7 @@ struct JourneyView: View {
         .accessibilityValue(isUnfolded ? "Open" : "Closed")
     }
 
-    /// One Station of the line. A change is one row for both Trains.
+    /// One Station of the line. A change is one row for both Trains, unless you walk to another Station.
     private struct StationRow: Identifiable {
         let stops: [RideStop]
         var id: String { stops[0].id }
@@ -250,7 +251,7 @@ struct JourneyView: View {
     private var stationRows: [StationRow] {
         var rows: [StationRow] = []
         for stop in ride.stops(at: commute.now) {
-            if stop.kind == .board, let last = rows.last?.stops[0] {
+            if stop.kind == .board, ride.option.legs[stop.leg].walk == nil, let last = rows.last?.stops[0] {
                 rows[rows.count - 1] = StationRow(stops: [last, stop])
             } else {
                 rows.append(StationRow(stops: [stop]))
@@ -263,9 +264,10 @@ struct JourneyView: View {
 
     @ViewBuilder private func station(_ row: StationRow, isFirst: Bool) -> some View {
         let first = row.stops[0], last = row.stops[row.stops.count - 1]
-        let isWalkedTo = isFirst && !row.isPassed && start != nil
+        let isWalkedTo = isFirst && !row.isPassed && start != nil || first.kind == .board && first.leg > 0
+        let walksOn = last.kind == .alight && last.leg + 1 < ride.option.legs.count
         let above: LineTrack = isWalkedTo ? .walk : isFirst ? .none : .line(color(first))
-        let below: LineTrack = last.kind != .alight ? .line(color(last)) : plan.finish == nil || isElsewhere ? .none : .walk
+        let below: LineTrack = last.kind != .alight ? .line(color(last)) : walksOn ? .walk : plan.finish == nil || isElsewhere ? .none : .walk
         if row.stops.count > 1 {
             LineRow(above: above, below: below) {
                 VStack(spacing: 10) {
@@ -303,16 +305,23 @@ struct JourneyView: View {
     private func train(_ index: Int) -> some View {
         let leg = ride.option.legs[index]
         let track = Outlook(ride.option, realtime: commute.realtime).trackWords(leg: index)
-        let name = leg.isBus ? "Bus to \(leg.headsign)" : "Train \(leg.train) to \(leg.headsign)"
-        let line = [name, track, leg.isPeak ? "peak" : "off-peak"].compactMap { $0 }.joined(separator: ", ")
+        let fare: String? = leg.system == .subway ? nil : leg.isPeak ? "peak" : "off-peak"
+        let line = [leg.name, track, fare].compactMap { $0 }.joined(separator: ", ")
         return LineRow(above: .line(palette.line(leg.line)), below: .line(palette.line(leg.line))) {
             Text(line).font(.helvetica(15)).foregroundStyle(palette.faint).padding(.vertical, 8)
         }
     }
 
-    private func walk(_ walk: Walk, to destination: String) -> some View {
+    /// The MTA gives times to walk between its Stations, or it's a guess.
+    private func change(to leg: Option.Leg) -> some View {
+        walk("About \(Int(((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)")
+    }
+
+    private func walk(_ walk: Walk, to destination: String) -> some View { self.walk("\(walk.line) to \(destination)") }
+
+    private func walk(_ words: String) -> some View {
         LineRow(above: .walk, below: .walk) {
-            Label("\(walk.line) to \(destination)", systemImage: "figure.walk")
+            Label(words, systemImage: "figure.walk")
                 .font(.helvetica(15))
                 .foregroundStyle(palette.faint)
                 .padding(.vertical, 12)

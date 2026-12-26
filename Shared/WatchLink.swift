@@ -61,7 +61,8 @@ final class WatchLink: NSObject {
     private var schedule: (schedule: Schedule, etag: String)?
     private var isPackingSchedule = false
     /// The Watch's copy is a month long, and this replaces it weekly even when the MTA's hasn't changed.
-    private nonisolated static let daysSent = 30, resendAfter: TimeInterval = 7 * 86_400
+    /// The subway's changes most days, and once a day is often enough for a Watch's battery.
+    private nonisolated static let daysSent = 30, resendAfter: TimeInterval = 7 * 86_400, changedAfter: TimeInterval = 86_400
 
     /// `etag` is nil for the build's own, which the Watch has too.
     func send(_ schedule: Schedule, etag: String?) {
@@ -75,8 +76,8 @@ final class WatchLink: NSObject {
     private func deliverSchedule(over session: WCSession) {
         guard let (schedule, etag) = self.schedule, !isPackingSchedule else { return }
         let defaults = UserDefaults.standard
-        if defaults.string(forKey: Key.sentETag) == etag, let sent = defaults.object(forKey: Key.sentAt) as? Date,
-           abs(sent.timeIntervalSinceNow) < Self.resendAfter { return }
+        if let last = defaults.string(forKey: Key.sentETag), let sent = defaults.object(forKey: Key.sentAt) as? Date,
+           abs(sent.timeIntervalSinceNow) < (last == etag ? Self.resendAfter : Self.changedAfter) { return }
         guard !session.outstandingFileTransfers.contains(where: { $0.file.metadata?[Key.etag] as? String == etag }) else { return }
 
         isPackingSchedule = true
@@ -86,7 +87,8 @@ final class WatchLink: NSObject {
                 let file = try await Task.detached(priority: .utility) {
                     guard let packed = try schedule.trimmed(from: .now, days: Self.daysSent)?.packed() else { throw CocoaError(.fileNoSuchFile) }
                     let file = URL.temporaryDirectory.appending(path: "watch-\(UUID().uuidString).packed")
-                    try packed.write(to: file)
+                    // A sixth of the size, over Bluetooth.
+                    try (packed as NSData).compressed(using: .zlib).write(to: file)
                     return file
                 }.value
                 WCSession.default.transferFile(file, metadata: [Key.etag: etag])
@@ -221,7 +223,8 @@ extension WatchLink: WCSessionDelegate {
     /// The file is gone once this returns, so it's read here.
     nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
         do {
-            try FeedStore.receive(Data(contentsOf: file.fileURL), etag: file.metadata?[Key.etag] as? String ?? "")
+            let packed = try (Data(contentsOf: file.fileURL) as NSData).decompressed(using: .zlib) as Data
+            try FeedStore.receive(packed, etag: file.metadata?[Key.etag] as? String ?? "")
             Debug.note("link", "received a schedule")
             Task { @MainActor in self.scheduleChanged?() }
         } catch {

@@ -84,7 +84,7 @@ struct TrainRow: View {
 
     @ViewBuilder private var details: some View {
         if outlook.isCanceled {
-            small(option.legs[0].isBus ? "Bus to \(option.legs[0].headsign)" : "Train \(option.legs[0].train) to \(option.legs[0].headsign)")
+            small(option.legs[0].name)
         } else {
             if let count {
                 large(count)
@@ -102,7 +102,8 @@ struct TrainRow: View {
             }
             ForEach(Array(option.legs.enumerated().dropFirst()), id: \.offset) { index, leg in
                 let wait = outlook.legs[index].departure.minutes(from: outlook.legs[index - 1].arrival)
-                Text(outlook.mayMissChange ? "You may miss the change at \(leg.origin.name)" : "Change at \(leg.origin.name), \(wait) min")
+                let change = leg.system == .subway ? "Change to the \(leg.line) at \(leg.origin.name)" : "Change at \(leg.origin.name)"
+                Text(outlook.mayMissChange ? "You may miss the change at \(leg.origin.name)" : "\(change), \(wait) min")
                     .font(.helvetica(14, bold: outlook.mayMissChange))
                     .foregroundStyle(outlook.mayMissChange ? palette.hurry : palette.faint)
             }
@@ -134,12 +135,11 @@ struct TrainRow: View {
         } else if !isLarge, let leaveBy = plan.leaveBy {
             parts.append("Leave by \(leaveBy.time)")
         }
-        if let track = outlook.trackLine { parts.append(track) }
-        if leg.isBus { parts.append("Bus to \(leg.headsign)") } else if isLarge { parts.append("\(leg.headsign) train") }
-        // Only the first keeps its capital; a headsign is a name.
-        return parts.enumerated().map { index, part in
-            index > 0 && !part.hasSuffix(" train") ? part.prefix(1).lowercased() + part.dropFirst() : part
-        }.joined(separator: ", ")
+        if let track = outlook.trackWords(leg: 0) { parts.append(track) }
+        // Every subway Train says its line: the next one here is often another's.
+        if leg.system == .subway { parts.append(leg.name) } else if leg.isBus { parts.append("bus to \(leg.headsign)") } else if isLarge { parts.append("\(leg.headsign) train") }
+        let line = parts.joined(separator: ", ")
+        return line.prefix(1).uppercased() + line.dropFirst()
     }
 
     private func small(_ line: String) -> some View {

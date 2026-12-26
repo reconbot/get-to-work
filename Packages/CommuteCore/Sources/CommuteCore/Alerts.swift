@@ -61,7 +61,7 @@ public struct AlertPlan: Sendable, Hashable, Codable {
             option = ride?.option.id
             // You're looking at the Track as you choose the Train.
             if let ride { _ = newTracks(Outlook(ride.option, realtime: realtime), at: now) }
-            if let switched { changes.add.append(JourneyAlert(kind: .switched(switched), leg: switched.leg, at: now)) }
+            if let switched, switched.isRoutine != true { changes.add.append(JourneyAlert(kind: .switched(switched), leg: switched.leg, at: now)) }
         }
         guard let ride else { return changes }
 

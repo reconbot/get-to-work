@@ -205,13 +205,13 @@ extension Schedule {
 
     /// Only the Trains of `days`, between every Station, and without the paths a map needs: small
     /// enough to send to the Watch. Nil when nothing runs on them.
-    public func trimmed(to days: ClosedRange<Int>) -> Schedule? { trimmed(to: days, keepingPaths: false) }
+    public func trimmed(to days: ClosedRange<Int>) -> Schedule? { trimmed(to: days, keepingPaths: false) { _ in true } }
 
-    func trimmed(to days: ClosedRange<Int>, keepingPaths: Bool) -> Schedule? {
+    func trimmed(to days: ClosedRange<Int>, keepingPaths: Bool, where isKept: (Int) -> Bool) -> Schedule? {
         let kept = daysByService.map { $0.filter(days.contains) }
         var trains = Trains(), patterns = Patterns()
         var newIndex: [Int: Int] = [:], newPattern: [UInt16: UInt16] = [:]
-        for train in 0..<self.trains.count where !kept[Int(self.trains.service[train])].isEmpty {
+        for train in 0..<self.trains.count where !kept[Int(self.trains.service[train])].isEmpty && isKept(train) {
             newIndex[train] = trains.count
             trains.service.append(self.trains.service[train])
             trains.number.append(self.trains.number[train])
@@ -242,6 +242,26 @@ extension Schedule {
     public func trimmed(from date: Date, days: Int) -> Schedule? {
         let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
         return trimmed(to: day(-1)...day(days))
+    }
+
+    /// Those Trains that go either way on `trip`, for the widget. One within a railroad keeps all of its
+    /// System. For the others it keeps the lines used through a day and a night, and all of the railroads.
+    public func trimmed(for trip: Trip, from date: Date, days: Int) -> Schedule? {
+        let systems = Set([trip.origin, trip.destination].map(System.init(of:)))
+        var used: Set<String> = []
+        if trip.needsConnections {
+            for hours in stride(from: 0.0, to: 24, by: 4) {
+                let start = date.addingTimeInterval(hours * 3_600)
+                for way in [trip, trip.reversed] {
+                    used.formUnion(options(for: way, leaving: start...start.addingTimeInterval(3_600)).flatMap(\.legs).map(\.line))
+                }
+            }
+        }
+        let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
+        return trimmed(to: day(-1)...day(days), keepingPaths: false) { train in
+            let system = stations[Int(patterns.station[calls(of: train).lowerBound])].system
+            return system != .subway && systems.contains(system) || used.contains(lines[Int(trains.line[train])])
+        }
     }
 
     /// The Watch's choice between its build's Schedule and the last the iPhone sent, which holds

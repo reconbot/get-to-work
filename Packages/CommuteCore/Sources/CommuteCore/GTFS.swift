@@ -8,20 +8,6 @@ extension Schedule {
         try self.init(system) { try Data(contentsOf: folder.appendingPathComponent($0)) }
     }
 
-    #if canImport(Darwin)
-    /// Reads it still zipped, as the Feed serves it.
-    public init(gtfsZip data: Data, of system: System = .metroNorth) throws {
-        // Apple's "zlib" is raw DEFLATE, which is what a zip holds.
-        try self.init(gtfsZip: data, of: system) { try ($0 as NSData).decompressed(using: .zlib) as Data }
-    }
-    #endif
-
-    /// `inflate` decompresses raw DEFLATE.
-    init(gtfsZip data: Data, of system: System = .metroNorth, inflate: @escaping (Data) throws -> Data) throws {
-        let zip = try Zip(data, inflate: inflate)
-        try self.init(system) { try zip.file($0) }
-    }
-
     private init(_ system: System, files: (String) throws -> Data) throws {
         func table(_ name: String) throws -> Table { try Table(files(name + ".txt"), absent: system.absentColumns) }
 

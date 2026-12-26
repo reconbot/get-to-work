@@ -8,6 +8,8 @@ struct PlacesView: View {
     @State private var editing: Places.Kind? = AddressDemo.requested == nil ? nil : .home
     @State private var pickingStation: Places.Kind?
     @State private var picksWay = UserDefaults.standard.bool(forKey: "ways")
+    /// Nil while they're being worked out.
+    @State private var ways: [Way]?
     /// An address was just saved, so the Ways may have changed.
     @State private var hasNewAddress = false
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
@@ -53,18 +55,19 @@ struct PlacesView: View {
             AddressPicker(title: kind.name, remove: commute.places[kind] == nil ? nil : { commute.places[kind] = nil }) { save($0, as: kind) }
         }
         .sheet(item: $pickingStation) { kind in
-            StationPicker(title: "\(kind.name) station", stations: commute.schedule.stations) { setStation($0, of: kind) }
+            StationPicker(title: "\(kind.name) station", schedule: commute.schedule) { setStation($0, of: kind) }
         }
         .sheet(isPresented: $picksWay) {
-            WayPicker(ways: ways, current: commute.places.usualTrip, stations: commute.schedule.stations) { way in
+            WayPicker(ways: ways, current: commute.places.usualTrip, schedule: commute.schedule) { way in
                 Debug.note("places", "way \(way.home.name) to \(way.work.name)")
                 commute.places.take(way)
             } pickStation: { setStation($0, of: $1) }
         }
         .task(id: [commute.places.home?.station, commute.places.work?.station]) {
-            usual = usualOption()
+            usual = await usualOption()
             hasLookedForUsual = true
         }
+        .task(id: [commute.places.home?.coordinate, commute.places.work?.coordinate]) { await findWays() }
     }
 
     /// Door to door. An end that isn't set has no Walk and no Station.
@@ -109,8 +112,8 @@ struct PlacesView: View {
         Button { picksWay = true } label: {
             LineRow(above: rail, below: rail) {
                 HStack(spacing: 12) {
-                    Text(usual.map { lineName($0.legs[0].line, change: $0.legs.dropFirst().first?.origin) }
-                        ?? (hasLookedForUsual ? "No trains today or tomorrow" : ""))
+                    Text(usual.map { lineName($0.legs[0].line, system: $0.legs[0].system, change: $0.legs.dropFirst().first?.origin) }
+                        ?? (hasLookedForUsual ? "No trains soon" : ""))
                         .font(.helvetica(15))
                         .foregroundStyle(palette.faint)
                     Spacer(minLength: 0)
@@ -169,22 +172,33 @@ struct PlacesView: View {
             .accessibilityValue("\(commute.places.minutesToSpare) min")
     }
 
-    private var ways: [Way] {
-        guard let home = commute.places.home, let work = commute.places.work else { return [] }
-        return commute.schedule.ways(from: home, to: work, at: commute.now)
+    /// Takes seconds with the subway near both ends, so not on the main actor.
+    private func findWays() async {
+        ways = nil
+        guard let home = commute.places.home, let work = commute.places.work else { return ways = [] }
+        let schedule = commute.schedule, now = commute.now
+        let found = await Task.detached(priority: .userInitiated) { schedule.ways(from: home, to: work, at: now) }.value
+        guard !Task.isCancelled else { return }
+        ways = found
+        offerWays()
     }
 
     /// Offers the Ways when a new address brings any but the one it starts with.
-    private func addressClosed() {
-        if AddressDemo.requested == .search { editing = .work }
-        guard hasNewAddress else { return }
+    private func offerWays() {
+        guard hasNewAddress, editing == nil, let ways else { return }
         hasNewAddress = false
         picksWay = ways.contains { $0.trip != commute.places.usualTrip }
     }
 
-    private func usualOption() -> Option? {
-        guard let home = commute.places.home, let work = commute.places.work else { return nil }
-        let options = commute.schedule.options(for: Trip(from: home.station, to: work.station), leaving: Schedule.listing(from: commute.now))
+    private func addressClosed() {
+        if AddressDemo.requested == .search { editing = .work }
+        offerWays()
+    }
+
+    private func usualOption() async -> Option? {
+        guard let trip = commute.places.home.flatMap({ home in commute.places.work.map { Trip(from: home.station, to: $0.station) } }) else { return nil }
+        let schedule = commute.schedule, window = Schedule.listing(from: commute.now, for: trip)
+        let options = await Task.detached(priority: .userInitiated) { schedule.options(for: trip, leaving: window) }.value
         return options.first { $0.legs.count == 1 } ?? options.first
     }
 

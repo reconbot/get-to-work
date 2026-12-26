@@ -1,6 +1,6 @@
 # 10. One Schedule over three Systems
 
-**Status:** accepted. CommuteCore reads and packs all three; the app still ships only Metro-North, until a Journey can use the others (ADR 0009).
+**Status:** accepted.
 
 A Journey can take the subway to a Metro-North Train, so the LIRR's and the subway's Schedules join Metro-North's in a single packed file, which the phone holds whole (ADR 0004).
 
@@ -18,7 +18,16 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **The LIRR's and the subway's Realtime Feeds are matched to the Schedule**, Train by Train, in `RealtimeMatching.swift`. Metro-North's can be read alone, since it gives each call's time and delay. The subway gives only the new time, and the LIRR gives no times for a Train it cancels. A Train that isn't in the Schedule, such as an extra, is left out.
 
+**The app fetches only the live Feeds it needs**: those with the Trains on screen and the ones you follow. Together they're as old as the oldest of them.
+
+**The long search covers three hours, not two days,** and its answer is kept for up to an hour. It takes up to half a second, on the main actor, and the list is redrawn every minute.
+
+**The widget has a Schedule of its own**: the coming week, and only the lines between the two ends of the Usual Trip. iOS is reported to end a widget at about 30 MB, and reading the whole file takes about 12 MB and briefly 19. The Watch is sent 30 days, compressed, at most once a day.
+
 Consequences:
+
+- The Nearby Train is found only on Trips within one railroad. For the rest it would take a long search every minute.
+- The next subway Train on the same line isn't announced when you miss one, unless you'd get in 10 minutes later or more.
 
 - A packed file from an earlier version can't be read. The apps fall back to the one in their build.
 - A subway Train has no number. It goes by the end of its trip ID, which is how the Realtime Feed names it. Some Trains there carry a shorter form.
