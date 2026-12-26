@@ -108,8 +108,12 @@ You getting somewhere, until you arrive or end it. You start one yourself, or yo
 _Avoid_: Commute, trip
 
 **Routine**:
-Where you go each week: to work, home, or any Spot you saved, each with its days and when you want to be there by. It reminds you to leave for the last Train that does it. You set out from where the day's last one took you, or from home. When one is due within two hours, it's where the app guesses you're going. On screen it's "Reminders to leave".
+Where you go each week: to work, home, or any Spot you saved, each with its days and when you want to be there by. It finds the last Train that does it from where you are, never from where you might be. The app mentions the next one, which you can skip for the day, and takes it to be where you're going 45 minutes before you have to leave. On screen it's "Your schedule".
 _Avoid_: Schedule, scheduled journey, commute
+
+**Reminder**:
+A notice to leave for a Journey of your Routine, at the time or some minutes before. There's none when the app wouldn't know that you'd moved.
+_Avoid_: Alert, notification
 
 **Plan**:
 One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey, and those two times lead each row of the lists.

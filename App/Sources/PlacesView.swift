@@ -148,7 +148,7 @@ struct PlacesView: View {
         Button { showsRoutine = true } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Reminders to leave").font(.helvetica(20, bold: true))
+                    Text("Your schedule").font(.helvetica(20, bold: true))
                     Text(commute.routineSummary).font(.helvetica(14)).foregroundStyle(palette.faint)
                 }
                 Spacer(minLength: 8)

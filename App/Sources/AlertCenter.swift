@@ -14,7 +14,8 @@ final class AlertCenter: NSObject {
     private var realtime: Realtime?
     private var places = Places()
     private static let planKey = "alertPlan"
-    private var routine: [RoutineJourney] = []
+    private var reminders: [Reminder] = []
+    private var wantsReminders = false
 
     override init() {
         plan = UserDefaults.standard.data(forKey: Self.planKey).flatMap { try? JSONDecoder().decode(AlertPlan.self, from: $0) } ?? AlertPlan()
@@ -35,10 +36,11 @@ final class AlertCenter: NSObject {
     }
 
     /// Asks once, and hands over what iOS refused before you allowed it. False when alerts are off.
-    func prepare() async -> Bool {
+    func prepare(forReminders: Bool) async -> Bool {
+        wantsReminders = forReminders
         // Without this iOS shows nothing while the app is open.
         center.delegate = self
-        guard ride != nil || !routine.isEmpty else { return await center.notificationSettings().authorizationStatus != .denied }
+        guard ride != nil || wantsReminders else { return await center.notificationSettings().authorizationStatus != .denied }
         do {
             guard try await center.requestAuthorization(options: [.alert, .sound]) else { return false }
         } catch {
@@ -47,29 +49,29 @@ final class AlertCenter: NSObject {
         }
         let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
         plan.ahead(of: .now).filter { !pending.contains($0.id) }.forEach(schedule)
-        routine.filter { !pending.contains($0.id) }.forEach(schedule)
+        reminders.filter { !pending.contains($0.id) && $0.at > .now }.forEach(schedule)
         return true
     }
 
     /// Replaces every reminder of your Routine, so one for a day or a time you've dropped goes too.
-    func remind(of journeys: [RoutineJourney]) {
-        guard journeys != routine || journeys.isEmpty else { return }
-        routine = journeys
+    func remind(of latest: [Reminder]) {
+        guard latest != reminders || latest.isEmpty else { return }
+        reminders = latest
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(RoutineJourney.idPrefix) }
-            let wanted = Set(routine.map(\.id)), dropped = old.filter { !wanted.contains($0) }
+            let wanted = Set(reminders.map(\.id)), dropped = old.filter { !wanted.contains($0) }
             if !dropped.isEmpty { center.removePendingNotificationRequests(withIdentifiers: dropped) }
-            routine.filter { $0.leaveBy > .now }.forEach(schedule)
-            if !routine.isEmpty { Debug.note("alert", "\(routine.count) reminders, next at \(routine[0].leaveBy.formatted(.iso8601))") }
+            reminders.filter { $0.at > .now }.forEach(schedule)
+            if !reminders.isEmpty { Debug.note("alert", "\(reminders.count) reminders, next at \(reminders[0].at.formatted(.iso8601))") }
         }
     }
 
-    private func schedule(_ journey: RoutineJourney) {
+    private func schedule(_ reminder: Reminder) {
         let content = UNMutableNotificationContent()
-        (content.title, content.body) = journey.words
+        (content.title, content.body) = reminder.words
         content.sound = .default
-        let trigger = UNCalendarNotificationTrigger(dateMatching: journey.leaveByComponents, repeats: false)
-        let id = journey.id
+        let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.components, repeats: false)
+        let id = reminder.id
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { @Sendable error in
             if let error { Debug.note("alert", "iOS refused \(id)", error) }
         }

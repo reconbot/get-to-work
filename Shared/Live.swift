@@ -47,7 +47,7 @@ private struct Live: ViewModifier {
                 guard phase == .active else { return }
                 await commute.measureWalks()
             }
-            .task(id: Alerting(phase: phase, option: commute.ride?.option, hasRoutine: !commute.routineJourneys.isEmpty)) {
+            .task(id: Alerting(phase: phase, option: commute.ride?.option, hasRoutine: commute.reminders.isOn)) {
                 guard phase == .active else { return }
                 await commute.prepareAlerts()
             }
