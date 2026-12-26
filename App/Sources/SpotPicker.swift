@@ -67,14 +67,14 @@ struct SpotPicker: View {
         }
         if !found.isEmpty {
             Section { ForEach(found, id: \.self) { address($0) } } header: { heading("Places and addresses") } footer: {
-                // A still map this small comes without Apple's own mark.
-                Text("Places and maps from Apple Maps").font(.helvetica(12)).foregroundStyle(palette.faint)
+                AppleMapsCredit()
             }
         }
         if let problem { Text(problem).font(.helvetica(15)).foregroundStyle(palette.faint) }
     }
 
-    /// Apple's terms ask for its map wherever its answers are shown.
+    /// Apple's terms (Attachment 6, 2.4) ask for its map wherever its answers are shown:
+    /// https://developer.apple.com/support/terms/apple-developer-program-license-agreement/
     private func address(_ place: Place) -> some View {
         HStack(spacing: 8) {
             Button { choose(.address(place)) } label: {
@@ -186,8 +186,15 @@ struct StarButton: View {
     }
 }
 
+/// A still map this small comes without Apple's own mark.
+struct AppleMapsCredit: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View { Text("Places and maps from Apple Maps").font(.helvetica(12)).foregroundStyle(palette.faint) }
+}
+
 /// A still of Apple's map with a pin in the middle. A live map for every row would be slow to scroll.
-private struct MiniMap: View {
+struct MiniMap: View {
     let coordinate: Coordinate
     @State private var image: UIImage?
     @Environment(\.colorScheme) private var scheme
