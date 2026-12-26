@@ -91,7 +91,7 @@ public struct Schedule: Sendable {
     func index(of id: Station.ID) -> Int? { stationIndex[aliases[id] ?? id] }
 
     public static let timeZone = TimeZone(identifier: "America/New_York")!
-    static let calendar: Calendar = {
+    public static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar
