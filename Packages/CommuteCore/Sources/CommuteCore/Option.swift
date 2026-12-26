@@ -11,14 +11,14 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
     public var duration: TimeInterval { arrival.timeIntervalSince(departure) }
 
     public struct Leg: Sendable, Hashable, Codable {
-        /// The Train's number, as printed in the timetable.
+        /// The Train's number, as printed in the Schedule.
         public let train: String
         public let headsign: String
         public let line: String
         public let isPeak: Bool
         /// The planned track. The board at Grand Central can differ on the day.
         public let track: String?
-        /// The timetable allows it to leave up to 5 minutes before the time shown.
+        /// The Schedule allows it to leave up to 5 minutes before the time shown.
         public let mayLeaveEarly: Bool
         /// Every Station from boarding to getting off, both included.
         public let calls: [Call]
