@@ -1,56 +1,70 @@
 import Foundation
 
 extension Schedule {
-    public enum GTFSError: Error { case missingColumn(String), badTime(String) }
+    public enum GTFSError: Error { case missingColumn(String), badTime(String), tooManyValues }
 
-    /// Reads an unzipped Metro-North Schedule: https://gtfs.org/documentation/schedule/reference/
-    public init(gtfs folder: URL) throws {
-        try self.init { try Data(contentsOf: folder.appendingPathComponent($0)) }
+    /// Reads one System's unzipped Schedule: https://gtfs.org/documentation/schedule/reference/
+    public init(gtfs folder: URL, of system: System = .metroNorth) throws {
+        try self.init(system) { try Data(contentsOf: folder.appendingPathComponent($0)) }
     }
 
     #if canImport(Darwin)
     /// Reads it still zipped, as the Feed serves it.
-    public init(gtfsZip data: Data) throws {
+    public init(gtfsZip data: Data, of system: System = .metroNorth) throws {
         // Apple's "zlib" is raw DEFLATE, which is what a zip holds.
-        try self.init(gtfsZip: data) { try ($0 as NSData).decompressed(using: .zlib) as Data }
+        try self.init(gtfsZip: data, of: system) { try ($0 as NSData).decompressed(using: .zlib) as Data }
     }
     #endif
 
     /// `inflate` decompresses raw DEFLATE.
-    init(gtfsZip data: Data, inflate: @escaping (Data) throws -> Data) throws {
+    init(gtfsZip data: Data, of system: System = .metroNorth, inflate: @escaping (Data) throws -> Data) throws {
         let zip = try Zip(data, inflate: inflate)
-        try self.init { try zip.file($0) }
+        try self.init(system) { try zip.file($0) }
     }
 
-    private init(files: (String) throws -> Data) throws {
-        func table(_ name: String) throws -> Table { try Table(files(name + ".txt")) }
+    private init(_ system: System, files: (String) throws -> Data) throws {
+        func table(_ name: String) throws -> Table { try Table(files(name + ".txt"), absent: system.absentColumns) }
 
         var stations: [Station] = []
         var stationIndex: [String: UInt16] = [:]
-        try table("stops").forEach(["stop_id", "stop_name", "stop_lat", "stop_lon"]) { row in
+        var platforms: [(id: String, station: String)] = []
+        try table("stops").forEach(["stop_id", "stop_name", "stop_lat", "stop_lon", "parent_station"]) { row in
+            guard row[4].isEmpty else { return platforms.append((row[0], row[4])) }
             stationIndex[row[0]] = UInt16(stations.count)
-            stations.append(Station(id: row[0], name: row[1],
+            stations.append(Station(id: system.stationID(row[0]), name: row[1],
                                     coordinate: Coordinate(latitude: Double(row[2]) ?? 0, longitude: Double(row[3]) ?? 0)))
         }
+        for platform in platforms { stationIndex[platform.id] = stationIndex[platform.station] }
 
         var lines: [String] = []
         var lineIndex: [String: UInt16] = [:]
-        try table("routes").forEach(["route_id", "route_long_name"]) { row in
+        try table("routes").forEach(["route_id", "route_short_name", "route_long_name"]) { row in
             lineIndex[row[0]] = UInt16(lines.count)
-            lines.append(row[1])
+            // The subway's long names are shared: the 2 and the 3 are both "7 Avenue Express".
+            lines.append(row[1].isEmpty ? row[2] : row[1])
         }
 
-        // Metro-North lists every running day here and has no calendar.txt.
         var services = Interned()
-        var daysByService: [[Int]] = []
-        try table("calendar_dates").forEach(["service_id", "date", "exception_type"]) { row in
-            guard row[2] == "1", let day = Int(row[1]) else { return }
-            let service = Int(services[row[0]])
+        var daysByService: [Set<Int>] = []
+        func days(of service: String, _ change: (inout Set<Int>) -> Void) throws {
+            let service = Int(try services.index(of: service))
             if service == daysByService.count { daysByService.append([]) }
-            daysByService[service].append(day)
+            change(&daysByService[service])
+        }
+        // The railroads list every running day in calendar_dates.txt alone.
+        if system == .subway {
+            let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+            try table("calendar").forEach(["service_id", "start_date", "end_date"] + weekdays) { row in
+                guard let first = Int(row[1]), let last = Int(row[2]) else { return }
+                try days(of: row[0]) { $0 = Self.days(first...max(first, last)) { row[2 + $0] == "1" } }
+            }
+        }
+        try table("calendar_dates").forEach(["service_id", "date", "exception_type"]) { row in
+            guard let day = Int(row[1]) else { return }
+            try days(of: row[0]) { if row[2] == "1" { $0.insert(day) } else { $0.remove(day) } }
         }
 
-        struct Call { var sequence: Int, station, arrival, departure, track, flags: UInt16 }
+        struct Call { var sequence: Int, station: UInt16, arrival, departure: UInt32, track, flags: UInt16 }
         var tracks = Interned()
         var callsByTrip: [String: [Call]] = [:]
         try table("stop_times").forEach([
@@ -63,8 +77,8 @@ extension Schedule {
             if row[7] == "1" { flags |= Flag.noAlighting }
             if row[8] == "H" { flags |= Flag.mayLeaveEarly }
             callsByTrip[row[0], default: []].append(Call(
-                sequence: Int(row[1]) ?? 0, station: station, arrival: try minutes(row[3]), departure: try minutes(row[4]),
-                track: tracks[row[5]], flags: flags
+                sequence: Int(row[1]) ?? 0, station: station, arrival: try seconds(row[3]), departure: try seconds(row[4]),
+                track: try tracks.index(of: row[5]), flags: flags
             ))
         }
 
@@ -84,59 +98,83 @@ extension Schedule {
         try? table("trips").forEach(["trip_id", "shape_id"]) { row in pathOfTrip[row[0]] = pathOfShape[row[1]] }
 
         var headsigns = Interned(), numbers = Interned()
-        var trains = Trains(), calls = Calls()
+        var trains = Trains(), patterns = Patterns()
+        var patternIndex: [[Patterns.Call]: UInt16] = [:]
         var trainIndex: [String: Int] = [:]
         try table("trips").forEach(["trip_id", "service_id", "trip_short_name", "trip_headsign", "route_id", "peak_offpeak"]) { row in
-            guard let stops = callsByTrip[row[0]], let line = lineIndex[row[4]] else { return }
+            guard let stops = callsByTrip[row[0]]?.sorted(by: { $0.sequence < $1.sequence }), let line = lineIndex[row[4]] else { return }
+            let start = stops[0].arrival
+            let calls = try stops.map { stop in
+                guard let arrival = UInt16(exactly: Int(stop.arrival) - Int(start)), let departure = UInt16(exactly: Int(stop.departure) - Int(start))
+                else { throw GTFSError.badTime(row[0]) }
+                return Patterns.Call(station: stop.station, arrival: arrival, departure: departure, track: stop.track, flags: stop.flags)
+            }
+            if patternIndex[calls] == nil {
+                patternIndex[calls] = try Self.index(patterns.count)
+                patterns.append(calls)
+            }
             trainIndex[row[0]] = trains.count
-            trains.service.append(services[row[1]])
-            trains.number.append(numbers[row[2]])
-            trains.headsign.append(headsigns[row[3]])
+            trains.service.append(try services.index(of: row[1]))
+            trains.number.append(try numbers.index(of: row[2].isEmpty ? Self.liveID(ofTrip: row[0]) : row[2]))
+            trains.headsign.append(try headsigns.index(of: row[3]))
             trains.line.append(line)
             trains.isPeak.append(row[5] == "1" ? 1 : 0)
             trains.path.append(pathOfTrip[row[0]] ?? 0)
-            for call in stops.sorted(by: { $0.sequence < $1.sequence }) {
-                calls.station.append(call.station)
-                calls.arrival.append(call.arrival)
-                calls.departure.append(call.departure)
-                calls.track.append(call.track)
-                calls.flags.append(call.flags)
-            }
-            trains.firstCall.append(UInt32(calls.station.count))
+            trains.pattern.append(patternIndex[calls]!)
+            trains.start.append(start)
         }
 
-        var held: Set<UInt32> = []
+        var held: Set<UInt64> = []
         try table("transfers").forEach(["from_trip_id", "to_trip_id", "transfer_type"]) { row in
             guard row[2] == "1", let from = trainIndex[row[0]], let to = trainIndex[row[1]] else { return }
             held.insert(Self.connection(from, to))
         }
 
-        try self.init(stations: stations, lines: lines, headsigns: headsigns.values, numbers: numbers.values,
-                      tracks: tracks.values, paths: paths, daysByService: daysByService, trains: trains, calls: calls, heldConnections: held)
+        try self.init(stations: stations, lines: lines, headsigns: headsigns.values, numbers: numbers.values, tracks: tracks.values,
+                      paths: paths, daysByService: daysByService.map { $0.sorted() }, trains: trains, patterns: patterns, heldConnections: held)
     }
 
-    static func connection(_ from: Int, _ to: Int) -> UInt32 { UInt32(from) << 16 | UInt32(to) }
+    static func connection(_ from: Int, _ to: Int) -> UInt64 { UInt64(from) << 32 | UInt64(to) }
+
+    static func index(_ value: Int) throws -> UInt16 {
+        guard let index = UInt16(exactly: value) else { throw GTFSError.tooManyValues }
+        return index
+    }
+
+    /// The days of `range` that `runs` accepts, given 1 for Sunday to 7 for Saturday.
+    private static func days(_ range: ClosedRange<Int>, where runs: (Int) -> Bool) -> Set<Int> {
+        let parts = DateComponents(year: range.lowerBound / 10_000, month: range.lowerBound / 100 % 100, day: range.lowerBound % 100, hour: 12)
+        var date = calendar.date(from: parts)!
+        var days: Set<Int> = []
+        while range.contains(day(of: date)) {
+            if runs(calendar.component(.weekday, from: date)) { days.insert(day(of: date)) }
+            date = calendar.date(byAdding: .day, value: 1, to: date)!
+        }
+        return days
+    }
+
+    /// A subway Train has no number. The Realtime Feed names it by the end of its trip ID, from when it
+    /// sets out: "AFA26GEN-1038-Sunday-00_000600_1..S03R" is "000600_1..S03R".
+    private static func liveID(ofTrip id: String) -> String { id.split(separator: "_").suffix(2).joined(separator: "_") }
 }
 
 /// "25:14:00" is 1:14 the next morning.
-private func minutes(_ time: String) throws -> UInt16 {
+private func seconds(_ time: String) throws -> UInt32 {
     let parts = time.split(separator: ":").compactMap { UInt16($0) }
     guard parts.count == 3 else { throw Schedule.GTFSError.badTime(time) }
-    return parts[0] * 60 + parts[1]
+    return UInt32(parts[0]) * 3_600 + UInt32(parts[1]) * 60 + UInt32(parts[2])
 }
 
 private struct Interned {
     private(set) var values: [String] = []
     private var indices: [String: UInt16] = [:]
 
-    subscript(value: String) -> UInt16 {
-        mutating get {
-            if let index = indices[value] { return index }
-            let index = UInt16(values.count)
-            indices[value] = index
-            values.append(value)
-            return index
-        }
+    mutating func index(of value: String) throws -> UInt16 {
+        if let index = indices[value] { return index }
+        let index = try Schedule.index(values.count)
+        indices[value] = index
+        values.append(value)
+        return index
     }
 }
 
@@ -145,8 +183,11 @@ private struct Table {
     private let text: [UInt8]
     private let columns: [String]
     private let body: Int
+    /// Read as empty when missing. Any other missing column is an error, so a changed Feed is noticed.
+    private let absent: Set<String>
 
-    init(_ data: Data) throws {
+    init(_ data: Data, absent: Set<String>) throws {
+        self.absent = absent
         var bytes = [UInt8](data)
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
         text = bytes
@@ -156,15 +197,16 @@ private struct Table {
     }
 
     func forEach(_ names: [String], _ visit: ([String]) throws -> Void) throws {
-        let wanted = try names.map { name in
-            guard let index = columns.firstIndex(of: name) else { throw Schedule.GTFSError.missingColumn(name) }
+        let wanted = try names.map { name -> Int? in
+            let index = columns.firstIndex(of: name)
+            guard index != nil || absent.contains(name) else { throw Schedule.GTFSError.missingColumn(name) }
             return index
         }
         var position = body
         while position < text.count {
             let row = Table.row(text, &position)
             guard row.count == columns.count else { continue }
-            try visit(wanted.map { row[$0] })
+            try visit(wanted.map { $0.map { row[$0] } ?? "" })
         }
     }
 

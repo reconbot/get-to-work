@@ -1,0 +1,7 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station
+418,Fulton St,40.710368,-74.009509,1,
+418N,Fulton St,40.710368,-74.009509,,418
+418S,Fulton St,40.710368,-74.009509,,418
+631,Grand Central-42 St,40.751776,-73.976848,1,
+631N,Grand Central-42 St,40.751776,-73.976848,,631
+631S,Grand Central-42 St,40.751776,-73.976848,,631

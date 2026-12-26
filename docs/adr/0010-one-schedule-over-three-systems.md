@@ -1,0 +1,18 @@
+# 10. One Schedule over three Systems
+
+**Status:** accepted. CommuteCore reads and packs all three; the app still ships only Metro-North, until a Journey can use the others (ADR 0009).
+
+A Journey can take the subway to a Metro-North Train, so the LIRR's and the subway's Schedules join Metro-North's in a single packed file, which the phone holds whole (ADR 0004).
+
+**Trains share Patterns.** A Pattern is a list of Stations with the times between them, and a Train is a Pattern and a time to set out. One row per call, as before, would be over 2 million rows for the subway. With Patterns, all three Systems take 4.7 MB, or 0.7 MB compressed, against 23 MB of zips from the MTA (December 2026).
+
+**The subway's Schedule is the [supplemented one](https://www.mta.info/developers)**, which includes planned work for the next 7 days. The regular one leaves that out.
+
+**Station IDs carry their System**, as in `lirr:1`, because the MTA numbers each System alone: 64 of the LIRR's IDs are also Metro-North's. Metro-North's own stay bare, because phones have saved them that way.
+
+**It covers only the days all of its Systems do.** An answer that silently left out the LIRR would be wrong, not partial.
+
+Consequences:
+
+- A packed file from an earlier version can't be read. The apps fall back to the one in their build.
+- A subway Train has no number. It goes by the end of its trip ID, which is how the Realtime Feed names it. Some Trains there carry a shorter form.

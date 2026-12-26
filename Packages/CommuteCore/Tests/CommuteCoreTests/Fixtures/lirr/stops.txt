@@ -1,0 +1,4 @@
+"stop_id","stop_code","stop_name","stop_lat","stop_lon","stop_url","wheelchair_boarding"
+"1","ABT","Albertson","40.77206317","-73.64169095","","1"
+"102","JAM","Jamaica","40.69960817","-73.80852987","","1"
+"237","NYK","Penn Station","40.75058844","-73.99358408","","1"

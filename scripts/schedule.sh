@@ -13,4 +13,4 @@ if [ "$(uname)" != Darwin ]; then
   unzip -q "$work/gtfs.zip" -d "$gtfs"
 fi
 mkdir -p Shared/Resources
-swift run -c release --package-path Packages/CommuteCore pack-schedule "$gtfs" "$PWD/Shared/Resources/schedule.packed"
+swift run -c release --package-path Packages/CommuteCore pack-schedule "$PWD/Shared/Resources/schedule.packed" metro-north="$gtfs"

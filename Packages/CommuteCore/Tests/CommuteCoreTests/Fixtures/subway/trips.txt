@@ -1,0 +1,5 @@
+route_id,trip_id,service_id,trip_headsign,direction_id,shape_id
+4,AFA26GEN-4001-Weekday-00_102000_4..N06R,Weekday,Woodlawn,0,
+5,AFA26GEN-5001-Weekday-00_102350_5..N01R,Weekday,Eastchester-Dyre Av,0,
+4,AFA26GEN-4001-Sunday-00_102000_4..N06R,Sunday,Woodlawn,0,
+4,L0S9-4-9999-S01_102000_4..N06R,Never,Woodlawn,0,

@@ -1,0 +1,3 @@
+"route_id","route_long_name","route_type","route_color","route_text_color"
+"4","Oyster Bay Branch","2","00AF3F","FFFFFF"
+"12","City Terminal Zone","2","4D5357","FFFFFF"
