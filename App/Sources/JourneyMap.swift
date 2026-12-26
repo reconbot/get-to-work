@@ -11,61 +11,104 @@ struct JourneyMap: View {
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
 
+    /// How much of the bottom the panel covers, once it's at rest.
+    let panelHeight: CGFloat
+
+    @ScaledMetric(relativeTo: .caption) private var textSize = 13.0
+
+    var body: some View {
+        GeometryReader { geometry in
+            let frame = frame(in: CGSize(width: geometry.size.width, height: geometry.size.height - panelHeight))
+            MovingMap(commute: commute, ride: ride, textSize: textSize, size: geometry.size, panelHeight: panelHeight,
+                      left: frame.minX, top: frame.minY, width: frame.width)
+                // The panel's own animation, so they move as one.
+                .animation(.snappy, value: [panelHeight, frame.minX, frame.minY, frame.width])
+        }
+    }
+
+    /// The stretch still to go, as large as it fits clear of the buttons.
+    private func frame(in size: CGSize) -> MKMapRect {
+        let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
+        var marks = ride.mapMarks(at: commute.now, schedule: commute.schedule, textSize: textSize)
+        if let finish = plan.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
+        if let start = plan.start, commute.now < plan.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
+
+        // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
+        var covers = [
+            MapBox(left: 0, top: -60, right: 68, bottom: -2), // back button
+            MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
+        ]
+        if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
+        if let train = ride.trainPosition(at: commute.now, realtime: commute.realtime, schedule: commute.schedule), !train.isLive {
+            covers.append(MapBox(left: width - 160, top: height - 32, right: width, bottom: height)) // "Train position estimated"
+        }
+        // MapKit fades annotations under the navigation bar, whatever the safe area. The track isn't faded.
+        // In screenshots on iOS 26, Stations are solid up to about 6 above the safe area, plus 12 for the dot's margin.
+        let fit = MapFit(marks, in: MapBox(left: 8, top: -18, right: width - 8, bottom: height - 6), clearOf: covers, leastMetres: 600)
+        let world = MKMapSize.world.width
+        return MKMapRect(x: fit.left * world, y: fit.top * world, width: max(1, width) * fit.scale * world, height: max(1, height) * fit.scale * world)
+    }
+}
+
+/// Follows its frame and the panel through every step of an animation. MapKit can't: it cuts to a new
+/// camera when the space it has changes along with it.
+private struct MovingMap: View, Animatable {
+    let commute: Commute
+    let ride: Ride
+    let textSize: Double
+    let size: CGSize
+    var panelHeight: CGFloat
+    /// What to show above the panel, in map points. The height follows from the space there.
+    var left, top, width: Double
+
     @State private var position = MapCameraPosition.automatic
     /// Map points across the view, to within a few percent.
     @State private var visibleWidth: Double?
     @State private var motion = Motion()
     @GestureState private var isTouched = false
     @GestureState private var isPinched = false
-    @ScaledMetric(relativeTo: .caption) private var textSize = 13.0
     @Environment(\.palette) private var palette
 
     private static let timeAlone: Duration = .seconds(1)
 
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
+        get { AnimatablePair(panelHeight, AnimatablePair(left, AnimatablePair(top, width))) }
+        set { (panelHeight, left, top, width) = (newValue.first, newValue.second.first, newValue.second.second.first, newValue.second.second.second) }
+    }
+
+    private var frame: MKMapRect {
+        MKMapRect(x: left, y: top, width: width, height: width * max(1, size.height - panelHeight) / max(1, size.width))
+    }
+
     var body: some View {
-        GeometryReader { geometry in
-            let frame = frame(in: geometry.size)
-            let mapPointsPerPoint = (visibleWidth ?? frame.width) / max(1, geometry.size.width)
-            let latitude = ride.option.legs[0].origin.coordinate.latitude
-            map(metresPerPoint: mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude))
-                .onMapCameraChange(frequency: .continuous) {
-                    motion.lastMove = .now
-                    // Panning only shifts the names, so they're laid out again only for a zoom.
-                    if abs($0.rect.width / (visibleWidth ?? frame.width) - 1) > 0.03 { visibleWidth = $0.rect.width }
+        let mapPointsPerPoint = (visibleWidth ?? width) / max(1, size.width)
+        let latitude = ride.option.legs[0].origin.coordinate.latitude
+        map(metresPerPoint: mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude))
+            .onMapCameraChange(frequency: .continuous) {
+                motion.lastMove = .now
+                // Panning only shifts the names, so they're laid out again only for a zoom.
+                if abs($0.rect.width / (visibleWidth ?? width) - 1) > 0.03 { visibleWidth = $0.rect.width }
+            }
+            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })
+            .simultaneousGesture(MagnifyGesture().updating($isPinched) { _, isPinched, _ in isPinched = true })
+            .safeAreaPadding(.bottom, panelHeight)
+            // Each step is already where it should be, so nothing here animates towards it.
+            .transaction { $0.animation = nil }
+            .onChange(of: [left, top, width, panelHeight], initial: true) {
+                motion.frame = frame
+                // Once you've moved the map, it comes back by itself below.
+                if !position.positionedByUser { withTransaction(Transaction(animation: nil)) { position = .rect(frame) } }
+            }
+            .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
+                guard !isTouched, !isPinched, position.positionedByUser else { return }
+                // From when it stops, since a flick glides on after the finger lifts.
+                motion.lastMove = .now
+                while !Task.isCancelled, .now < motion.lastMove + Self.timeAlone {
+                    try? await Task.sleep(until: motion.lastMove + Self.timeAlone, clock: .continuous)
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })
-                .simultaneousGesture(MagnifyGesture().updating($isPinched) { _, isPinched, _ in isPinched = true })
-                .onChange(of: Fit(size: geometry.size, frame: [frame.minX, frame.minY, frame.width, frame.height]), initial: true) { old, new in
-                    // Moving the panel asks for a new fit, even if you'd moved the map.
-                    let isResized = old.size != new.size
-                    guard isResized ? !isTouched && !isPinched : !position.positionedByUser else { return }
-                    let variant = UserDefaults.standard.integer(forKey: "variant")
-                    if variant == 0 || old == new {
-                        withAnimation(isResized && old != new ? .snappy : nil) { position = .rect(frame) }
-                    } else if variant == 1 {
-                        withAnimation(.snappy) { position = .rect(frame) }
-                    } else if variant == 2 {
-                        position = .rect(frame)
-                    } else {
-                        if isResized, variant == 3, let shown = position.rect {
-                            // The same view in the new space, whose top and width haven't changed.
-                            position = .rect(MKMapRect(x: shown.minX, y: shown.minY, width: shown.width, height: shown.width * new.size.height / max(1, new.size.width)))
-                        }
-                        Task { withAnimation(.snappy) { position = .rect(frame) } }
-                    }
-                }
-                .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
-                    guard !isTouched, !isPinched, position.positionedByUser else { return }
-                    // From when it stops, since a flick glides on after the finger lifts.
-                    motion.lastMove = .now
-                    while !Task.isCancelled, .now < motion.lastMove + Self.timeAlone {
-                        try? await Task.sleep(until: motion.lastMove + Self.timeAlone, clock: .continuous)
-                    }
-                    guard !Task.isCancelled else { return }
-                    // Framed again, because the clock has moved on since the wait began.
-                    withAnimation { position = .rect(self.frame(in: geometry.size)) }
-                }
-        }
+                guard !Task.isCancelled else { return }
+                withAnimation { position = .rect(motion.frame) }
+            }
     }
 
     private func map(metresPerPoint: Double) -> some View {
@@ -159,40 +202,14 @@ struct JourneyMap: View {
         case .waiting, .arrived: ride.option.legs[0].line
         }
     }
-
-    /// The stretch still to go, as large as it fits clear of the buttons.
-    private func frame(in size: CGSize) -> MKMapRect {
-        let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
-        var marks = ride.mapMarks(at: commute.now, schedule: commute.schedule, textSize: textSize)
-        if let finish = plan.finish { marks.append(MapMark(finish.place.coordinate, radius: 15)) }
-        if let start = plan.start, commute.now < plan.departure { marks.append(MapMark(start.place.coordinate, radius: 15)) }
-
-        // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
-        var covers = [
-            MapBox(left: 0, top: -60, right: 68, bottom: -2), // back button
-            MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
-        ]
-        if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
-        if let train = ride.trainPosition(at: commute.now, realtime: commute.realtime, schedule: commute.schedule), !train.isLive {
-            covers.append(MapBox(left: width - 160, top: height - 32, right: width, bottom: height)) // "Train position estimated"
-        }
-        // MapKit fades annotations under the navigation bar, whatever the safe area. The track isn't faded.
-        // In screenshots on iOS 26, Stations are solid up to about 6 above the safe area, plus 12 for the dot's margin.
-        let fit = MapFit(marks, in: MapBox(left: 8, top: -18, right: width - 8, bottom: height - 6), clearOf: covers, leastMetres: 600)
-        let world = MKMapSize.world.width
-        return MKMapRect(x: fit.left * world, y: fit.top * world, width: max(1, width) * fit.scale * world, height: max(1, height) * fit.scale * world)
-    }
 }
 
-/// When the camera last moved. Not observed, or every frame of a pan would draw the map again.
+/// Not observed, or every frame of a pan would draw the map again.
 private final class Motion {
+    /// When the camera last moved.
     var lastMove = ContinuousClock.now
-}
-
-/// The space the panel leaves for the map, and what to show in it.
-private struct Fit: Equatable {
-    let size: CGSize
-    let frame: [Double]
+    /// Where the map belongs now, which the clock can change while you look elsewhere.
+    var frame = MKMapRect.world
 }
 
 /// What you're doing with the map. A change starts the wait to go back to the Train again.

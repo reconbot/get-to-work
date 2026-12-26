@@ -36,7 +36,7 @@ shoot() { # <udid> <bundle id> <name> <launch arguments...>
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
 boot "$phone"
 xcrun simctl install "$phone" "$app"
-for variant in 0 1 2 3 4; do
+for variant in 5 6; do
   xcrun simctl launch --terminate-running-process "$phone" net.rbrtr.gettowork -demo board -preview YES -toggle YES -variant $variant > /dev/null
   sleep 7
   xcrun simctl io "$phone" recordVideo --codec h264 --force "build/shots/v$variant.mp4" &

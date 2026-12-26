@@ -32,10 +32,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing)
-                    .safeAreaPadding(.bottom, isOpen ? openHeight : closedHeight)
-                    // The map animates to its new frame itself, which needs the final size straight away.
-                    .modifier(Still(isOpen: isOpen, unfolded: unfolded))
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
                     // Always there, or they'd fade in place while the panel slides away from them.
@@ -346,15 +343,5 @@ struct JourneyView: View {
         .foregroundStyle(palette.faint)
         .padding(.horizontal, 20)
         .padding(.top, 20)
-    }
-}
-
-private struct Still: ViewModifier {
-    let isOpen: Bool
-    let unfolded: Set<String>
-    func body(content: Content) -> some View {
-        if [1, 2].contains(UserDefaults.standard.integer(forKey: "variant")) { content } else {
-            content.animation(nil, value: isOpen).animation(nil, value: unfolded)
-        }
     }
 }
