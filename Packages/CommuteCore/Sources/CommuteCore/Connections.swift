@@ -13,15 +13,34 @@ extension Schedule {
     private static let beyond = 1_800
 
     func connections(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
-        guard let origin = index(of: trip.origin), let destination = index(of: trip.destination), origin != destination else { return [] }
-        var search = ConnectionSearch(self, from: origin, to: destination, legs: Self.mostLegs, around: window)
+        guard trip.origin != trip.destination else { return [] }
+        return connections(from: [Reach(station: trip.origin)], to: [Reach(station: trip.destination)], leaving: window)
+    }
+
+    /// A Station you could walk to or from, and how long that takes.
+    public struct Reach: Sendable, Hashable {
+        public let station: Station.ID
+        public let walk: TimeInterval
+
+        public init(station: Station.ID, walk: TimeInterval = 0) {
+            (self.station, self.walk) = (station, walk)
+        }
+    }
+
+    /// Door to door over every pair of Stations at once: an Option is left out when another leaves the door no
+    /// earlier and gets you there no later. `window` is for when you set out.
+    public func connections(from starts: [Reach], to ends: [Reach], leaving window: ClosedRange<Date>) -> [Option] {
+        func indexed(_ reaches: [Reach]) -> [(station: Int, walk: Int)] { reaches.compactMap { reach in index(of: reach.station).map { ($0, Int(reach.walk)) } } }
+        let from = indexed(starts), to = indexed(ends), isOneTrip = starts.count == 1 && ends.count == 1
+        guard !from.isEmpty, !to.isEmpty else { return [] }
+        var search = ConnectionSearch(self, from: from, to: to, legs: Self.mostLegs, around: window)
         let first = Int(window.lowerBound.timeIntervalSince1970.rounded(.up)), last = Int(window.upperBound.timeIntervalSince1970)
         let found = search.run(leaving: first...(last + Self.beyond))
         let worthwhile = found.indices.filter { index in
             let mine = found[index]
             guard mine.departure <= last else { return false }
-            // A Train that goes all the way is always worth knowing about.
-            return mine.legs.count == 1 || !found.indices.contains { other in
+            // A Train that goes all the way is always worth knowing about, when there's one pair of Stations to know about.
+            return isOneTrip && mine.legs.count == 1 || !found.indices.contains { other in
                 let its = found[other]
                 guard other != index, its.departure >= mine.departure else { return false }
                 let changesSaved = mine.legs.count - its.legs.count
@@ -57,7 +76,13 @@ private struct ConnectionSearch {
     private struct Ready { var time = Int.max, via = 0 }
 
     private let schedule: Schedule
-    private let origin, destination, legs: Int
+    /// With the Walk to or from each, in seconds.
+    private let origins, destinations: [(station: Int, walk: Int)]
+    private let legs: Int
+    /// The Walk from each Station to where you're going, or `.max` where there's none.
+    private var lastWalk: [Int]
+    /// By round, when you'd be there and the Station you'd walk from.
+    private var there: [(time: Int, station: Int)]
     /// The Runs of each Pattern, soonest first. They all take as long, so none overtakes another.
     private var runs: [[Run]]
     /// Every call at each Station, but for Patterns that aren't running.
@@ -76,10 +101,10 @@ private struct ConnectionSearch {
     private var arrivals: [[Arrival]]
     private var ready: [[Ready]]
 
-    init(_ schedule: Schedule, from origin: Int, to destination: Int, legs: Int, around window: ClosedRange<Date>) {
+    init(_ schedule: Schedule, from origins: [(station: Int, walk: Int)], to destinations: [(station: Int, walk: Int)], legs: Int, around window: ClosedRange<Date>) {
         self.schedule = schedule
-        self.origin = origin
-        self.destination = destination
+        self.origins = origins
+        self.destinations = destinations
         self.legs = legs
         let calendar = Schedule.calendar, stations = schedule.stations.count
 
@@ -109,14 +134,17 @@ private struct ConnectionSearch {
         for change in schedule.changes {
             if change.from == change.to { changeTime[Int(change.from)] = Int(change.seconds) } else { changesFrom[Int(change.from)].append(change) }
         }
-        least = Self.leastTimes(to: destination, schedule: schedule, isRunning: runs.map { !$0.isEmpty })
+        lastWalk = [Int](repeating: .max, count: stations)
+        for end in destinations { lastWalk[end.station] = min(lastWalk[end.station], end.walk) }
+        there = [(time: Int, station: Int)](repeating: (.max, 0), count: legs + 1)
+        least = Self.leastTimes(to: destinations, schedule: schedule, isRunning: runs.map { !$0.isEmpty })
         firstCall = [Int](repeating: .max, count: runs.count)
         isMarked = [Bool](repeating: false, count: stations)
         arrivals = [[Arrival]](repeating: [Arrival](repeating: Arrival(), count: stations), count: legs + 1)
         ready = [[Ready]](repeating: [Ready](repeating: Ready(), count: stations), count: legs + 1)
     }
 
-    private static func leastTimes(to destination: Int, schedule: Schedule, isRunning: [Bool]) -> [Int] {
+    private static func leastTimes(to destinations: [(station: Int, walk: Int)], schedule: Schedule, isRunning: [Bool]) -> [Int] {
         var into = [[Int: Int]](repeating: [:], count: schedule.stations.count)
         for pattern in isRunning.indices where isRunning[pattern] {
             for call in schedule.patterns.calls(of: pattern).dropFirst() {
@@ -128,8 +156,8 @@ private struct ConnectionSearch {
         for change in schedule.changes where change.from != change.to {
             into[Int(change.to)][Int(change.from)] = min(into[Int(change.to)][Int(change.from)] ?? .max, Int(change.seconds))
         }
-        var least = [Int](repeating: .max, count: into.count), open = [destination]
-        least[destination] = 0
+        var least = [Int](repeating: .max, count: into.count), open = destinations.map(\.station)
+        for end in destinations { least[end.station] = min(least[end.station], end.walk) }
         while !open.isEmpty {
             var next: Set<Int> = []
             for station in open {
@@ -145,22 +173,24 @@ private struct ConnectionSearch {
 
     /// Whether being at `station` by `time` can still beat what's known.
     private func isUseful(_ station: Int, at time: Int, round: Int) -> Bool {
-        least[station] < .max && time + least[station] < arrivals[round][destination].time
+        least[station] < .max && time + least[station] < there[round].time
     }
 
     mutating func run(leaving window: ClosedRange<Int>) -> [Found] {
         var departures: Set<Int> = []
-        for (pattern, call) in callsAt[origin] where schedule.patterns.flags[call] & Schedule.Flag.noBoarding == 0 {
-            let offset = Int(schedule.patterns.departure[call])
-            for run in runs[pattern] where window.contains(run.start + offset) { departures.insert(run.start + offset) }
+        for origin in origins {
+            for (pattern, call) in callsAt[origin.station] where schedule.patterns.flags[call] & Schedule.Flag.noBoarding == 0 {
+                let offset = Int(schedule.patterns.departure[call]) - origin.walk
+                for run in runs[pattern] where window.contains(run.start + offset) { departures.insert(run.start + offset) }
+            }
         }
         var found: [Found] = []
         for departure in departures.sorted(by: >) {
-            let before = arrivals.map { $0[destination].time }
+            let before = there.map(\.time)
             search(from: departure)
-            for round in 1...legs where arrivals[round][destination].time < before[round] && arrivals[round][destination].round == round {
-                if let legs = path(round), let first = legs.first, first.dayStart + first.ride.departure == departure {
-                    found.append(Found(departure: departure, arrival: arrivals[round][destination].time, legs: legs))
+            for round in 1...legs where there[round].time < before[round] && arrivals[round][there[round].station].round == round {
+                if let (legs, walk) = path(round), let first = legs.first, first.dayStart + first.ride.departure == departure + walk {
+                    found.append(Found(departure: departure, arrival: there[round].time, legs: legs))
                 }
             }
         }
@@ -168,8 +198,8 @@ private struct ConnectionSearch {
     }
 
     private mutating func search(from departure: Int) {
-        ready[0][origin] = Ready(time: departure, via: origin)
-        var marked = [origin]
+        for origin in origins { ready[0][origin.station] = Ready(time: departure + origin.walk, via: origin.station) }
+        var marked = origins.map(\.station)
         for round in 1...legs {
             // Each Pattern once, from the first call that has got sooner.
             for station in marked where isUseful(station, at: ready[round - 1][station].time, round: round) {
@@ -188,7 +218,7 @@ private struct ConnectionSearch {
 
             marked = []
             if round < legs {
-                for station in reached where station != destination {
+                for station in reached {
                     let time = arrivals[round][station].time
                     getReady(at: station, from: time + changeTime[station], via: station, round: round, marked: &marked)
                     for change in changesFrom[station] {
@@ -222,6 +252,9 @@ private struct ConnectionSearch {
                     let arrival = Arrival(time: time, run: run, board: board, alight: call, round: round)
                     for later in round...legs where time < arrivals[later][station].time { arrivals[later][station] = arrival }
                     mark(station, in: &reached)
+                    if lastWalk[station] < .max {
+                        for later in round...legs where time + lastWalk[station] < there[later].time { there[later] = (time + lastWalk[station], station) }
+                    }
                 }
             }
             let ready = ready[round - 1][station].time
@@ -254,14 +287,15 @@ private struct ConnectionSearch {
             // On one line, going the wrong way to catch an express back is never what you meant.
             if schedule.trains.line[runs[run].train] == line {
                 let from = schedule.patterns.station[last.board]
-                guard schedule.isNearer(from: from, via: UInt16(station), to: UInt16(destination)) else { return nil }
+                guard schedule.isNearer(from: from, via: UInt16(station), to: UInt16(destinations[0].station)) else { return nil }
             }
         }
         return run < runs.count ? run : nil
     }
 
-    private func path(_ round: Int) -> [Leg]? {
-        var legs: [Leg] = [], round = round, station = destination
+    /// With the Walk to its first Station.
+    private func path(_ round: Int) -> (legs: [Leg], walk: Int)? {
+        var legs: [Leg] = [], round = round, station = there[round].station
         while round > 0 {
             let arrival = arrivals[round][station]
             guard arrival.time < .max else { return nil }
@@ -269,6 +303,6 @@ private struct ConnectionSearch {
             round = arrival.round - 1
             station = ready[round][Int(schedule.patterns.station[arrival.board])].via
         }
-        return legs
+        return origins.first { $0.station == station }.map { (legs, $0.walk) }
     }
 }

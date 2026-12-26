@@ -8,6 +8,8 @@ struct WatchTrainRow: View {
     let outlook: Outlook
     let plan: Plan
     let role: Role
+    /// The list has Trains from several Stations.
+    let namesStart: Bool
     @Environment(\.palette) private var palette
 
     private var isNext: Bool { role == .next }
@@ -65,6 +67,7 @@ struct WatchTrainRow: View {
                 .font(.system(.footnote, weight: .bold))
                 .foregroundStyle(outlook.minutesLate > 0 ? palette.warning : palette.text)
         }
+        if namesStart { small(["From \(outlook.option.legs[0].origin.name)"]) }
         switch role {
         case .goNow(let minutes): small(["\(minutes) min to spare", arrival])
         case .next: small([outlook.option.legs[0].isBus ? "Bus" : subway ?? outlook.trackLine, arrival])

@@ -85,15 +85,19 @@ _Avoid_: Search, future mode
 ### Door to door
 
 **Place**:
-Home, work or an address you searched for, and the Station you use for it.
+Home, work or an address you searched for, and its own Station.
 _Avoid_: Location, address
+
+**Reach**:
+The Stations up to half an hour's walk from a Place, or from where you are. The Trains decide which of them to use, each time. A Station you picked as a Spot is the only one.
+_Avoid_: Ways, nearby stations
 
 **Spot**:
 Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by where you are. A star saves one. On screen it's a "destination", or "From".
 _Avoid_: Location, stop, favorite
 
 **Walk**:
-The way on foot between a Place and its Station. Measured by Apple Maps, or a guess from the distance until it is.
+The way on foot between a Place and a Station in its Reach. Measured by Apple Maps, or a guess from the distance until it is.
 
 **Journey**:
 You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it.

@@ -42,8 +42,8 @@ public struct Plan: Sendable, Hashable {
 
     private init(_ outlook: Outlook, trainArrival: Date, places: Places) {
         let legs = outlook.option.legs
-        start = places.end(at: legs[0].origin.id)
-        finish = places.end(at: legs[legs.count - 1].destination.id)
+        start = places.end(at: legs[0].origin)
+        finish = places.end(at: legs[legs.count - 1].destination)
         departure = outlook.departure
         self.trainArrival = trainArrival
         // The Schedule's note H lets it go 5 minutes early, until the Feed says when it will.
@@ -55,13 +55,19 @@ public struct Plan: Sendable, Hashable {
 }
 
 extension Places {
-    func place(at station: Station.ID) -> Place? { end(at: station)?.place }
+    func place(at station: Station) -> Place? { end(at: station)?.place }
 
-    fileprivate func end(at station: Station.ID) -> Plan.End? {
-        switch spot(at: station) {
-        case .address(let place): Plan.End(kind: nil, place: place)
-        case .place(let kind): self[kind].map { Plan.End(kind: kind, place: $0) }
-        case .station: nil
+    /// The Place that uses the Station, or else the nearest one you could walk to it from.
+    func end(at station: Station) -> Plan.End? {
+        switch spot(at: station.id) {
+        case .address(let place): return Plan.End(kind: nil, place: place)
+        case .place(let kind): return self[kind].map { Plan.End(kind: kind, place: $0) }
+        case .station:
+            guard !pickedStations.contains(station.id) else { return nil }
+            let known = picked.map { (kind: Kind?.none, place: $0) } + Kind.allCases.compactMap { kind in self[kind].map { (kind, $0) } }
+            return known
+                .compactMap { end in end.place.using(station).map { Plan.End(kind: end.kind, place: $0) } }
+                .min { $0.place.walk.duration < $1.place.walk.duration }
         }
     }
 }

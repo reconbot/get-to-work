@@ -59,7 +59,7 @@ extension CommuteState {
         case .changing(_, let leg):
             return outlook.legs[leg].isCanceled ? (.canceled, leg) : nil
         case .riding(let leg, _, _):
-            if presence == .elsewhere, isStill(near: legs[leg].origin, orAt: leg == 0 ? places.place(at: legs[0].origin.id) : nil, at: time) { return (.missed, leg) }
+            if presence == .elsewhere, isStill(near: legs[leg].origin, orAt: leg == 0 ? places.place(at: legs[0].origin) : nil, at: time) { return (.missed, leg) }
             guard presence != .elsewhere, leg + 1 < legs.count else { return nil }
             if outlook.legs[leg + 1].isCanceled { return (.canceled, leg + 1) }
             // Until the Feed has the second Train, it may be waiting for yours.

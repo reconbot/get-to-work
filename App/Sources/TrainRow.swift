@@ -11,6 +11,8 @@ struct TrainRow: View {
     let role: Role
     let now: Date
     let isRiding: Bool
+    /// The list has Trains from several Stations.
+    let namesStart: Bool
     @Environment(\.palette) private var palette
 
     private var option: Option { outlook.option }
@@ -126,14 +128,14 @@ struct TrainRow: View {
         .minimumScaleFactor(0.6)
     }
 
-    /// "Leave by 5:45, planned track 16". The large Train's leave-by time has a line of its own.
+    /// "From Tarrytown, leave by 5:45, planned track 16". The large Train's leave-by time has a line of its own.
     private var leaving: String {
         let leg = option.legs[0]
-        var parts: [String] = []
+        var parts = namesStart ? ["From \(leg.origin.name)"] : []
         if case .goNow(let minutes) = role {
             parts.append("\(minutes) min to spare")
         } else if !isLarge, let leaveBy = plan.leaveBy {
-            parts.append("Leave by \(leaveBy.time)")
+            parts.append("leave by \(leaveBy.time)")
         }
         if let track = outlook.trackWords(leg: 0) { parts.append(track) }
         // Every subway Train says its line: the next one here is often another's.
