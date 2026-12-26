@@ -88,7 +88,7 @@ final class WatchLink: NSObject {
                     guard let packed = try schedule.trimmed(from: .now, days: Self.daysSent)?.packed() else { throw CocoaError(.fileNoSuchFile) }
                     let file = URL.temporaryDirectory.appending(path: "watch-\(UUID().uuidString).packed")
                     // A sixth of the size, over Bluetooth.
-                    try (packed as NSData).compressed(using: .zlib).write(to: file)
+                    try ((packed as NSData).compressed(using: .zlib) as Data).write(to: file)
                     return file
                 }.value
                 WCSession.default.transferFile(file, metadata: [Key.etag: etag])
