@@ -43,6 +43,13 @@ import Testing
         #expect(ways(whitePlains.coordinate, grandCentral.coordinate).map(\.home.id) == ["74"])
     }
 
+    @Test func theSubwayCanTakeYouNearerToWork() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let downtown = try #require(merged.station("subway:418"))
+        let ways = merged.ways(from: place(whitePlains.coordinate, "74"), to: place(downtown.coordinate), at: now)
+        #expect(ways.first?.work.id == "subway:418" && ways.first?.change?.id == "subway:631")
+    }
+
     @Test func farFromAnyStationItStillFindsOne() {
         // The World Trade Center, over 5 km from Grand Central.
         let downtown = Coordinate(latitude: 40.7130, longitude: -74.0132)

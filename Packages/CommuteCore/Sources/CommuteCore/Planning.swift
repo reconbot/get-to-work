@@ -1,9 +1,16 @@
 import Foundation
 
 extension Schedule {
-    /// What a list starting at `start` covers: the rest of that day and all of the next.
-    public static func listing(from start: Date) -> ClosedRange<Date> {
-        start...endOfDay(calendar.date(byAdding: .day, value: 1, to: start)!)
+    /// What a list starting at `start` covers: the rest of that day and all of the next. For a Trip that
+    /// needs a longer search, or has a subway Train every few minutes, the next hours.
+    public static func listing(from start: Date, for trip: Trip? = nil) -> ClosedRange<Date> {
+        if trip?.needsConnections == true { return start...start.addingTimeInterval(10_800) }
+        return start...endOfDay(calendar.date(byAdding: .day, value: 1, to: start)!)
+    }
+
+    /// `listing`, and far enough back for a Train that's running late. Looking back takes a search too.
+    static func listingWithLate(from now: Date, for trip: Trip) -> ClosedRange<Date> {
+        now.addingTimeInterval(trip.needsConnections ? -1_800 : -Outlook.mostLate)...listing(from: now, for: trip).upperBound
     }
 
     /// The last minute it covers.

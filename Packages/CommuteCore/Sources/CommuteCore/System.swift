@@ -8,7 +8,7 @@ public enum System: String, Sendable, CaseIterable {
     /// Albertson to the LIRR. Metro-North's stay bare, because phones have saved them that way.
     func stationID(_ id: String) -> Station.ID { self == .metroNorth ? id : "\(rawValue):\(id)" }
 
-    init(of station: Station.ID) {
+    public init(of station: Station.ID) {
         self = station.split(separator: ":").first.flatMap { System(rawValue: String($0)) } ?? .metroNorth
     }
 
@@ -22,7 +22,27 @@ public enum System: String, Sendable, CaseIterable {
     }
 }
 
+extension System {
+    /// As riders say it.
+    public var name: String {
+        switch self {
+        case .metroNorth: "Metro-North"
+        case .lirr: "LIRR"
+        case .subway: "Subway"
+        }
+    }
+}
+
 extension Schedule {
+    /// The lines that call at each Station, by the names on their signs. Several subway Stations share a name.
+    public func linesByStation() -> [Station.ID: [String]] {
+        var found: [Station.ID: Set<String>] = [:], seen: Set<UInt32> = []
+        for train in 0..<trains.count where seen.insert(UInt32(trains.pattern[train]) << 16 | UInt32(trains.line[train])).inserted {
+            for call in calls(of: train) { found[stations[Int(patterns.station[call])].id, default: []].insert(lines[Int(trains.line[train])]) }
+        }
+        return found.mapValues { $0.sorted() }
+    }
+
     /// One Schedule over several Systems, for the days all of them cover.
     public init(merging schedules: [Schedule]) throws {
         guard let first = schedules.map(\.days.lowerBound).max(), let last = schedules.map(\.days.upperBound).min(), first <= last
@@ -32,7 +52,7 @@ extension Schedule {
         var held: Set<UInt64> = [], changes: [Change] = [], aliases: [Station.ID: Station.ID] = [:]
 
         for schedule in schedules {
-            guard let whole = schedule.trimmed(to: first...last, keepingPaths: true) else { throw PackError.malformed }
+            guard let whole = schedule.trimmed(to: first...last, keepingPaths: true, where: { _ in true }) else { throw PackError.malformed }
             func moved(_ column: [UInt16], by offset: Int) throws -> [UInt16] { try column.map { try Self.index(Int($0) + offset) } }
             let train = trains.count, call = UInt32(patterns.station.count)
 

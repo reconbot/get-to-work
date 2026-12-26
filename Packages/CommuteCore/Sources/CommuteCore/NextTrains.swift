@@ -164,14 +164,14 @@ public struct NextTrainsTimeline: Sendable {
     private static let length: TimeInterval = 43_200
 
     public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, sighting: Sighting? = nil) {
-        let listing = Schedule.listing(from: now)
-        let window = now.addingTimeInterval(-Outlook.mostLate)...listing.upperBound
+        let listing = Schedule.listing(from: now, for: places.usualTrip)
         let trips = places.usualTrip.map { [$0, $0.reversed] } ?? []
-        let options = Dictionary(uniqueKeysWithValues: trips.map { ($0, schedule.options(for: $0, leaving: window)) })
+        let options = Dictionary(uniqueKeysWithValues: trips.map { ($0, schedule.options(for: $0, leaving: Schedule.listingWithLate(from: now, for: $0))) })
         let live = options.mapValues { $0.map { Outlook($0, realtime: realtime) } }
         let planned = options.mapValues { $0.map { Outlook($0, realtime: nil) } }
 
-        let end = now.addingTimeInterval(Self.length)
+        // The last hour of what's listed has too few after it.
+        let end = min(now.addingTimeInterval(Self.length), listing.upperBound.addingTimeInterval(-3_600))
         var dates = Set((0...Self.minutes).map { now.nextMinute.addingTimeInterval(Double($0) * 60) })
         /// The last of those stays up until the answer changes.
         let detailed = dates.max() ?? now

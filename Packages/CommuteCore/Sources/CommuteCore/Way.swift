@@ -54,11 +54,18 @@ extension Schedule {
                    count: options.count, ride: options.map(\.duration).sorted()[options.count / 2])
     }
 
-    /// The nearest three you could walk to, or when none is that near, those not much farther than the nearest.
+    /// Of each System, the nearest you could walk to: a railroad's few Stations would be lost among the
+    /// subway's. When none is that near, those not much farther than the nearest.
     private func stationsInReach(of place: Coordinate) -> [Station] {
-        let near = stations.map { (station: $0, metres: $0.coordinate.metres(to: place)) }.sorted { $0.metres < $1.metres }
-        guard let nearest = near.first else { return [] }
-        return near.prefix(3).filter { $0.metres <= max(Self.farthestWalk, nearest.metres * 1.5) }.map(\.station)
+        let nearest = stations.map { $0.coordinate.metres(to: place) }.min() ?? 0
+        return System.allCases.flatMap { system in
+            stationsInReach(of: place, on: system).filter { $0.coordinate.metres(to: place) <= max(Self.farthestWalk, nearest * 1.5) }
+        }
+    }
+
+    private func stationsInReach(of place: Coordinate, on system: System) -> ArraySlice<Station> {
+        stations.filter { $0.system == system }.sorted { $0.coordinate.metres(to: place) < $1.coordinate.metres(to: place) }
+            .prefix(system == .subway ? 2 : 3)
     }
 
     /// The rush of the weekday with the most Trains in the coming week.

@@ -20,16 +20,9 @@ struct Palette: Sendable {
 
     private static let night = Color(red: 0.055, green: 0.071, blue: 0.086)
 
-    /// The railroad's own line colors are too dark to read on black.
     static let dark = Palette(ground: night, card: Color(red: 0.082, green: 0.161, blue: 0.231), text: .white,
                               hurry: Color(red: 1, green: 0.498, blue: 0.541), warning: Color(red: 1, green: 0.69, blue: 0.337),
-                              next: .white, ring: night, stop: .white, past: Color(red: 0.294, green: 0.333, blue: 0.373), line: { name in
-        switch name {
-        case "Harlem": Color(red: 0.247, green: 0.49, blue: 1)
-        case "Hudson": Color(red: 0.13, green: 0.71, blue: 0.35)
-        default: Color(red: 1, green: 0.30, blue: 0.39)
-        }
-    })
+                              next: .white, ring: night, stop: .white, past: Color(red: 0.294, green: 0.333, blue: 0.373), line: { Color.lineAtNight($0) })
 
     /// For the Lock Screen and a clear or tinted Home Screen, where iOS keeps only the opacity.
     static let monochrome = Palette(ground: .clear, card: .clear, text: .white, hurry: .white, warning: .white,

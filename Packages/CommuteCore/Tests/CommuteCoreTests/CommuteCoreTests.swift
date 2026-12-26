@@ -3,24 +3,44 @@ import Foundation
 import Testing
 
 @Suite struct FeedsTests {
-    @Test func theMTAsAddressKeepsItsEncodedSlash() {
-        #expect(Feeds.mta.realtime.url?.absoluteString == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr")
-        #expect(Feeds.mta.realtime.value(forHTTPHeaderField: "x-client-key") == nil)
+    @Test func theMTAsAddressesKeepTheirEncodedSlash() {
+        let address = { (feed: LiveFeed) in Feeds.mta.realtime(feed).url?.absoluteString }
+        #expect(address(.metroNorth) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr")
+        #expect(address(.lirr) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/lirr%2Fgtfs-lirr")
+        #expect(address(.numbers) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs")
+        #expect(address(.ace) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace")
+        #expect(Feeds.mta.realtime(.metroNorth).value(forHTTPHeaderField: "x-client-key") == nil)
     }
 
-    @Test func theMirrorServesBothFeedsBehindTheClientKey() throws {
+    @Test func theMirrorServesEveryFeedBehindTheClientKey() throws {
         let feeds = try #require(Feeds.mirror(host: "d1.cloudfront.net", clientKey: "k"))
-        #expect(feeds.realtime.url?.absoluteString == "https://d1.cloudfront.net/realtime/mnr.pb")
-        #expect(feeds.schedule(unless: nil).url?.absoluteString == "https://d1.cloudfront.net/static/gtfsmnr.zip")
-        #expect(feeds.realtime.value(forHTTPHeaderField: "x-client-key") == "k")
+        #expect(feeds.realtime(.metroNorth).url?.absoluteString == "https://d1.cloudfront.net/realtime/mnr.pb")
+        #expect(feeds.realtime(.numbers).url?.absoluteString == "https://d1.cloudfront.net/realtime/subway-numbers.pb")
+        #expect(feeds.schedule(unless: nil)?.url?.absoluteString == "https://d1.cloudfront.net/packed/1/schedule")
+        #expect(feeds.realtime(.lirr).value(forHTTPHeaderField: "x-client-key") == "k")
         #expect(feeds.source == "Mirror" && Feeds.mta.source == "MTA")
         #expect(Feeds.mirror(host: "", clientKey: "k") == nil)
         #expect(Feeds.mirror(host: "d1.cloudfront.net", clientKey: "") == nil)
     }
 
-    @Test func anUnchangedScheduleIsNotDownloadedAgain() {
-        #expect(Feeds.mta.schedule(unless: "\"abc\"").value(forHTTPHeaderField: "If-None-Match") == "\"abc\"")
-        #expect(Feeds.mta.schedule(unless: nil).value(forHTTPHeaderField: "If-None-Match") == nil)
+    @Test func anUnchangedScheduleIsNotDownloadedAgain() throws {
+        let feeds = try #require(Feeds.mirror(host: "d1.cloudfront.net", clientKey: "k"))
+        #expect(feeds.schedule(unless: "\"abc\"")?.value(forHTTPHeaderField: "If-None-Match") == "\"abc\"")
+        #expect(feeds.schedule(unless: nil)?.value(forHTTPHeaderField: "If-None-Match") == nil)
+        // Only the Mirror has one a phone can read.
+        #expect(Feeds.mta.schedule(unless: nil) == nil)
+    }
+
+    @Test func anOldCopyNeverReplacesANewerOne() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var feeds = LiveFeeds()
+        #expect(feeds.merged([.lirr]) == nil)
+        feeds.received(Realtime(asOf: now, calls: [:]), from: .lirr)
+        feeds.received(Realtime(asOf: now - 30, calls: [:]), from: .lirr)
+        #expect(feeds.merged([.lirr])?.asOf == now)
+        feeds.received(Realtime(asOf: now - 60, calls: [:]), from: .ace)
+        #expect(feeds.merged([.lirr, .ace, .g])?.asOf == now - 60)
+        #expect(feeds.has(.ace) && !feeds.has(.g))
     }
 }
 

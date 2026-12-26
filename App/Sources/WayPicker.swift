@@ -3,9 +3,10 @@ import SwiftUI
 
 /// The Ways between home and work, best first, or any other Station for either end.
 struct WayPicker: View {
-    let ways: [Way]
+    /// Nil while they're still being worked out.
+    let ways: [Way]?
     let current: Trip?
-    let stations: [Station]
+    let schedule: Schedule
     let pick: (Way) -> Void
     let pickStation: (Station.ID, Places.Kind) -> Void
     @State private var pickingStation: Places.Kind?
@@ -17,14 +18,14 @@ struct WayPicker: View {
         NavigationStack {
             List {
                 Group {
-                    ForEach(ways) { way in
+                    ForEach(ways ?? []) { way in
                         Button {
                             pick(way)
                             dismiss()
                         } label: { row(way) }
                         .accessibilityAddTraits(way.trip == current ? .isSelected : [])
                     }
-                    Text(ways.isEmpty
+                    Text(ways == nil ? "Comparing the ways between home and work…" : ways?.isEmpty == true
                         ? "No trains found between stations near home and work. Pick the stations yourself."
                         : "Door to door on a weekday morning. Trains are counted from 6 to 10 AM.")
                         .font(.helvetica(14))
@@ -46,7 +47,7 @@ struct WayPicker: View {
         }
         // Closes after the picker over it has: two sheets can't close at once.
         .sheet(item: $pickingStation, onDismiss: { if hasPickedStation { dismiss() } }) { kind in
-            StationPicker(title: "\(kind.name) station", stations: stations) {
+            StationPicker(title: "\(kind.name) station", schedule: schedule) {
                 pickStation($0, kind)
                 hasPickedStation = true
             }
@@ -57,7 +58,7 @@ struct WayPicker: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(way.home.name) to \(way.work.name)").font(.helvetica(18, bold: true))
-                Text("\(lineName(way.line, change: way.change)), \(way.count) train\(way.count == 1 ? "" : "s")")
+                Text("\(lineName(way.line, system: way.home.system, change: way.change)), \(way.count) train\(way.count == 1 ? "" : "s")")
                 Text("\(way.homeWalk.minutes) min walk, \(way.rideMinutes) min ride, \(way.workWalk.minutes) min walk").foregroundStyle(palette.faint)
                 if way.trip == current { Label("Your way now", systemImage: "checkmark").font(.helvetica(15, bold: true)) }
             }

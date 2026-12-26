@@ -78,7 +78,8 @@ public struct Places: Sendable, Hashable, Codable {
     public func usualEnds(startingNear location: Coordinate?, in schedule: Schedule) -> TripEnds {
         guard let location else { return usualEnds }
         if let usualTrip { return TripEnds(usualTrip.starting(near: location, in: schedule)) }
-        let nearest = schedule.stations.min { $0.coordinate.metres(to: location) < $1.coordinate.metres(to: location) }
+        let system = System(of: target)
+        let nearest = schedule.stations.filter { $0.system == system }.min { $0.coordinate.metres(to: location) < $1.coordinate.metres(to: location) }
         return nearest?.id == target ? usualEnds.reversed : usualEnds
     }
 

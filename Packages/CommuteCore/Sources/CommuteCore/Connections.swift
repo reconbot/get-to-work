@@ -30,8 +30,15 @@ extension Schedule {
             }
         }
         return worthwhile.map { index in
-            Option(legs: found[index].legs.map { leg($0.ride, start: Date(timeIntervalSince1970: Double($0.dayStart))) })
+            var legs = found[index].legs.map { leg($0.ride, start: Date(timeIntervalSince1970: Double($0.dayStart))) }
+            for next in legs.indices.dropFirst() { legs[next].walk = walk(from: legs[next - 1].destination, to: legs[next].origin) }
+            return Option(legs: legs)
         }.sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
+    }
+
+    private func walk(from: Station, to: Station) -> TimeInterval? {
+        guard from.id != to.id, let from = index(of: from.id), let to = index(of: to.id) else { return nil }
+        return changes.first { $0.from == from && $0.to == to }.map { TimeInterval($0.seconds) }
     }
 }
 

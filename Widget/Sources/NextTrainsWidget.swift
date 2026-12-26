@@ -26,10 +26,11 @@ struct NextTrainsEntry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> NextTrainsEntry { timeline(FeedStore.savedSchedule(), realtime: nil).entries[0] }
+    func placeholder(in context: Context) -> NextTrainsEntry { timeline(FeedStore.widgetSchedule(), realtime: nil).entries[0] }
 
     func getSnapshot(in context: Context, completion: @escaping @Sendable (NextTrainsEntry) -> Void) {
-        completion(timeline(FeedStore.savedSchedule(), realtime: FeedStore().savedRealtime()).entries[0])
+        let schedule = FeedStore.widgetSchedule(), wanted = liveFeeds(in: schedule)
+        completion(timeline(schedule, realtime: FeedStore().saved(wanted, in: schedule).merged(wanted)).entries[0])
     }
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<NextTrainsEntry>) -> Void) {
@@ -38,13 +39,21 @@ struct Provider: TimelineProvider {
             // seconds, inside what iOS allows a widget.
             let store = FeedStore()
             // Read once: two at a time could pass the memory iOS allows a widget.
-            let schedule = FeedStore.savedSchedule()
+            let schedule = FeedStore.widgetSchedule(), wanted = liveFeeds(in: schedule)
             async let sighting: Void = updateSighting(in: schedule)
             async let forecasts: Void = updateForecasts(in: schedule)
-            let realtime: Realtime? = if let latest = try? await store.realtime() { latest } else { store.savedRealtime() }
+            var live = store.saved(wanted, in: schedule)
+            try? await store.refresh(&live, wanted, in: schedule)
             _ = await (sighting, forecasts)
-            completion(timeline(schedule, realtime: realtime))
+            completion(timeline(schedule, realtime: live.merged(wanted)))
         }
+    }
+
+    /// With the next hour's Trains, and those of the Ride.
+    private func liveFeeds(in schedule: Schedule) -> Set<LiveFeed> {
+        let now = Date.now, trip = (AppGroup.places ?? Places()).likelyTrip(at: now, sighting: AppGroup.sighting)
+        let next = trip.map { schedule.options(for: $0, leaving: now...now.addingTimeInterval(3_600)) } ?? []
+        return LiveFeed.covering(next + [AppGroup.following?.ride.option].compactMap(\.self))
     }
 
     /// Without a position, the app's last Sighting stands.

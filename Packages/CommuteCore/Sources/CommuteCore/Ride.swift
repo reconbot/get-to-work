@@ -55,7 +55,7 @@ public struct Ride: Sendable, Hashable, Codable {
     /// A Train is running late enough to miss the next, so `arrival` can't be relied on.
     public var mayMissChange: Bool {
         option.legs.indices.dropLast().contains { leg in
-            option.legs[leg].arrival.addingTimeInterval(seconds(late: leg))
+            option.legs[leg].arrival.addingTimeInterval(seconds(late: leg) + (option.legs[leg + 1].walk ?? 0))
                 > option.legs[leg + 1].departure.addingTimeInterval(seconds(late: leg + 1))
         }
     }

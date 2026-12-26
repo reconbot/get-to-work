@@ -48,6 +48,12 @@ struct WatchTrainRow: View {
         }
     }
 
+    /// "4 train": the next one here is often another line's.
+    private var subway: String? {
+        let leg = outlook.option.legs[0]
+        return leg.system == .subway ? "\(leg.line) train" : nil
+    }
+
     /// "home 6:32".
     private var arrival: String { "\(plan.finish?.kind.rawValue ?? "arrives") \(plan.arrival.time)" }
 
@@ -61,14 +67,14 @@ struct WatchTrainRow: View {
         }
         switch role {
         case .goNow(let minutes): small(["\(minutes) min to spare", arrival])
-        case .next: small([outlook.option.legs[0].isBus ? "Bus" : outlook.trackLine, arrival])
-        case .later: small([leaveBy])
+        case .next: small([outlook.option.legs[0].isBus ? "Bus" : subway ?? outlook.trackLine, arrival])
+        case .later: small([subway, leaveBy])
         }
         if outlook.option.legs[0].mayLeaveEarly {
             Text("May leave 5 min early").font(.footnote).foregroundStyle(palette.hurry)
         }
         if outlook.option.legs.count > 1 {
-            let station = outlook.option.legs[1].origin.name
+            let station = outlook.option.legs.dropFirst().map(\.origin.name).joined(separator: ", then ")
             Text(outlook.mayMissChange ? "You may miss the change at \(station)" : "Change at \(station)")
                 .font(.footnote)
                 .foregroundStyle(outlook.mayMissChange ? palette.hurry : palette.faint)
