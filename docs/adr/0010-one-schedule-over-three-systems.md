@@ -12,6 +12,10 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **It covers only the days all of its Systems do.** An answer that silently left out the LIRR would be wrong, not partial.
 
+**Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart get a guess from the distance: under 5 minutes from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
+
+**A Trip that uses the subway, or two Systems, has a search of its own** in `Connections.swift`, with up to four Trains. Within one railroad the older search stays, since one change is enough there.
+
 Consequences:
 
 - A packed file from an earlier version can't be read. The apps fall back to the one in their build.

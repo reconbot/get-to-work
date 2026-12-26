@@ -7,7 +7,7 @@ Answers commute questions at a glance for a Metro-North rider: which train, when
 ### Trains
 
 **Station**:
-A place where one System's Trains stop. Grand Central is a Station of all three, so it's three Stations.
+A place where one System's Trains stop. Grand Central is a Station of all three, so it's three Stations. Within the subway, platforms that share a name and a way to walk between them are one.
 _Avoid_: Stop, for the place
 
 **System**:
@@ -47,7 +47,7 @@ Where a Train leaves from at a Station. It's planned until the Realtime Feed pos
 _Avoid_: Platform, gate
 
 **Option**:
-One way to make a Trip at a given time: a Train, or two with a change.
+One way to make a Trip at a given time: a Train, or up to four with changes between them.
 _Avoid_: Itinerary, connection, result
 
 **Leg**:

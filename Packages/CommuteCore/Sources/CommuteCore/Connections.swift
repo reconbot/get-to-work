@@ -1,0 +1,265 @@
+import Foundation
+
+/// Finds Options with several changes and across Systems. This is range RAPTOR, from "Round-Based
+/// Public Transit Routing": https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/
+/// Each round adds a leg. Going from the last departure to the first keeps what the later ones
+/// found, so an Option turns up only if it gets in sooner than every one that leaves after it.
+extension Schedule {
+    /// More than three changes is never the way to work.
+    private static let mostLegs = 4
+    /// An extra change has to save this many seconds.
+    private static let worthAChange = 180
+    /// A departure this long after the window may still make one inside it pointless.
+    private static let beyond = 1_800
+
+    func connections(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
+        guard let origin = index(of: trip.origin), let destination = index(of: trip.destination), origin != destination else { return [] }
+        var search = ConnectionSearch(self, from: origin, to: destination, legs: Self.mostLegs, around: window)
+        let first = Int(window.lowerBound.timeIntervalSince1970.rounded(.up)), last = Int(window.upperBound.timeIntervalSince1970)
+        let found = search.run(leaving: first...(last + Self.beyond))
+        let worthwhile = found.indices.filter { index in
+            let mine = found[index]
+            guard mine.departure <= last else { return false }
+            // A Train that goes all the way is always worth knowing about.
+            return mine.legs.count == 1 || !found.indices.contains { other in
+                let its = found[other]
+                guard other != index, its.departure >= mine.departure else { return false }
+                let changesSaved = mine.legs.count - its.legs.count
+                if changesSaved > 0 { return its.arrival <= mine.arrival + changesSaved * Self.worthAChange }
+                return its.arrival < mine.arrival || its.arrival == mine.arrival && (its.departure > mine.departure || changesSaved == 0 && other < index)
+            }
+        }
+        return worthwhile.map { index in
+            Option(legs: found[index].legs.map { leg($0.ride, start: Date(timeIntervalSince1970: Double($0.dayStart))) })
+        }.sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
+    }
+}
+
+/// Times are seconds since 1970, so that a Train from the day before can meet one of today's.
+private struct ConnectionSearch {
+    struct Leg { var ride: Schedule.Ride, dayStart: Int }
+    struct Found { var departure, arrival: Int, legs: [Leg] }
+
+    /// A Train on one service day.
+    private struct Run { var start, train, dayStart: Int }
+    /// How a Station was reached by Train, and in which round.
+    private struct Arrival { var time = Int.max, run = Run(start: 0, train: -1, dayStart: 0), board = 0, alight = 0, round = 0 }
+    /// From when a Train can be boarded at a Station, having arrived at `via`.
+    private struct Ready { var time = Int.max, via = 0 }
+
+    private let schedule: Schedule
+    private let origin, destination, legs: Int
+    /// The Runs of each Pattern, soonest first. They all take as long, so none overtakes another.
+    private var runs: [[Run]]
+    /// Every call at each Station, but for Patterns that aren't running.
+    private var callsAt: [[(pattern: Int, call: Int)]]
+    private var changesFrom: [[Schedule.Change]]
+    private var changeTime: [Int]
+    /// The least it can take from each Station to the destination, however the Trains run. It rules out
+    /// most of the city early on.
+    private var least: [Int]
+    /// By Pattern, the first call that has got sooner in this round, and which have one.
+    private var firstCall: [Int]
+    private var waiting: [Int] = []
+    private var isMarked: [Bool]
+
+    /// By round, the least it takes to get there with that many legs or fewer.
+    private var arrivals: [[Arrival]]
+    private var ready: [[Ready]]
+
+    init(_ schedule: Schedule, from origin: Int, to destination: Int, legs: Int, around window: ClosedRange<Date>) {
+        self.schedule = schedule
+        self.origin = origin
+        self.destination = destination
+        self.legs = legs
+        let calendar = Schedule.calendar, stations = schedule.stations.count
+
+        var runs = [[Run]](repeating: [], count: schedule.patterns.count)
+        // Trains after midnight belong to the day before.
+        var noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: window.lowerBound.addingTimeInterval(-86_400))!
+        while noon.addingTimeInterval(-43_200) <= window.upperBound {
+            // GTFS counts from noon minus 12 hours, which isn't midnight on the days the clocks change.
+            let dayStart = Int(noon.timeIntervalSince1970) - 43_200
+            if let running = schedule.services[Schedule.day(of: noon)] {
+                for train in 0..<schedule.trains.count where running.contains(schedule.trains.service[train]) {
+                    runs[Int(schedule.trains.pattern[train])].append(Run(start: dayStart + Int(schedule.trains.start[train]), train: train, dayStart: dayStart))
+                }
+            }
+            noon = calendar.date(byAdding: .day, value: 1, to: noon)!
+        }
+        for pattern in runs.indices { runs[pattern].sort { $0.start < $1.start } }
+        self.runs = runs
+
+        callsAt = [[(pattern: Int, call: Int)]](repeating: [], count: stations)
+        for pattern in runs.indices where !runs[pattern].isEmpty {
+            for call in schedule.patterns.calls(of: pattern) { callsAt[Int(schedule.patterns.station[call])].append((pattern, call)) }
+        }
+
+        changesFrom = [[Schedule.Change]](repeating: [], count: stations)
+        changeTime = [Int](repeating: Schedule.changeTime, count: stations)
+        for change in schedule.changes {
+            if change.from == change.to { changeTime[Int(change.from)] = Int(change.seconds) } else { changesFrom[Int(change.from)].append(change) }
+        }
+        least = Self.leastTimes(to: destination, schedule: schedule, isRunning: runs.map { !$0.isEmpty })
+        firstCall = [Int](repeating: .max, count: runs.count)
+        isMarked = [Bool](repeating: false, count: stations)
+        arrivals = [[Arrival]](repeating: [Arrival](repeating: Arrival(), count: stations), count: legs + 1)
+        ready = [[Ready]](repeating: [Ready](repeating: Ready(), count: stations), count: legs + 1)
+    }
+
+    private static func leastTimes(to destination: Int, schedule: Schedule, isRunning: [Bool]) -> [Int] {
+        var into = [[Int: Int]](repeating: [:], count: schedule.stations.count)
+        for pattern in isRunning.indices where isRunning[pattern] {
+            for call in schedule.patterns.calls(of: pattern).dropFirst() {
+                let from = Int(schedule.patterns.station[call - 1]), to = Int(schedule.patterns.station[call])
+                let time = Int(schedule.patterns.arrival[call]) - Int(schedule.patterns.departure[call - 1])
+                if time < into[to][from] ?? .max { into[to][from] = time }
+            }
+        }
+        for change in schedule.changes where change.from != change.to {
+            into[Int(change.to)][Int(change.from)] = min(into[Int(change.to)][Int(change.from)] ?? .max, Int(change.seconds))
+        }
+        var least = [Int](repeating: .max, count: into.count), open = [destination]
+        least[destination] = 0
+        while !open.isEmpty {
+            var next: Set<Int> = []
+            for station in open {
+                for (from, time) in into[station] where least[station] + time < least[from] {
+                    least[from] = least[station] + time
+                    next.insert(from)
+                }
+            }
+            open = Array(next)
+        }
+        return least
+    }
+
+    /// Whether being at `station` by `time` can still beat what's known.
+    private func isUseful(_ station: Int, at time: Int, round: Int) -> Bool {
+        least[station] < .max && time + least[station] < arrivals[round][destination].time
+    }
+
+    mutating func run(leaving window: ClosedRange<Int>) -> [Found] {
+        var departures: Set<Int> = []
+        for (pattern, call) in callsAt[origin] where schedule.patterns.flags[call] & Schedule.Flag.noBoarding == 0 {
+            let offset = Int(schedule.patterns.departure[call])
+            for run in runs[pattern] where window.contains(run.start + offset) { departures.insert(run.start + offset) }
+        }
+        var found: [Found] = []
+        for departure in departures.sorted(by: >) {
+            let before = arrivals.map { $0[destination].time }
+            search(from: departure)
+            for round in 1...legs where arrivals[round][destination].time < before[round] && arrivals[round][destination].round == round {
+                if let legs = path(round), let first = legs.first, first.dayStart + first.ride.departure == departure {
+                    found.append(Found(departure: departure, arrival: arrivals[round][destination].time, legs: legs))
+                }
+            }
+        }
+        return found
+    }
+
+    private mutating func search(from departure: Int) {
+        ready[0][origin] = Ready(time: departure, via: origin)
+        var marked = [origin]
+        for round in 1...legs {
+            // Each Pattern once, from the first call that has got sooner.
+            for station in marked where isUseful(station, at: ready[round - 1][station].time, round: round) {
+                for (pattern, call) in callsAt[station] {
+                    if firstCall[pattern] == .max { waiting.append(pattern) }
+                    if call < firstCall[pattern] { firstCall[pattern] = call }
+                }
+            }
+            var reached: [Int] = []
+            for pattern in waiting {
+                ride(pattern, from: firstCall[pattern], round: round, reached: &reached)
+                firstCall[pattern] = .max
+            }
+            waiting.removeAll(keepingCapacity: true)
+            for station in reached { isMarked[station] = false }
+
+            marked = []
+            if round < legs {
+                for station in reached where station != destination {
+                    let time = arrivals[round][station].time
+                    getReady(at: station, from: time + changeTime[station], via: station, round: round, marked: &marked)
+                    for change in changesFrom[station] {
+                        getReady(at: Int(change.to), from: time + Int(change.seconds), via: station, round: round, marked: &marked)
+                    }
+                }
+            }
+            for station in marked { isMarked[station] = false }
+            if marked.isEmpty { return }
+        }
+    }
+
+    private mutating func getReady(at station: Int, from time: Int, via: Int, round: Int, marked: inout [Int]) {
+        guard time < ready[round][station].time else { return }
+        for later in round...legs where time < ready[later][station].time { ready[later][station] = Ready(time: time, via: via) }
+        mark(station, in: &marked)
+    }
+
+    private mutating func mark(_ station: Int, in list: inout [Int]) {
+        if !isMarked[station] { list.append(station) }
+        isMarked[station] = true
+    }
+
+    private mutating func ride(_ pattern: Int, from first: Int, round: Int, reached: inout [Int]) {
+        var current: Int?, board = 0
+        for call in first..<schedule.patterns.calls(of: pattern).upperBound {
+            let station = Int(schedule.patterns.station[call]), flags = schedule.patterns.flags[call]
+            if let current, flags & Schedule.Flag.noAlighting == 0 {
+                let run = runs[pattern][current], time = run.start + Int(schedule.patterns.arrival[call])
+                if time < arrivals[round][station].time, isUseful(station, at: time, round: round) {
+                    let arrival = Arrival(time: time, run: run, board: board, alight: call, round: round)
+                    for later in round...legs where time < arrivals[later][station].time { arrivals[later][station] = arrival }
+                    mark(station, in: &reached)
+                }
+            }
+            let ready = ready[round - 1][station].time
+            guard ready < .max, flags & Schedule.Flag.noBoarding == 0, isUseful(station, at: ready, round: round) else { continue }
+            if let run = firstRun(of: pattern, at: call, station: station, round: round), current.map({ run < $0 }) ?? true {
+                (current, board) = (run, call)
+            }
+        }
+    }
+
+    /// The first Run you can board at `call`.
+    private func firstRun(of pattern: Int, at call: Int, station: Int, round: Int) -> Int? {
+        let runs = runs[pattern], offset = Int(schedule.patterns.departure[call]), ready = ready[round - 1][station]
+        func index(from time: Int) -> Int {
+            var low = 0, high = runs.count
+            while low < high {
+                let middle = (low + high) / 2
+                if runs[middle].start + offset < time { low = middle + 1 } else { high = middle }
+            }
+            return low
+        }
+        var run = index(from: ready.time)
+        if round > 1 {
+            let last = arrivals[round - 1][ready.via], line = schedule.trains.line[last.run.train]
+            // The railroad holds some Trains for others.
+            if ready.via == station, let held = (index(from: last.time)..<max(run, index(from: last.time))).first(where: {
+                schedule.heldConnections.contains(Schedule.connection(last.run.train, runs[$0].train))
+            }) { run = held }
+            guard run < runs.count, runs[run].start + offset - last.time <= Schedule.longestWait else { return nil }
+            // On one line, going the wrong way to catch an express back is never what you meant.
+            if schedule.trains.line[runs[run].train] == line {
+                let from = schedule.patterns.station[last.board]
+                guard schedule.isNearer(from: from, via: UInt16(station), to: UInt16(destination)) else { return nil }
+            }
+        }
+        return run < runs.count ? run : nil
+    }
+
+    private func path(_ round: Int) -> [Leg]? {
+        var legs: [Leg] = [], round = round, station = destination
+        while round > 0 {
+            let arrival = arrivals[round][station]
+            guard arrival.time < .max else { return nil }
+            legs.insert(Leg(ride: schedule.ride(arrival.run.train, from: arrival.board, to: arrival.alight), dayStart: arrival.run.dayStart), at: 0)
+            round = arrival.round - 1
+            station = ready[round][Int(schedule.patterns.station[arrival.board])].via
+        }
+        return legs
+    }
+}

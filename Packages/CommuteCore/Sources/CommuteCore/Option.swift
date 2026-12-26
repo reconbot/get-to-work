@@ -1,6 +1,6 @@
 import Foundation
 
-/// One way to make a Trip: a Train, or two with a change.
+/// One way to make a Trip: a Train, or several with changes.
 public struct Option: Sendable, Hashable, Codable, Identifiable {
     /// The Trains to take, in order. Never empty.
     public let legs: [Leg]
@@ -45,6 +45,9 @@ extension Schedule {
 
     /// Every Option for `trip` leaving within `window`, soonest first.
     public func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
+        let systems = (System(of: trip.origin), System(of: trip.destination))
+        // Within a railroad, one change is enough.
+        if systems.0 != systems.1 || systems.0 == .subway { return connections(for: trip, leaving: window) }
         guard let origin = index(of: trip.origin), let destination = index(of: trip.destination), origin != destination else { return [] }
         let calendar = Self.calendar
         // Trains after midnight belong to the day before.
@@ -61,11 +64,11 @@ extension Schedule {
     }
 
     /// One Train between two of its calls. Times are seconds from the start of the service day.
-    private struct Ride {
+    struct Ride {
         var train, board, alight, departure, arrival: Int
     }
 
-    private func ride(_ train: Int, from board: Int, to alight: Int) -> Ride {
+    func ride(_ train: Int, from board: Int, to alight: Int) -> Ride {
         Ride(train: train, board: board, alight: alight, departure: departure(of: train, at: board), arrival: arrival(of: train, at: alight))
     }
 
@@ -141,12 +144,12 @@ extension Schedule {
     }
 
     /// Whether `via` is nearer to `destination` than `origin` is.
-    private func isNearer(from origin: UInt16, via: UInt16, to destination: UInt16) -> Bool {
+    func isNearer(from origin: UInt16, via: UInt16, to destination: UInt16) -> Bool {
         let end = stations[Int(destination)].coordinate
         return stations[Int(via)].coordinate.metres(to: end) < stations[Int(origin)].coordinate.metres(to: end)
     }
 
-    private func leg(_ ride: Ride, start: Date) -> Option.Leg {
+    func leg(_ ride: Ride, start: Date) -> Option.Leg {
         let time = { (seconds: Int) in start.addingTimeInterval(Double(seconds)) }
         let track = tracks[Int(patterns.track[ride.board])]
         return Option.Leg(

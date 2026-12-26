@@ -1,0 +1,131 @@
+@testable import CommuteCore
+import Foundation
+import Testing
+
+/// A subway of its own: the A runs from Elm St to Main St and Oak St, the B from Main St to Pine St, and
+/// the C straight from Elm St to Pine St, slowly. The A and the B have a platform each at Main St.
+private struct City {
+    var calls: [(line: String, start: Int, stops: [(station: Int, minute: Int)])] = []
+    var held: [(Int, Int)] = []
+    var changes: [Schedule.Change] = []
+
+    static let elm = 0, main = 1, pine = 2, oak = 3
+
+    mutating func train(_ line: String, _ hour: Int, _ minute: Int, _ stops: (Int, Int)...) {
+        calls.append((line, hour * 60 + minute, stops.map { (station: $0.0, minute: $0.1) }))
+    }
+
+    /// "8:00 A, 8:14 B > 8:20", for each Option from Elm St to Pine St between 8 and 9.
+    var found: [String] {
+        let stations = [("elm", 0.0), ("main", 0.02), ("pine", 0.04), ("oak", 0.03)].map {
+            Station(id: "subway:\($0.0)", name: $0.0, coordinate: Coordinate(latitude: 40.7 + $0.1, longitude: -74))
+        }
+        let lines = ["A", "B", "C"]
+        var trains = Schedule.Trains(), patterns = Schedule.Patterns()
+        for (index, train) in calls.enumerated() {
+            trains.service.append(0)
+            trains.number.append(UInt16(index))
+            trains.headsign.append(0)
+            trains.line.append(UInt16(lines.firstIndex(of: train.line)!))
+            trains.isPeak.append(0)
+            trains.path.append(0)
+            trains.pattern.append(UInt16(index))
+            trains.start.append(UInt32(train.start * 60))
+            patterns.append(train.stops.map {
+                Schedule.Patterns.Call(station: UInt16($0.station), arrival: UInt16($0.minute * 60), departure: UInt16($0.minute * 60), track: 0, flags: 0)
+            })
+        }
+        let schedule = try! Schedule(
+            stations: stations, lines: lines, headsigns: [""], numbers: calls.indices.map(String.init), tracks: [""], paths: [LinePath([])],
+            daysByService: [[20261223]], trains: trains, patterns: patterns,
+            heldConnections: Set(held.map { Schedule.connection($0.0, $0.1) }), changes: changes)
+        let time = { (date: Date) in DateFormatter.clock.string(from: date) }
+        return schedule.options(for: Trip(from: "subway:elm", to: "subway:pine"), leaving: at("2026-12-23 08:00")...at("2026-12-23 09:00")).map { option in
+            option.legs.map { "\(time($0.departure)) \($0.line)" }.joined(separator: ", ") + " > \(time(option.arrival))"
+        }
+    }
+}
+
+private extension DateFormatter {
+    static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = Schedule.timeZone
+        formatter.dateFormat = "H:mm"
+        return formatter
+    }()
+}
+
+@Suite struct ConnectionTests {
+    @Test func metroNorthTakesYouToTheSubway() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let options = merged.options(for: Trip(from: "74", to: "subway:418"), leaving: at("2026-12-23 06:00")...at("2026-12-23 09:00"))
+        let option = try #require(options.first)
+        #expect(options.count == 1 && option.legs.map(\.line) == ["Harlem", "4"])
+        #expect(option.legs[0].destination.id == "1" && option.legs[0].arrival == at("2026-12-23 07:25"))
+        // The walk down to the 4 takes four and a half minutes, so not the 7:29.
+        #expect(option.legs[1].origin.id == "subway:631" && option.legs[1].departure == at("2026-12-23 07:33"))
+        #expect(option.arrival == at("2026-12-23 07:44").addingTimeInterval(30))
+    }
+
+    @Test func aChangeTakesThreeMinutes() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("B", 8, 12, (City.main, 0), (City.pine, 6))
+        city.train("B", 8, 14, (City.main, 0), (City.pine, 6))
+        #expect(city.found == ["8:00 A, 8:14 B > 8:20"])
+    }
+
+    @Test func aChangeTakesAsLongAsTheScheduleSays() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("B", 8, 14, (City.main, 0), (City.pine, 6))
+        city.train("B", 8, 16, (City.main, 0), (City.pine, 6))
+        city.changes = [Schedule.Change(from: 1, to: 1, seconds: 300)]
+        #expect(city.found == ["8:00 A, 8:16 B > 8:22"])
+    }
+
+    @Test func aTrainThatWaitsForYoursNeedsNoTime() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("B", 8, 11, (City.main, 0), (City.pine, 6))
+        city.train("B", 8, 20, (City.main, 0), (City.pine, 6))
+        city.held = [(0, 1)]
+        #expect(city.found == ["8:00 A, 8:11 B > 8:17"])
+    }
+
+    @Test func youCanWalkBetweenStations() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.oak, 10))
+        city.train("B", 8, 13, (City.main, 0), (City.pine, 6))
+        city.train("B", 8, 16, (City.main, 0), (City.pine, 6))
+        #expect(city.found.isEmpty)
+        city.changes = [Schedule.Change(from: 3, to: 1, seconds: 240)]
+        #expect(city.found == ["8:00 A, 8:16 B > 8:22"])
+    }
+
+    @Test func onlyTheLastTrainThatMakesItIsListed() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("A", 8, 5, (City.elm, 0), (City.main, 10))
+        city.train("B", 8, 20, (City.main, 0), (City.pine, 6))
+        #expect(city.found == ["8:05 A, 8:20 B > 8:26"])
+    }
+
+    @Test func aChangeHasToSaveThreeMinutesButEveryDirectTrainIsListed() {
+        var city = City()
+        city.train("C", 8, 0, (City.elm, 0), (City.pine, 22))
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("B", 8, 14, (City.main, 0), (City.pine, 6))
+        #expect(city.found == ["8:00 C > 8:22"])
+        city.train("C", 8, 1, (City.elm, 0), (City.pine, 30))
+        #expect(city.found == ["8:00 C > 8:22", "8:01 C > 8:31"])
+    }
+
+    @Test func aLongWaitIsNoConnection() {
+        var city = City()
+        city.train("A", 8, 0, (City.elm, 0), (City.main, 10))
+        city.train("B", 9, 41, (City.main, 0), (City.pine, 6))
+        #expect(city.found.isEmpty)
+    }
+}

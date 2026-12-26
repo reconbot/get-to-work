@@ -43,8 +43,26 @@ private func options(_ schedule: Schedule, _ from: String, _ to: String, _ start
     }
 
     @Test func trainsTimedAlikeShareAPattern() {
-        // Four Trains, all 11 and a half minutes from Fulton St to Grand Central.
-        #expect(subway.trains.count == 4 && subway.patterns.count == 1)
+        // Six Trains, all 11 and a half minutes between Fulton St and Grand Central: four up and two down.
+        #expect(subway.trains.count == 6 && subway.patterns.count == 2)
+    }
+
+    @Test func linkedStationsOfOneNameAreOne() throws {
+        let folder = Bundle.module.url(forResource: "Fixtures/subway", withExtension: nil)!
+        let copy = URL.temporaryDirectory.appending(path: "subway-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: folder, to: copy)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        func add(_ lines: String, to file: String) throws {
+            let url = copy.appending(path: file)
+            try (String(contentsOf: url, encoding: .utf8) + lines).write(to: url, atomically: true, encoding: .utf8)
+        }
+        // The 2 and 3 at Fulton St, which you can walk to, and the G's in Brooklyn, which you can't.
+        try add("229,Fulton St,40.709416,-74.006571,1,\nG36,Fulton St,40.687119,-73.975375,1,\n", to: "stops.txt")
+        try add("229,418,2,300\n418,229,2,300\n229,229,2,180\n418,631,2,600\n", to: "transfers.txt")
+        let joined = try Schedule(gtfs: copy, of: .subway)
+        #expect(joined.stations.map(\.id) == ["subway:418", "subway:631", "subway:G36"])
+        #expect(joined.changes == [Schedule.Change(from: 0, to: 0, seconds: 300), Schedule.Change(from: 0, to: 1, seconds: 600)])
+        #expect(try Schedule(packed: joined.packed()).changes == joined.changes)
     }
 
     @Test func mergedAnswersAsEachDoesAlone() throws {

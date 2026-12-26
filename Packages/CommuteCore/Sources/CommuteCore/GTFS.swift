@@ -36,6 +36,18 @@ extension Schedule {
         }
         for platform in platforms { stationIndex[platform.id] = stationIndex[platform.station] }
 
+        // The railroads' give no times.
+        var transfers: [(from: UInt16, to: UInt16, seconds: UInt16)] = []
+        if system == .subway {
+            try table("transfers").forEach(["from_stop_id", "to_stop_id", "min_transfer_time"]) { row in
+                guard let from = stationIndex[row[0]], let to = stationIndex[row[1]], let seconds = UInt16(row[2]) else { return }
+                transfers.append((from, to, seconds))
+            }
+        }
+        let joined = Self.joined(stations, by: transfers), changes = joined.changes
+        stations = joined.stations
+        for (id, index) in stationIndex { stationIndex[id] = joined.index[Int(index)] }
+
         var lines: [String] = []
         var lineIndex: [String: UInt16] = [:]
         try table("routes").forEach(["route_id", "route_short_name", "route_long_name"]) { row in
@@ -131,7 +143,31 @@ extension Schedule {
         }
 
         try self.init(stations: stations, lines: lines, headsigns: headsigns.values, numbers: numbers.values, tracks: tracks.values,
-                      paths: paths, daysByService: daysByService.map { $0.sorted() }, trains: trains, patterns: patterns, heldConnections: held)
+                      paths: paths, daysByService: daysByService.map { $0.sorted() }, trains: trains, patterns: patterns, heldConnections: held, changes: changes)
+    }
+
+    /// The subway counts Times Sq-42 St four times, once for each line's platforms. Those you can change
+    /// between that share a name are one Station: the first of them. Changing there takes as long as
+    /// between the farthest two.
+    private static func joined(_ stations: [Station], by transfers: [(from: UInt16, to: UInt16, seconds: UInt16)]) 
+        -> (stations: [Station], index: [UInt16], changes: [Change]) {
+        var whole = stations.indices.map { UInt16($0) }
+        for transfer in transfers where stations[Int(transfer.from)].name == stations[Int(transfer.to)].name {
+            let ends = (whole[Int(transfer.from)], whole[Int(transfer.to)])
+            if ends.0 != ends.1 { whole = whole.map { $0 == max(ends.0, ends.1) ? min(ends.0, ends.1) : $0 } }
+        }
+        let kept = stations.indices.filter { whole[$0] == $0 }
+        let newIndex = Dictionary(uniqueKeysWithValues: kept.enumerated().map { (UInt16($1), UInt16($0)) })
+        let index = whole.map { newIndex[$0]! }
+
+        var longest: [[UInt16]: UInt16] = [:]
+        for transfer in transfers {
+            let ends = [index[Int(transfer.from)], index[Int(transfer.to)]]
+            longest[ends] = max(longest[ends] ?? 0, transfer.seconds)
+        }
+        let changes = longest.map { Change(from: $0.key[0], to: $0.key[1], seconds: $0.value) }
+            .filter { $0.from != $0.to || Int($0.seconds) != changeTime }
+        return (kept.map { stations[$0] }, index, changes.sorted { ($0.from, $0.to) < ($1.from, $1.to) })
     }
 
     static func connection(_ from: Int, _ to: Int) -> UInt64 { UInt64(from) << 32 | UInt64(to) }

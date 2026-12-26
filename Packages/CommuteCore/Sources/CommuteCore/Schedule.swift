@@ -22,7 +22,12 @@ public struct Schedule: Sendable {
     let patterns: Patterns
     /// Pairs of Trains the railroad holds for each other, as `from << 32 | to`.
     let heldConnections: Set<UInt64>
+    /// The Stations you can change between, and those where changing takes longer or shorter than usual.
+    let changes: [Change]
     private let stationIndex: [Station.ID: Int]
+
+    /// How long it takes to change from a Train at one Station to a Train at another, or the same one.
+    struct Change: Hashable, Sendable { var from, to, seconds: UInt16 }
 
     /// One row per Train.
     struct Trains: Sendable {
@@ -113,6 +118,8 @@ extension Schedule {
         var firstCall: Data
         var callColumns: [Data]
         var heldConnections: Data
+        /// Three to a Change.
+        var changes: Data
         var asOf: Date?
     }
 
@@ -130,17 +137,19 @@ extension Schedule {
                            pattern: train[6], start: packed.starts.integers(UInt32.self)),
             patterns: Patterns(firstCall: packed.firstCall.integers(UInt32.self),
                                station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
-            heldConnections: Set(packed.heldConnections.integers(UInt64.self))
+            heldConnections: Set(packed.heldConnections.integers(UInt64.self)),
+            changes: Self.changes(packed.changes.integers(UInt16.self))
         )
         asOf = packed.asOf
     }
 
     init(stations: [Station], lines: [String], headsigns: [String], numbers: [String], tracks: [String], paths: [LinePath],
-         daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>) throws {
+         daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>, changes: [Change]) throws {
         guard let first = daysByService.joined().min(), let last = daysByService.joined().max(),
               trains.start.count == trains.count, trains.pattern.count == trains.count,
               Int(patterns.firstCall.last ?? 1) == patterns.station.count,
-              trains.path.allSatisfy({ $0 < paths.count }), trains.pattern.allSatisfy({ $0 < patterns.count })
+              trains.path.allSatisfy({ $0 < paths.count }), trains.pattern.allSatisfy({ $0 < patterns.count }),
+              changes.allSatisfy({ $0.from < stations.count && $0.to < stations.count })
         else { throw PackError.malformed }
         self.stations = stations
         self.lines = lines
@@ -151,6 +160,7 @@ extension Schedule {
         self.trains = trains
         self.patterns = patterns
         self.heldConnections = heldConnections
+        self.changes = changes
         days = first...last
         var services: [Int: Set<UInt16>] = [:]
         for (service, days) in daysByService.enumerated() {
@@ -171,8 +181,13 @@ extension Schedule {
             starts: Data(integers: trains.start), firstCall: Data(integers: patterns.firstCall),
             callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
             heldConnections: Data(integers: heldConnections.sorted()),
+            changes: Data(integers: changes.flatMap { [$0.from, $0.to, $0.seconds] }),
             asOf: asOf
         ))
+    }
+
+    private static func changes(_ values: [UInt16]) -> [Change] {
+        stride(from: 0, to: values.count - 2, by: 3).map { Change(from: values[$0], to: values[$0 + 1], seconds: values[$0 + 2]) }
     }
 
     var daysByService: [[Int]] {
@@ -213,7 +228,7 @@ extension Schedule {
             return Self.connection(from, to)
         }
         var trimmed = try? Schedule(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks,
-                                    paths: keepingPaths ? paths : [LinePath([])], daysByService: kept, trains: trains, patterns: patterns, heldConnections: Set(held))
+                                    paths: keepingPaths ? paths : [LinePath([])], daysByService: kept, trains: trains, patterns: patterns, heldConnections: Set(held), changes: changes)
         trimmed?.asOf = asOf
         return trimmed
     }

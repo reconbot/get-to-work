@@ -8,6 +8,10 @@ public enum System: String, Sendable, CaseIterable {
     /// Albertson to the LIRR. Metro-North's stay bare, because phones have saved them that way.
     func stationID(_ id: String) -> Station.ID { self == .metroNorth ? id : "\(rawValue):\(id)" }
 
+    init(of station: Station.ID) {
+        self = station.split(separator: ":").first.flatMap { System(rawValue: String($0)) } ?? .metroNorth
+    }
+
     /// The GTFS columns its Schedule does without.
     var absentColumns: Set<String> {
         switch self {
@@ -24,7 +28,8 @@ extension Schedule {
         guard let first = schedules.map(\.days.lowerBound).max(), let last = schedules.map(\.days.upperBound).min(), first <= last
         else { throw PackError.malformed }
         var stations: [Station] = [], lines: [String] = [], headsigns: [String] = [], numbers: [String] = [], tracks: [String] = []
-        var paths = [LinePath([])], daysByService: [[Int]] = [], trains = Trains(), patterns = Patterns(), held: Set<UInt64> = []
+        var paths = [LinePath([])], daysByService: [[Int]] = [], trains = Trains(), patterns = Patterns()
+        var held: Set<UInt64> = [], changes: [Change] = []
 
         for schedule in schedules {
             guard let whole = schedule.trimmed(to: first...last, keepingPaths: true) else { throw PackError.malformed }
@@ -48,6 +53,16 @@ extension Schedule {
             patterns.flags += whole.patterns.flags
             patterns.firstCall += whole.patterns.firstCall.dropFirst().map { $0 + call }
 
+            for (index, station) in whole.stations.enumerated() {
+                for (other, old) in stations.enumerated() {
+                    guard let seconds = Self.walk(between: station, and: old) else { continue }
+                    let (new, old) = (try Self.index(stations.count + index), try Self.index(other))
+                    changes += [Change(from: new, to: old, seconds: seconds), Change(from: old, to: new, seconds: seconds)]
+                }
+            }
+            changes += try whole.changes.map {
+                Change(from: try Self.index(Int($0.from) + stations.count), to: try Self.index(Int($0.to) + stations.count), seconds: $0.seconds)
+            }
             stations += whole.stations
             lines += whole.lines
             headsigns += whole.headsigns
@@ -57,7 +72,14 @@ extension Schedule {
             daysByService += whole.daysByService
         }
         try self.init(stations: stations, lines: lines, headsigns: headsigns, numbers: numbers, tracks: tracks, paths: paths,
-                      daysByService: daysByService, trains: trains, patterns: patterns, heldConnections: held)
+                      daysByService: daysByService, trains: trains, patterns: patterns, heldConnections: held, changes: changes)
         asOf = schedules.compactMap(\.asOf).min()
+    }
+
+    /// Between two Systems' Stations, for which the MTA gives no times. It's a guess: some way up or down,
+    /// then round corners. The 4 at Grand Central is under 5 minutes from Metro-North, and the LIRR over 8.
+    private static func walk(between a: Station, and b: Station) -> UInt16? {
+        let metres = a.coordinate.metres(to: b.coordinate)
+        return metres < 450 ? UInt16(120 + metres * 1.1) : nil
     }
 }
