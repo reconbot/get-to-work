@@ -4,7 +4,8 @@ import Foundation
 public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
     public enum Kind: Sendable, Hashable, Codable {
         /// It's the Leave-by time. A canceled Train still says so, rather than letting the time pass.
-        case leave(from: Places.Kind, isCanceled: Bool)
+        /// `from` is nil at an address you searched for, which isn't to be saved.
+        case leave(from: Places.Kind?, isCanceled: Bool)
         case track(String, isChange: Bool)
         /// You get off at the next Station, to change Trains or for good.
         case nextStop

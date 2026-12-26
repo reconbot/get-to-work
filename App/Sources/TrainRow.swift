@@ -79,7 +79,7 @@ struct TrainRow: View {
             let minutes = -outlook.departure.minutes(from: now)
             return minutes > 0 ? "Left \(minutes) min ago" : "Left"
         }
-        return "\(plan.finish?.kind.rawValue ?? "arrives") \(plan.arrival.time)"
+        return "\(plan.finish?.kind?.rawValue ?? "arrives") \(plan.arrival.time)"
     }
 
     @ViewBuilder private var details: some View {

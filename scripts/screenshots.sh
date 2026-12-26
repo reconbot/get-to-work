@@ -54,9 +54,18 @@ settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
 shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
 settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
+# Station 46 is Beacon, and 116 is where `-demo change` goes.
+shoot "$phone" net.rbrtr.gettowork picked-light -demo board -pick 46
+shoot "$phone" net.rbrtr.gettowork picked-start-light -demo board -pick 46 -leaving 116
+shoot "$phone" net.rbrtr.gettowork search-light -demo board -search YES
+shoot "$phone" net.rbrtr.gettowork search-station-light -demo board -search YES -query bea
+# Apple Maps answers over the network, then draws each result's map.
+settle=12 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -search YES -query "beacon theatre"
+settle=12 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
+settle=12 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
+shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork routine-light -demo board -places YES -routine-screen YES
-settle=12 shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
@@ -79,8 +88,8 @@ shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
 shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
 shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork routine-dark -demo board -places YES -routine-screen YES
-settle=12 shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
-shoot "$phone" net.rbrtr.gettowork stations-dark -demo board -stations YES
+shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
+settle=12 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -journey YES
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.

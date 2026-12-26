@@ -24,14 +24,17 @@ public struct Walk: Sendable, Hashable, Codable {
     public var minutes: Int { Int((duration / 60).rounded(.up)) }
 }
 
-/// Home or work: an address, the Station you use for it, and the Walk between them.
+/// Home, work or somewhere you searched for: an address, the Station you use for it, and the Walk between them.
 public struct Place: Sendable, Hashable, Codable {
+    /// What to call it on screen. Home and work have none, as they go by those words.
+    public var name: String?
     public let address: String
     public let coordinate: Coordinate
     public let station: Station.ID
     public var walk: Walk
 
-    public init(address: String, coordinate: Coordinate, station: Station) {
+    public init(name: String? = nil, address: String, coordinate: Coordinate, station: Station) {
+        self.name = name
         self.address = address
         self.coordinate = coordinate
         self.station = station.id
@@ -46,6 +49,10 @@ public struct Places: Sendable, Hashable, Codable {
     /// The Station taken for home's until you set home.
     public var standIn: Station.ID?
     public var minutesToSpare = 3
+    /// The Stations and addresses you starred.
+    public var saved: [Spot] = []
+    /// The addresses the Trip on screen, or your Ride, is from and to. They're for now, so they aren't kept.
+    public internal(set) var picked: [Place] = []
 
     public enum Kind: String, Sendable, Codable, CaseIterable, Identifiable {
         case home, work
@@ -55,6 +62,25 @@ public struct Places: Sendable, Hashable, Codable {
     public init(home: Place? = nil, work: Place? = nil) {
         self.home = home
         self.work = work
+    }
+
+    private enum CodingKeys: String, CodingKey { case home, work, standIn, minutesToSpare, saved }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        home = try values.decodeIfPresent(Place.self, forKey: .home)
+        work = try values.decodeIfPresent(Place.self, forKey: .work)
+        standIn = try values.decodeIfPresent(Station.ID.self, forKey: .standIn)
+        minutesToSpare = try values.decode(Int.self, forKey: .minutesToSpare)
+        // Not in what 0.12 and earlier saved.
+        saved = try values.decodeIfPresent([Spot].self, forKey: .saved) ?? []
+    }
+
+    /// Without what's only for now.
+    public var kept: Places {
+        var kept = self
+        kept.picked = []
+        return kept
     }
 
     public subscript(kind: Kind) -> Place? {

@@ -90,43 +90,17 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable {
 }
 
 extension CommuteState {
-    /// Around the Place a Journey of your Routine starts from, in metres. Further off, it isn't a usual day.
-    private static let aroundStart = 2_000.0
     /// How long a first fix gets to say that.
     private static let fixTime: TimeInterval = 20
 
     /// The Journey of your Routine that it's time to start, if you're where it starts.
     func dueJourney(at time: Date) -> RoutineJourney? {
-        guard ride == nil, nearby == nil, plannedStart == nil, going == nil, !isMoving else { return nil }
+        guard ride == nil, nearby == nil, plannedStart == nil, !hasPicks, !isMoving else { return nil }
         return routineJourneys.first { journey in
             guard (-RoutineJourney.headStart..<Double(places.minutesToSpare) * 60).contains(time.timeIntervalSince(journey.leaveBy)),
                   !journey.isCovered(by: choice) else { return false }
             guard let position = position(at: time) else { return time.timeIntervalSince(openedAt) >= Self.fixTime }
-            return places[journey.destination == .work ? .home : .work].map { position.metres(to: $0.coordinate) < Self.aroundStart } ?? false
+            return places[journey.destination == .work ? .home : .work].map { position.metres(to: $0.coordinate) < Self.aroundStation } ?? false
         }
-    }
-
-    /// The Trip from where you are: the Usual Trip unless you're well away from its start.
-    func trip(to kind: Places.Kind, at time: Date) -> Trip? {
-        guard let work = places.usualTrip else { return nil }
-        let usual = kind == .work ? work : work.reversed
-        guard let position = position(at: time), let start = schedule.station(usual.origin), position.metres(to: start.coordinate) > Self.aroundStart,
-              let nearest = schedule.stations.min(by: { $0.coordinate.metres(to: position) < $1.coordinate.metres(to: position) }) else { return usual }
-        // Some Stations see no Trains for days, and asking about others takes a long search.
-        let isQuick = !Trip(from: nearest.id, to: usual.destination).needsConnections
-        let origin = isQuick ? schedule.startingStation(near: position, to: usual.destination, at: now)?.id ?? nearest.id : nearest.id
-        return origin == usual.destination ? usual : Trip(from: origin, to: usual.destination)
-    }
-
-    /// The Option that gets in first, of those you can catch with your Minutes to spare, or else at all.
-    func bestOption(at time: Date) -> Option? {
-        let position = position(at: time)
-        let running = upcoming.filter { !$0.isCanceled && !$0.mayMissChange }
-        let inTime = running.filter { outlook in
-            let plan = Plan(outlook, places: places)
-            guard let start = plan.start, let leaveBy = plan.leaveBy else { return true }
-            return leaveBy.minute >= now.minute || position.map { start.isBehind($0, headingFor: outlook.option.legs[0].origin) } ?? false
-        }
-        return (inTime.isEmpty ? running : inTime).min { ($0.arrival, $1.departure) < ($1.arrival, $0.departure) }?.option
     }
 }

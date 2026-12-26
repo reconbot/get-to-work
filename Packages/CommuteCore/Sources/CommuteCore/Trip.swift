@@ -84,15 +84,6 @@ public struct TripEnds: Sendable, Hashable {
     }
 
     public var reversed: TripEnds { TripEnds(from: destination, to: origin) }
-
-    /// Picking the Station at the other end swaps them.
-    public func picking(origin station: Station.ID) -> TripEnds {
-        station == destination ? reversed : TripEnds(from: station, to: destination)
-    }
-
-    public func picking(destination station: Station.ID) -> TripEnds {
-        station == origin ? reversed : TripEnds(from: origin, to: station)
-    }
 }
 
 extension Schedule {

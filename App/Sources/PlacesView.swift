@@ -7,11 +7,6 @@ struct PlacesView: View {
     let commute: Commute
     @State private var editing: Places.Kind? = AddressDemo.requested == nil ? nil : .home
     @State private var pickingStation: Places.Kind?
-    @State private var picksWay = UserDefaults.standard.bool(forKey: "ways")
-    /// Nil while they're being worked out.
-    @State private var ways: [Way]?
-    /// An address was just saved, so the Ways may have changed.
-    @State private var hasNewAddress = false
     @State private var showsRoutine = UserDefaults.standard.bool(forKey: "routine-screen")
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     /// The Trains between home and work: the line's name, and where to change.
@@ -60,17 +55,10 @@ struct PlacesView: View {
         .sheet(item: $pickingStation) { kind in
             StationPicker(title: "\(kind.name) station", schedule: commute.schedule) { setStation($0, of: kind) }
         }
-        .sheet(isPresented: $picksWay) {
-            WayPicker(ways: ways, current: commute.places.usualTrip, schedule: commute.schedule) { way in
-                Debug.note("places", "way \(way.home.name) to \(way.work.name)")
-                commute.places.take(way)
-            } pickStation: { setStation($0, of: $1) }
-        }
         .task(id: [commute.places.home?.station, commute.places.work?.station]) {
             usual = await usualOption()
             hasLookedForUsual = true
         }
-        .task(id: [commute.places.home?.coordinate, commute.places.work?.coordinate]) { await findWays() }
     }
 
     /// Door to door. An end that isn't set has no Walk and no Station.
@@ -83,7 +71,7 @@ struct PlacesView: View {
                 walk(home)
                 station(home, of: .home, above: .walk, below: rail)
             }
-            if home != nil, work != nil { way(rail) }
+            if home != nil, work != nil { trains(rail) }
             if let work {
                 station(work, of: .work, above: rail, below: .walk)
                 walk(work)
@@ -95,7 +83,7 @@ struct PlacesView: View {
     private func address(_ kind: Places.Kind, above: LineTrack, below: LineTrack) -> some View {
         let place = commute.places[kind]
         return Button { editing = kind } label: {
-            LineRow(mark: StopMark(kind: .place(kind)), above: above, below: below) {
+            LineRow(mark: StopMark(kind: .place(kind.symbol)), above: above, below: below) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(kind.name).font(.helvetica(20, bold: true))
@@ -110,40 +98,29 @@ struct PlacesView: View {
         .accessibilityHint("Changes the address")
     }
 
-    /// The Trains between the two Stations. Changing them changes both ends together.
-    private func way(_ rail: LineTrack) -> some View {
-        Button { picksWay = true } label: {
-            LineRow(above: rail, below: rail) {
+    /// The Trains between the two Stations.
+    private func trains(_ rail: LineTrack) -> some View {
+        LineRow(above: rail, below: rail) {
+            Text(usual.map { lineName($0.legs[0].line, system: $0.legs[0].system, change: $0.legs.dropFirst().first?.origin) }
+                ?? (hasLookedForUsual ? "No trains soon" : ""))
+                .font(.helvetica(15))
+                .foregroundStyle(palette.faint)
+                .padding(.vertical, 20)
+        }
+    }
+
+    private func station(_ place: Place, of kind: Places.Kind, above: LineTrack, below: LineTrack) -> some View {
+        Button { pickingStation = kind } label: {
+            LineRow(mark: StopMark(kind: .next), above: above, below: below) {
                 HStack(spacing: 12) {
-                    Text(usual.map { lineName($0.legs[0].line, system: $0.legs[0].system, change: $0.legs.dropFirst().first?.origin) }
-                        ?? (hasLookedForUsual ? "No trains soon" : ""))
-                        .font(.helvetica(15))
-                        .foregroundStyle(palette.faint)
+                    Text(commute.station(place.station)).font(.helvetica(20, bold: true))
                     Spacer(minLength: 0)
                     change("Change")
                 }
-                .padding(.vertical, 20)
+                .frame(minHeight: 52)
             }
         }
-        .accessibilityHint("Changes the stations")
-    }
-
-    @ViewBuilder private func station(_ place: Place, of kind: Places.Kind, above: LineTrack, below: LineTrack) -> some View {
-        // With one address there are no Ways to pick from, only its Station.
-        let isAlone = commute.places.home == nil || commute.places.work == nil
-        let row = LineRow(mark: StopMark(kind: .next), above: above, below: below) {
-            HStack(spacing: 12) {
-                Text(commute.station(place.station)).font(.helvetica(20, bold: true))
-                Spacer(minLength: 0)
-                if isAlone { change("Change") }
-            }
-            .frame(minHeight: 52)
-        }
-        if isAlone {
-            Button { pickingStation = kind } label: { row }.accessibilityHint("Changes the \(kind.rawValue) station")
-        } else {
-            row.accessibilityElement(children: .combine)
-        }
+        .accessibilityHint("Changes the \(kind.rawValue) station")
     }
 
     private func change(_ word: String) -> some View { Text(word).font(.helvetica(16, bold: true)).underline() }
@@ -192,27 +169,8 @@ struct PlacesView: View {
             .accessibilityValue("\(commute.places.minutesToSpare) min")
     }
 
-    /// Takes seconds with the subway near both ends, so not on the main actor.
-    private func findWays() async {
-        ways = nil
-        guard let home = commute.places.home, let work = commute.places.work else { return ways = [] }
-        let schedule = commute.schedule, now = commute.now
-        let found = await Task.detached(priority: .userInitiated) { schedule.ways(from: home, to: work, at: now) }.value
-        guard !Task.isCancelled else { return }
-        ways = found
-        offerWays()
-    }
-
-    /// Offers the Ways when a new address brings any but the one it starts with.
-    private func offerWays() {
-        guard hasNewAddress, editing == nil, let ways else { return }
-        hasNewAddress = false
-        picksWay = ways.contains { $0.trip != commute.places.usualTrip }
-    }
-
     private func addressClosed() {
         if AddressDemo.requested == .search { editing = .work }
-        offerWays()
     }
 
     private func usualOption() async -> Option? {
@@ -231,7 +189,6 @@ struct PlacesView: View {
         guard let station = commute.schedule.suggestedStation(for: kind, near: address.coordinate) else { return }
         Debug.note("places", "\(kind.rawValue) set, station \(station.name)")
         commute.places[kind] = Place(address: address.label, coordinate: address.coordinate, station: station)
-        hasNewAddress = true
     }
 }
 

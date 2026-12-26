@@ -22,8 +22,8 @@ import Testing
         // An 8 minute walk and 3 to spare, then 12 minutes at the other end.
         let places = Places(home: place("74", minutes: 8), work: place("1", minutes: 12))
         let steps: [(String, NextStep.Kind, String)] = [
-            ("06:30", .leave(.home), "06:38"), ("06:40", .board(leg: 0), "06:49"), ("06:50", .getOff(leg: 0, isNext: false), "07:25"),
-            ("07:24", .getOff(leg: 0, isNext: true), "07:25"), ("07:30", .walk(.work), "07:37"), ("07:37", .arrived, "07:37"),
+            ("06:30", .leave(Plan.End(kind: .home, place: places.home!)), "06:38"), ("06:40", .board(leg: 0), "06:49"), ("06:50", .getOff(leg: 0, isNext: false), "07:25"),
+            ("07:24", .getOff(leg: 0, isNext: true), "07:25"), ("07:30", .walk(Plan.End(kind: .work, place: places.work!)), "07:37"), ("07:37", .arrived, "07:37"),
         ]
         for (time, kind, date) in steps {
             let step = step(toWork, time, places: places)

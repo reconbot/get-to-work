@@ -13,8 +13,14 @@ public struct Plan: Sendable, Hashable {
     public let leaveBy: Date?
 
     public struct End: Sendable, Hashable {
-        public let kind: Places.Kind
+        /// Nil for an address you searched for.
+        public let kind: Places.Kind?
         public let place: Place
+
+        /// "Home", or "Bryant Park".
+        public var name: String { kind?.name ?? place.name ?? place.address }
+        /// The same inside a sentence, as in "Leave home".
+        public var nameInSentence: String { kind?.rawValue ?? name }
 
         /// How much nearer the Station than home or work you have to be to count as on your way.
         private static let onYourWay = 250.0
@@ -49,10 +55,14 @@ public struct Plan: Sendable, Hashable {
 }
 
 extension Places {
-    func place(at station: Station.ID) -> Place? { kind(at: station).flatMap { self[$0] } }
+    func place(at station: Station.ID) -> Place? { end(at: station)?.place }
 
     fileprivate func end(at station: Station.ID) -> Plan.End? {
-        kind(at: station).flatMap { kind in self[kind].map { Plan.End(kind: kind, place: $0) } }
+        switch spot(at: station) {
+        case .address(let place): Plan.End(kind: nil, place: place)
+        case .place(let kind): self[kind].map { Plan.End(kind: kind, place: $0) }
+        case .station: nil
+        }
     }
 }
 

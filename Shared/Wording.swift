@@ -6,7 +6,7 @@ extension Commute {
     func arrivalLine(_ ride: Ride) -> String {
         let plan = plan(ride), words = nextStep(ride)
         if words.needsAnotherTrain { return words.title }
-        if let finish = plan.finish { return "\(finish.kind.name) at \(plan.arrival.clock)" }
+        if let finish = plan.finish { return "\(finish.name) at \(plan.arrival.clock)" }
         let destination = ride.option.legs[ride.option.legs.count - 1].destination
         return "\(destination.name) at \(plan.arrival.clock)"
     }
@@ -128,7 +128,7 @@ extension JourneyAlert {
         case .leave(_, isCanceled: true):
             return ("Your train is canceled", "The \(name) isn't running. Open the app for the next one.")
         case .leave(let start, isCanceled: false):
-            return ("Leave \(start.rawValue) now", "Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).")
+            return (start.map { "Leave \($0.rawValue) now" } ?? "Leave now", "Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).")
         case .track(let track, let isChange):
             return (isChange ? "Track changed to \(track)" : "Track \(track)", "For the \(name).")
         case .nextStop:
@@ -154,11 +154,6 @@ extension RoutineJourney {
     }
 }
 
-extension Places.Kind {
-    /// What starts a Journey there.
-    var goWords: String { self == .home ? "Go home" : "Go to work" }
-}
-
 extension Switch {
     /// Why, as a sentence with no full stop.
     var words: String {
@@ -172,6 +167,21 @@ extension Switch {
 
 extension Places.Kind {
     var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
+}
+
+extension Plan.End {
+    var symbol: String { kind?.symbol ?? "mappin" }
+}
+
+extension Commute {
+    /// "Home" and "Tarrytown", "Bryant Park" and "Grand Central", or "Beacon" and "Metro-North".
+    func words(for spot: Spot) -> (name: String, detail: String) {
+        switch spot {
+        case .place(let kind): (kind.name, places[kind].map { station($0.station) } ?? "Not set")
+        case .station(let id): (station(id), System(of: id).name)
+        case .address(let place): (place.name ?? place.address, station(place.station))
+        }
+    }
 }
 
 /// "Harlem line", "Babylon Branch" or "4 train", then where you'd change: ", change at Stamford".

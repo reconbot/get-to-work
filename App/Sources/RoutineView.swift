@@ -68,7 +68,7 @@ struct RoutineView: View {
         return VStack(alignment: .leading, spacing: 8) {
             palette.text.opacity(0.15).frame(height: 2).padding(.vertical, 12)
             Toggle(isOn: kind == .work ? $commute.routine.goesToWork : $commute.routine.goesHome) {
-                Text(kind.goWords).font(.helvetica(20, bold: true))
+                Text(kind == .home ? "Go home" : "Go to work").font(.helvetica(20, bold: true))
             }
             .frame(minHeight: 44)
             if isOn {

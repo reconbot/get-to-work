@@ -120,44 +120,11 @@ private let line: Schedule = {
         #expect(covered == [true, false, false, false])
     }
 
-    @Test func goHomeTakesTheTrainThatGetsThereFirst() {
-        var state = state(at: "2026-12-23 17:05")
-        state.go(to: .home, at: at("2026-12-23 17:05"))
-        #expect(trains(state) == ["1720"] && state.trip == places.usualTrip?.reversed && state.going == nil)
-        #expect(state.choice?.ride == state.ride)
-    }
-
-    @Test func goHomeFromSomewhereElseStartsNearYou() {
-        var state = state(at: "2026-12-23 17:05")
-        locate(&state, line.station("4")!.coordinate, "2026-12-23 17:05")
-        state.go(to: .home, at: at("2026-12-23 17:05"))
-        // Harlem has no Place, so the 5:10 is there to catch, but the 5:20 from Grand Central gets in later.
-        #expect(state.trip == Trip(from: "4", to: "74") && trains(state) == ["1700"])
-    }
-
-    @Test func goingWithNoTrainsShowsTheEmptyList() {
-        var state = state(at: "2026-12-26 23:00")
-        state.go(to: .home, at: at("2026-12-26 23:00"))
-        #expect(state.ride == nil && state.going == nil && state.upcoming.isEmpty)
-    }
-
-    @Test func goingWaitsForALongSearch() throws {
-        var work = places
-        let subway = Station(id: "subway:229", name: "Fulton St", coordinate: Coordinate(latitude: 40.7103, longitude: -74.0077))
-        work.work = Place(address: "", coordinate: subway.coordinate, station: subway)
-        var state = CommuteState(schedule: line, places: work, at: at("2026-12-23 07:00"))
-        state.go(to: .work, at: at("2026-12-23 07:00"))
-        let search = try #require(state.search)
-        #expect(state.going == .work && state.ride == nil)
-        state.found([], for: search, at: at("2026-12-23 07:00"))
-        #expect(state.going == nil && state.ride == nil)
-    }
-
-    @Test func pickingStationsCallsItOff() {
+    @Test func waitsWhileYouGoSomewhereElse() {
         var state = state(at: "2026-12-23 07:00")
-        state.go(to: .work, at: at("2026-12-23 07:00"))
-        state.endRide(at: at("2026-12-23 07:00"))
-        state.choose(TripEnds(from: "4", to: "74"), at: at("2026-12-23 07:00"))
-        #expect(state.ride == nil && state.going == nil)
+        state.go(to: .station("4"), at: at("2026-12-23 07:00"))
+        state.expect(journeys(routine, from: "2026-12-23 07:00"), at: at("2026-12-23 07:00"))
+        locate(&state, line.station("74")!.coordinate, "2026-12-23 07:01")
+        #expect(state.ride == nil && state.trip == Trip(from: "74", to: "4"))
     }
 }

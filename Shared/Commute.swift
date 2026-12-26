@@ -33,8 +33,11 @@ final class Commute {
         set { change { $0.change(newValue, at: .now) } }
     }
 
-    /// You tapped "Go home" or "Go to work", and the Trains are still being looked for.
-    private(set) var going: Places.Kind?
+    /// Where you asked to go and to start from. Nil leaves it to the app.
+    private(set) var destinationPick: Spot?
+    private(set) var startPick: Spot?
+    /// The last few you picked, newest first.
+    private(set) var recentStations = UserDefaults.standard.stringArray(forKey: "recent-stations") ?? []
     #if os(iOS)
     var routine = Routine() {
         didSet {
@@ -67,7 +70,7 @@ final class Commute {
     private var search: CommuteState.Search?
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
-    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine"
+    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations"
     private let link = WatchLink()
     #if os(iOS)
     /// When the widget was last told which end you're at.
@@ -131,7 +134,7 @@ final class Commute {
         event(&state)
         show(state)
         guard !isDemo else { return }
-        let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places != old.places, hasNewChoice = state.choice != old.choice
+        let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places.kept != old.places.kept, hasNewChoice = state.choice != old.choice
         if hasNewChoice { UserDefaults.standard.set(try? JSONEncoder().encode(state.choice), forKey: Self.choiceKey) }
         if hasNewChoice, let choice = state.choice, let change = choice.switched {
             Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")")
@@ -147,7 +150,7 @@ final class Commute {
             planRoutine()
             #endif
         }
-        if hasNewRide || hasNewPlaces || hasNewChoice { updateAlerts() }
+        if hasNewRide || hasNewChoice || state.places != old.places { updateAlerts() }
         #if os(iOS)
         if hasNewChoice { remindOfRoutine() }
         #endif
@@ -176,7 +179,8 @@ final class Commute {
         set(\.plannableTimes, state.plannableTimes)
         set(\.shownPlaces, state.places)
         set(\.isSearching, state.search != nil)
-        set(\.going, state.going)
+        set(\.destinationPick, state.destinationPick)
+        set(\.startPick, state.startPick)
         runSearch()
     }
 
@@ -319,6 +323,16 @@ final class Commute {
                 if !Task.isCancelled { Debug.note("maps", "can't measure the \(kind.rawValue) walk", error) }
             }
         }
+        for place in places.picked where !place.walk.isMeasured {
+            guard let station = schedule.station(place.station) else { continue }
+            do {
+                let walk = try await AppleMaps.walk(from: place.coordinate, to: station.coordinate)
+                Debug.note("maps", "the address you picked is a \(walk.minutes) min walk")
+                change { $0.measured(walk, to: place, at: .now) }
+            } catch {
+                if !Task.isCancelled { Debug.note("maps", "can't measure the walk to the address you picked", error) }
+            }
+        }
     }
 
     func keepScheduleCurrent() async {
@@ -424,11 +438,30 @@ final class Commute {
     /// Too far off for the Realtime Feed to say much about.
     func isAhead(_ option: Option) -> Bool { option.departure.timeIntervalSince(now) > 10_800 }
 
-    func swap() { choose(ends.reversed) }
+    func swap() { change { $0.swap(at: .now) } }
 
-    func choose(_ ends: TripEnds) {
-        change { $0.choose(ends, at: .now) }
+    /// Lists the Trains there, or with nil to where the app would guess.
+    func go(to spot: Spot?) {
+        change { $0.go(to: spot, at: .now) }
+        remember(spot)
     }
+
+    /// Lists them from there, or with nil from where you are.
+    func start(from spot: Spot?) {
+        change { $0.start(from: spot, at: .now) }
+        remember(spot)
+    }
+
+    /// Only Stations: Apple's terms don't let an app keep the addresses it finds in passing.
+    private func remember(_ spot: Spot?) {
+        guard !isDemo, case .station(let id) = spot else { return }
+        recentStations = Array(([id] + recentStations.filter { $0 != id }).prefix(3))
+        UserDefaults.standard.set(recentStations, forKey: Self.recentKey)
+    }
+
+    /// What the Trip on screen is to and from.
+    var destination: Spot? { ends.destination.map(places.spot) }
+    var origin: Spot? { ends.origin.map(places.spot) }
 
     func follow(_ option: Option) {
         change { $0.follow(option, at: .now) }
@@ -440,12 +473,6 @@ final class Commute {
 
     /// The Ride that following an Option would start. Following nothing: that's `follow`.
     func preview(_ option: Option) -> Ride { Ride(following: option, nearby: nearby, realtime: realtime) }
-
-    /// Starts a Journey there, on the Train that gets in first.
-    func go(to kind: Places.Kind) {
-        change { $0.go(to: kind, at: isDemo ? $0.now : .now) }
-        if !isDemo { Debug.note("follow", "go to \(kind.rawValue)") }
-    }
 
     /// Both ends are set, so there's somewhere to go.
     var knowsHomeAndWork: Bool { places.home != nil && places.work != nil && places.usualTrip != nil }

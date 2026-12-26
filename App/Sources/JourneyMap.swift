@@ -178,8 +178,8 @@ private struct MovingMap: View, Animatable {
             MapPolyline(coordinates: end.place.walk.path.map(CLLocationCoordinate2D.init))
                 .stroke(palette.text, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 7]))
                 .mapOverlayLevel(level: .aboveLabels)
-            Annotation(end.kind.name, coordinate: CLLocationCoordinate2D(end.place.coordinate)) {
-                Image(systemName: end.kind.symbol)
+            Annotation(end.name, coordinate: CLLocationCoordinate2D(end.place.coordinate)) {
+                Image(systemName: end.symbol)
                     .font(.caption)
                     .foregroundStyle(palette.ground)
                     .frame(width: 26, height: 26)
