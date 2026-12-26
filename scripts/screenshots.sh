@@ -55,7 +55,7 @@ settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -pre
 shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
 settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
 shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
-shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
+settle=12 shoot "$phone" net.rbrtr.gettowork ways-light -demo board -places YES -ways YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 settle=9 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
@@ -77,7 +77,7 @@ shoot "$phone" net.rbrtr.gettowork change-dark -demo change
 shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
 shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
 shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
-shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
+settle=12 shoot "$phone" net.rbrtr.gettowork ways-dark -demo board -places YES -ways YES
 shoot "$phone" net.rbrtr.gettowork stations-dark -demo board -stations YES
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -journey YES
 xcrun simctl shutdown "$phone"
