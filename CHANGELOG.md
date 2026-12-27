@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.0](https://github.com/reconbot/get-to-work/compare/v0.15.0...v0.16.0) (2026-12-27)
+
+
+### Features
+
+* pick where you're going on the widget and the Watch ([#60](https://github.com/reconbot/get-to-work/issues/60)) ([14316a2](https://github.com/reconbot/get-to-work/commit/14316a2508dffd69de7ff494f184641c5a8abc78))
+
+
+### Bug Fixes
+
+* keep bad data from stopping the app ([#59](https://github.com/reconbot/get-to-work/issues/59)) ([0f053e8](https://github.com/reconbot/get-to-work/commit/0f053e8ff1503670602a1f00af5ef1ba749802c1))
+
 ## [0.15.0](https://github.com/reconbot/get-to-work/compare/v0.14.0...v0.15.0) (2026-12-27)
 
 
