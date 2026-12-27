@@ -40,33 +40,30 @@ struct Provider: TimelineProvider {
             let store = FeedStore()
             // Read once: two at a time could pass the memory iOS allows a widget.
             let schedule = FeedStore.widgetSchedule(), wanted = liveFeeds(in: schedule)
-            async let sighting: Void = updateSighting(in: schedule)
             async let forecasts: Void = updateForecasts(in: schedule)
             var live = store.saved(wanted, in: schedule)
             try? await store.refresh(&live, wanted, in: schedule)
-            _ = await (sighting, forecasts)
+            _ = await forecasts
             completion(timeline(schedule, realtime: live.merged(wanted)))
         }
     }
 
+    private func expectedTrips(at now: Date) -> [ExpectedTrip] {
+        let known = AppGroup.expectedTrips
+        return known.isEmpty ? ExpectedTrip.unseen(AppGroup.places ?? Places(), from: now) : known
+    }
+
     /// With the next hour's Trains, and those of the Ride.
     private func liveFeeds(in schedule: Schedule) -> Set<LiveFeed> {
-        let now = Date.now, trip = (AppGroup.places ?? Places()).likelyTrip(at: now, sighting: AppGroup.sighting)
+        let now = Date.now, trip = expectedTrips(at: now).current(at: now)?.trip
         let next = trip.map { schedule.options(for: $0, leaving: now...now.addingTimeInterval(3_600)) } ?? []
         return LiveFeed.covering(next + [AppGroup.following?.ride.option].compactMap(\.self))
     }
 
-    /// Without a position, the app's last Sighting stands.
-    private func updateSighting(in schedule: Schedule) async {
-        guard let places = AppGroup.places, let location = await WidgetLocation().current() else { return }
-        let coordinate = Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-        if let sighting = places.sighting(near: coordinate, at: location.timestamp, in: schedule) { AppGroup.sighting = sighting }
-    }
-
-    /// Asks about both ends of the Usual Trip. Up to a dozen small requests, so it gives up in time for
+    /// Asks about both ends of the Trip it shows. Up to a dozen small requests, so it gives up in time for
     /// iOS and leaves the saved ones.
     private func updateForecasts(in schedule: Schedule) async {
-        guard let trip = (AppGroup.places ?? Places()).usualTrip else { return }
+        guard let trip = expectedTrips(at: .now).current(at: .now)?.trip else { return }
         let stations = [trip.origin, trip.destination].compactMap(schedule.station)
         await withTaskGroup(of: Void.self) { group in
             group.addTask { _ = await ForecastStore.refresh(stations) }
@@ -83,7 +80,7 @@ struct Provider: TimelineProvider {
             followed.dates.map { NextTrainsEntry(date: $0, content: .ride(RideBoard(followed.ride, realtime: realtime, places: places, presence: following?.presence, at: $0))) }
         } ?? []
         // Then the next Trains again, in case nothing runs this once you've arrived.
-        let timeline = NextTrainsTimeline(from: followed?.end ?? now, schedule: schedule, realtime: realtime, places: places, sighting: AppGroup.sighting)
+        let timeline = NextTrainsTimeline(from: followed?.end ?? now, schedule: schedule, realtime: realtime, places: places, expectedTrips: AppGroup.expectedTrips)
         let forecasts = ForecastStore.saved()
         let trains = timeline.moments.map { NextTrainsEntry(date: $0.date, content: .trains(Board($0, in: schedule, forecasts: forecasts))) }
         // Often while you follow a Train, whose delay is all the news there is.

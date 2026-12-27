@@ -94,7 +94,7 @@ struct WidgetGallery: View {
 
     private var standIn: Places {
         var places = Places()
-        places.standIn = Demo.places(in: schedule).home?.station
+        places.standIn = Demo.places(in: schedule)[.home]?.station
         return places
     }
 

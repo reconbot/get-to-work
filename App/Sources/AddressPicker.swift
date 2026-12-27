@@ -13,8 +13,6 @@ enum AddressDemo: String {
 /// An address by search, from Contacts, or from where you are.
 struct AddressPicker: View {
     let title: String
-    /// Nil when there's no address to remove.
-    var remove: (() -> Void)?
     let pick: (AppleMaps.Address) -> Void
     /// `-query <words>`: what CI photographs.
     @State private var query = UserDefaults.standard.string(forKey: "query") ?? ""
@@ -36,12 +34,6 @@ struct AddressPicker: View {
                     }
                     .disabled(isLocating)
                     Button(action: chooseContact) { way("Choose from Contacts", "person.fill") }
-                    if let remove {
-                        Button(role: .destructive) {
-                            remove()
-                            dismiss()
-                        } label: { way("Remove \(title.lowercased())", "xmark").foregroundStyle(palette.hurry) }
-                    }
                     if let problem { Text(problem).font(.helvetica(15, bold: true)).foregroundStyle(palette.hurry) }
                     ForEach(results) { address in
                         Button {
@@ -77,7 +69,7 @@ struct AddressPicker: View {
             try? await Task.sleep(for: .seconds(1))
             switch demo {
             case .contacts: chooseContact()
-            case .search: if title == Places.Kind.home.name { dismiss() }
+            case .search: if title == Place.Role.home.name { dismiss() }
             }
         }
     }

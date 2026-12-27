@@ -4,74 +4,85 @@ import SwiftUI
 /// Somewhere you go: where it is, the Station for it, and your Reminders to leave.
 struct DestinationView: View {
     @Bindable var commute: Commute
-    let spot: Spot
-    @State private var editing: Places.Kind? = AddressDemo.requested == nil ? nil : .home
+    /// Another when you change its address.
+    @State private var spot: Spot
+    @State private var name: String
+    @FocusState private var isNaming: Bool
+    @State private var editing: Place.Role? = AddressDemo.requested == nil ? nil : .home
     @State private var isPickingStation = false
     @State private var opened: Reminder.ID?
     @State private var removing: Spot?
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    /// Nil for a Station, or for home or work before you set it.
-    private var place: Place? {
-        switch spot {
-        case .place(let kind): commute.places[kind]
-        case .station: nil
-        case .address(let place): place
-        }
+    init(commute: Commute, spot: Spot) {
+        self.commute = commute
+        _spot = State(initialValue: spot)
+        _name = State(initialValue: commute.words(for: spot).name)
     }
 
-    private var kind: Places.Kind? { if case .place(let kind) = spot { kind } else { nil } }
-    private var name: String { commute.words(for: spot).name }
+    /// Nil for a Station.
+    private var place: Place? { if case .address(let place) = commute.places.current(spot) { place } else { nil } }
+    private var savedName: String { commute.words(for: commute.places.current(spot)).name }
 
     var body: some View {
-        SettingsPage(title: name) {
+        SettingsPage(title: savedName) {
+            naming
             whereItIs
-            if commute.isSet(spot) { reminders }
-            if kind == nil {
-                Button("Remove destination", role: .destructive) {
-                    if commute.routine.reminders(to: spot).isEmpty {
-                        commute.remove(spot)
-                        dismiss()
-                    } else {
-                        removing = spot
-                    }
+            reminders
+            Button("Remove destination", role: .destructive) {
+                if commute.routine.reminders(to: spot).isEmpty {
+                    commute.remove(spot)
+                    dismiss()
+                } else {
+                    removing = spot
                 }
-                .buttonStyle(DeleteButtonStyle())
             }
+            .buttonStyle(DeleteButtonStyle())
         }
         .toolbar {
-            if commute.isSet(spot) {
-                ToolbarItem(placement: .topBarTrailing) { Button("Add a reminder", systemImage: "plus", action: add).disabled(commute.reminderProblem != nil) }
-            }
+            ToolbarItem(placement: .topBarTrailing) { Button("Add a reminder", systemImage: "plus", action: add).disabled(commute.reminderProblem != nil) }
         }
         .confirmsRemoval(of: $removing, from: commute) { dismiss() }
         .navigationDestination(item: $opened) { ReminderView(commute: commute, spot: spot, id: $0) }
         // A sheet, not a push: a pushed screen's search field and keyboard outlived it (iOS 26).
-        .sheet(item: $editing, onDismiss: { if AddressDemo.requested == .search { editing = .work } }) { kind in
-            AddressPicker(title: kind.name, remove: commute.places[kind] == nil ? nil : { commute.places[kind] = nil }) { save($0, as: kind) }
+        .sheet(item: $editing, onDismiss: { if AddressDemo.requested == .search { editing = .work } }) { role in
+            AddressPicker(title: role.name) { address in
+                guard let new = commute.set(address, as: role), role == place?.role else { return }
+                spot = .address(new)
+            }
         }
         .sheet(isPresented: $isPickingStation) {
-            if let kind { StationPicker(title: "\(kind.name) station", schedule: commute.schedule) { setStation($0, of: kind) } }
+            if let place { StationPicker(title: "\(savedName) station", schedule: commute.schedule) { setStation($0, of: place) } }
         }
+        .onChange(of: isNaming) { if !isNaming { rename() } }
+        .onDisappear(perform: rename)
         .onAppear { if UserDefaults.standard.bool(forKey: "reminder") { opened = commute.routine.reminders(to: spot).first?.id } }
     }
 
+    private var naming: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            TextField("Name", text: $name)
+                .font(.helvetica(19, bold: true))
+                .focused($isNaming)
+                .submitLabel(.done)
+                .accessibilityLabel("Name")
+            Text("Name").font(.helvetica(15)).foregroundStyle(palette.faint).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+        .onTapGesture { isNaming = true }
+    }
+
     @ViewBuilder private var whereItIs: some View {
-        if let kind {
-            Button { editing = kind } label: {
-                SettingsRow(place?.address ?? "No address yet", "Address") { change(place == nil ? "Set" : "Change") }
-            }
-            if let place {
-                Button { isPickingStation = true } label: {
-                    SettingsRow(commute.station(place.station), "Usual station") { change("Change") }
-                }
-                .accessibilityHint("Changes the \(kind.rawValue) station")
-            }
+        if let place, let role = place.role {
+            Button { editing = role } label: { SettingsRow(place.address, "Address") { change("Change") } }
+            Button { isPickingStation = true } label: { SettingsRow(commute.station(place.station), "Usual station") { change("Change") } }
+                .accessibilityHint("Changes the \(role.rawValue) station")
         } else if let place {
             SettingsRow(place.address, "Address") {}
-        } else {
-            SettingsRow(commute.words(for: spot).detail, "Station") {}
+        } else if case .station(let id) = spot {
+            SettingsRow(commute.station(id), "\(System(of: id).name) station") {}
         }
     }
 
@@ -94,7 +105,7 @@ struct DestinationView: View {
         } header: {
             SettingsHeading("Reminders to leave")
         } footer: {
-            Text("Reminders are skipped when you're already at \(name).").font(.helvetica(15)).foregroundStyle(palette.faint)
+            Text("Reminders are skipped when you're already at \(savedName).").font(.helvetica(15)).foregroundStyle(palette.faint)
         }
     }
 
@@ -118,24 +129,33 @@ struct DestinationView: View {
         opened = reminder.id
     }
 
-    private func setStation(_ id: Station.ID, of kind: Places.Kind) {
-        guard let place = commute.places[kind], let station = commute.schedule.station(id) else { return }
-        commute.places[kind] = Place(address: place.address, coordinate: place.coordinate, station: station)
+    /// Nothing in it goes back to the name it had without yours.
+    private func rename() {
+        guard name != savedName else { return }
+        commute.places.rename(spot, to: name)
+        name = savedName
     }
 
-    private func save(_ address: AppleMaps.Address, as kind: Places.Kind) {
-        guard let station = commute.schedule.suggestedStation(for: kind, near: address.coordinate) else { return }
-        Debug.note("places", "\(kind.rawValue) set, station \(station.name)")
-        commute.places[kind] = Place(address: address.label, coordinate: address.coordinate, station: station)
+    private func setStation(_ id: Station.ID, of place: Place) {
+        guard let station = commute.schedule.station(id) else { return }
+        let new = Place(name: place.name, role: place.role, address: place.address, coordinate: place.coordinate, station: station)
+        commute.replace(place, with: new)
+        spot = .address(new)
     }
 }
 
+extension Place.Role {
+    var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
+}
+
 extension Spot {
+    /// Home or work.
+    var role: Place.Role? { if case .address(let place) = self { place.role } else { nil } }
+
     var symbol: String {
         switch self {
-        case .place(let kind): kind.symbol
         case .station: "tram.fill"
-        case .address: "mappin"
+        case .address(let place): place.symbol
         }
     }
 }

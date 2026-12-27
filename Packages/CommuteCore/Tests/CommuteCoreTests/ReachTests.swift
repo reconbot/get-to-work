@@ -45,7 +45,7 @@ import Testing
         try answer(&state)
         let outlook = try #require(state.upcoming.first)
         let plan = Plan(outlook, places: state.places)
-        #expect(plan.finish?.place.name == "Library" && plan.start?.kind == .home)
+        #expect(plan.finish?.place.name == "Library" && plan.start?.place.role == .home)
         #expect(plan.arrival > outlook.arrival)
     }
 
@@ -92,7 +92,7 @@ import Testing
     @Test func aStationYouPickedNearHomeIsNotAWalkHome() {
         var state = state()
         let nearby = Station(id: "next", name: "Next", coordinate: place("", by: "74", metresNorth: 900).coordinate)
-        #expect(state.places.end(at: nearby)?.kind == .home)
+        #expect(state.places.end(at: nearby)?.place.role == .home)
         state.go(to: .station("next"), at: Self.morning)
         #expect(state.places.end(at: nearby) == nil)
         // Too far to walk.

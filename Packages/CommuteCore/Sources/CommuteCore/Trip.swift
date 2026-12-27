@@ -66,7 +66,7 @@ public struct Trip: Sendable, Hashable, Codable {
 }
 
 /// A Trip that may still be waiting for you to say where from, or where to.
-public struct TripEnds: Sendable, Hashable {
+public struct TripEnds: Sendable, Hashable, Codable {
     public var origin: Station.ID?
     public var destination: Station.ID?
 

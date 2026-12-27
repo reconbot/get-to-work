@@ -58,7 +58,7 @@ struct Board {
             return
         }
         guard let trip = moment.trip else {
-            (freshness, title, isWarning) = ("Open the app", "Pick a station", false)
+            (freshness, title, isWarning) = ("Open the app", "Where to?", false)
             return
         }
         let destination = schedule.station(trip.destination)?.name ?? "Unknown station"

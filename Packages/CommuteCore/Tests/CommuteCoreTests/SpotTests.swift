@@ -43,8 +43,8 @@ import Testing
     @Test func withNoPositionItStartsFromTheUsualTrip() {
         var state = state()
         state.go(to: .station("116"), at: Self.evening)
-        #expect(state.trip == Trip(from: "74", to: "116"))
-        state.go(to: .place(.home), at: Self.evening)
+        #expect(state.trip == Trip(from: "1", to: "116"))
+        state.go(to: .address(state.places.home!), at: Self.evening)
         #expect(state.trip == Trip(from: "1", to: "74"))
     }
 
@@ -81,7 +81,7 @@ import Testing
         #expect(state.ends == guess && !state.hasPicks)
         // Where you are decides again.
         locate(&state, whitePlains, Self.evening + 60)
-        #expect(state.ends == guess.reversed)
+        #expect(state.ends == TripEnds(from: "74", to: nil))
     }
 
     @Test func aPickOutlastsLookingAwayForAnHour() {
@@ -97,7 +97,7 @@ import Testing
 
     @Test func tomorrowKeepsWhatYouPicked() {
         var state = state()
-        state.go(to: .place(.home), at: Self.evening)
+        state.go(to: .address(state.places.home!), at: Self.evening)
         state.planTomorrow(at: Self.evening)
         #expect(state.trip == Trip(from: "1", to: "74") && state.isPlanningTomorrow)
     }
@@ -120,7 +120,7 @@ import Testing
         state.go(to: .address(library), at: Self.evening)
         let first = try #require(state.upcoming.first), plan = Plan(first, places: state.places)
         #expect(state.trip == Trip(from: "1", to: "74") && state.destination == .address(library))
-        #expect(plan.finish?.name == "Library" && plan.finish?.kind == nil)
+        #expect(plan.finish?.name == "Library" && plan.finish?.isSaved == false)
         #expect(plan.arrival == plan.trainArrival + library.walk.duration)
         // Going the other way, it's where you leave from.
         state.swap(at: Self.evening)
@@ -134,8 +134,8 @@ import Testing
         locate(&state, grandCentral)
         state.go(to: .address(library), at: Self.evening)
         #expect(state.destination == .address(library))
-        state.go(to: .place(.home), at: Self.evening)
-        #expect(state.destination == .place(.home) && state.places.picked.isEmpty)
+        state.go(to: .address(state.places.home!), at: Self.evening)
+        #expect(state.destination == .address(state.places.home!))
     }
 
     @Test func aRideKeepsItsAddressWhenYouLookElsewhere() throws {
@@ -170,14 +170,14 @@ import Testing
     @Test func aStarSavesAndTakesOffAgain() throws {
         var places = Places(home: home("74"), work: home("1"))
         let library = try address("116")
-        for spot in [Spot.station("116"), .address(library), .place(.home)] { places.toggleSaved(spot) }
-        #expect(places.saved == [.station("116"), .address(library)])
+        for spot in [Spot.station("116"), .address(library)] { places.toggleSaved(spot) }
+        #expect(places.saved.suffix(2) == [.station("116"), .address(library)])
         // The same address, now with a measured Walk.
         var measured = library
         measured.walk = Walk(duration: 1_200, path: [])
         #expect(places.isSaved(.address(measured)))
         places.toggleSaved(.address(measured))
-        #expect(places.saved == [.station("116")])
+        #expect(places.saved.last == .station("116"))
     }
 
     @Test func onlyWhatYouSavedIsKept() throws {
@@ -186,7 +186,7 @@ import Testing
         var places = state.places
         places.toggleSaved(.station("4"))
         let read = try JSONDecoder().decode(Places.self, from: JSONEncoder().encode(places))
-        #expect(read == places.kept && read.saved == [.station("4")] && read.picked.isEmpty && !places.picked.isEmpty)
+        #expect(read == places.kept && read.saved.last == .station("4") && read.picked.isEmpty && !places.picked.isEmpty)
         // From a version with no stars.
         #expect(try JSONDecoder().decode(Places.self, from: Data(#"{"minutesToSpare":5}"#.utf8)).minutesToSpare == 5)
     }

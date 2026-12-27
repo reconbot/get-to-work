@@ -25,7 +25,7 @@ enum AppGroup {
         return folder
     }
 
-    private static let placesKey = "places", sightingKey = "sighting", followingKey = "following"
+    private static let placesKey = "places", expectedKey = "expected-trips", expectedAtKey = "expected-trips-at", followingKey = "following"
 
     static var places: Places? {
         get {
@@ -36,9 +36,16 @@ enum AppGroup {
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: placesKey) }
     }
 
-    static var sighting: Sighting? {
-        get { defaults.data(forKey: sightingKey).flatMap { try? JSONDecoder().decode(Sighting.self, from: $0) } }
-        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: sightingKey) }
+    /// Where the app takes you to be going, now and next. Empty until it has run, and once they've run out.
+    static var expectedTrips: [ExpectedTrip] {
+        get {
+            guard let at = defaults.object(forKey: expectedAtKey) as? Date, at.timeIntervalSinceNow > -ExpectedTrip.length else { return [] }
+            return defaults.data(forKey: expectedKey).flatMap { try? JSONDecoder().decode([ExpectedTrip].self, from: $0) } ?? []
+        }
+        set {
+            defaults.set(try? JSONEncoder().encode(newValue), forKey: expectedKey)
+            defaults.set(Date.now, forKey: expectedAtKey)
+        }
     }
 
     static var following: Following? {

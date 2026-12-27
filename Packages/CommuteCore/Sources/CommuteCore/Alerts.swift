@@ -5,7 +5,7 @@ public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
     public enum Kind: Sendable, Hashable, Codable {
         /// It's the Leave-by time. A canceled Train still says so, rather than letting the time pass.
         /// `from` is nil at an address you searched for, which isn't to be saved.
-        case leave(from: Places.Kind?, isCanceled: Bool)
+        case leave(from: String?, isCanceled: Bool)
         case track(String, isChange: Bool)
         /// You get off at the next Station, to change Trains or for good.
         case nextStop
@@ -92,7 +92,7 @@ public struct AlertPlan: Sendable, Hashable, Codable {
         let plan = Plan(ride, realtime: realtime, places: places)
         guard let start = plan.start, let leaveBy = plan.leaveBy, now < plan.departure else { return nil }
         if let position, start.isBehind(position, headingFor: ride.option.legs[0].origin) { return nil }
-        return JourneyAlert(kind: .leave(from: start.kind, isCanceled: outlook.isCanceled), leg: 0, at: leaveBy)
+        return JourneyAlert(kind: .leave(from: start.isSaved ? start.nameInSentence : nil, isCanceled: outlook.isCanceled), leg: 0, at: leaveBy)
     }
 
     private func nextStop(_ ride: Ride, leg: Int, at now: Date) -> JourneyAlert? {

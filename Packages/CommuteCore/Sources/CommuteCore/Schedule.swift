@@ -244,12 +244,15 @@ extension Schedule {
         return trimmed(to: day(-1)...day(days))
     }
 
-    /// Those Trains that go either way on `trip`, for the widget. One within a railroad keeps all of its
+    /// Those Trains that go either way on `trips`, for the widget. One within a railroad keeps all of its
     /// System. For the others it keeps the lines used through a day and a night, and all of the railroads.
-    public func trimmed(for trip: Trip, from date: Date, days: Int) -> Schedule? {
-        let systems = Set([trip.origin, trip.destination].map(System.init(of:)))
+    public func trimmed(for trips: [Trip], from date: Date, days: Int) -> Schedule? {
+        let systems = Set(trips.flatMap { [$0.origin, $0.destination] }.map(System.init(of:)))
         var used: Set<String> = []
-        if trip.needsConnections {
+        // The way back is the same lines.
+        var searched: Set<Trip> = []
+        for trip in trips where trip.needsConnections && !searched.contains(trip.reversed) {
+            searched.insert(trip)
             for hours in stride(from: 0.0, to: 24, by: 4) {
                 let start = date.addingTimeInterval(hours * 3_600)
                 for way in [trip, trip.reversed] {

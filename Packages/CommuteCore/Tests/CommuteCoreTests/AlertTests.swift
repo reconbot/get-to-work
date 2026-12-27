@@ -44,7 +44,7 @@ import Testing
         #expect(changes.add.map(\.id) == ["leave", "stop-0"])
         // An 8 minute walk and 3 to spare.
         #expect(changes.add[0].at == at("2026-12-23 06:38"))
-        #expect(changes.add[0].kind == .leave(from: .home, isCanceled: false))
+        #expect(changes.add[0].kind == .leave(from: "home", isCanceled: false))
         // Five minutes out, not as it leaves Harlem 12 minutes away.
         #expect(changes.add[1].at == at("2026-12-23 07:20"))
         #expect(update(&plan, toWork, at: early + 60) == .init())
@@ -136,7 +136,7 @@ import Testing
         var plan = AlertPlan()
         _ = update(&plan, toWork, at: early)
         let changes = update(&plan, toWork, feed(toWork, isCanceled: true), at: early + 60)
-        #expect(changes.add.map(\.kind) == [.leave(from: .home, isCanceled: true)])
+        #expect(changes.add.map(\.kind) == [.leave(from: "home", isCanceled: true)])
         #expect(changes.remove == ["stop-0"])
     }
 

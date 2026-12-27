@@ -17,15 +17,15 @@ enum Demo: String {
 
     /// Public places in Tarrytown and Midtown, nobody's home or work.
     static func places(in schedule: Schedule) -> Places {
-        func place(_ address: String, _ latitude: Double, _ longitude: Double, _ station: Station.ID, minutes: Double) -> Place {
+        func place(_ role: Place.Role, _ address: String, _ latitude: Double, _ longitude: Double, _ station: Station.ID, minutes: Double) -> Place {
             let station = schedule.station(station)!, here = Coordinate(latitude: latitude, longitude: longitude)
-            var place = Place(address: address, coordinate: here, station: station)
+            var place = Place(role: role, address: address, coordinate: here, station: station)
             let corner = Coordinate(latitude: latitude, longitude: station.coordinate.longitude)
             place.walk = Walk(duration: minutes * 60, path: [here, corner, station.coordinate])
             return place
         }
-        return Places(home: place("Warner Library", 41.0807, -73.8588, toWork.origin, minutes: 8),
-                      work: place("Bryant Park", 40.7536, -73.9832, toWork.destination, minutes: 9))
+        return Places(saved: [.address(place(.home, "Warner Library", 41.0807, -73.8588, toWork.origin, minutes: 8)),
+                              .address(place(.work, "Bryant Park", 40.7536, -73.9832, toWork.destination, minutes: 9))])
     }
 
     /// Rain from 4 to 7 PM every day, except on a dry one for `change` and none known at a first launch.
