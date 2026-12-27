@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.0](https://github.com/reconbot/get-to-work/compare/v0.16.0...v0.17.0) (2026-12-27)
+
+
+### Features
+
+* clear the note about a changed train once you've read it ([#62](https://github.com/reconbot/get-to-work/issues/62)) ([0795715](https://github.com/reconbot/get-to-work/commit/0795715d52f9bf37010486844eb6d005cb72a736))
+* show when to leave, and count down to the last call ([#63](https://github.com/reconbot/get-to-work/issues/63)) ([41992c7](https://github.com/reconbot/get-to-work/commit/41992c791d38099a668723ddb49bb729f5c87ee4))
+* show your trip as a Live Activity ([#64](https://github.com/reconbot/get-to-work/issues/64)) ([b2f1706](https://github.com/reconbot/get-to-work/commit/b2f170643ff4822f86394a2e8f27b81fbfd71ef9))
+
+
+### Bug Fixes
+
+* keep the lines on the map, and the walk sharp, while it zooms ([#66](https://github.com/reconbot/get-to-work/issues/66)) ([cd44dca](https://github.com/reconbot/get-to-work/commit/cd44dcad210b2b9f73364e9f6dad6166797f8159))
+
 ## [0.16.0](https://github.com/reconbot/get-to-work/compare/v0.15.0...v0.16.0) (2026-12-27)
 
 
