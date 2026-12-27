@@ -22,7 +22,7 @@ final class RideFollower: NSObject {
     private weak var commute: Commute?
     private var isOnScreen = false
 
-    private var isNeeded: Bool { commute?.ride?.needsFollowing(at: .now) ?? false }
+    private var isNeeded: Bool { commute?.usesBackgroundLocation == true && commute?.ride?.needsFollowing(at: .now) == true }
 
     func appeared(_ commute: Commute) {
         if self.commute == nil {

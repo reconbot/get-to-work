@@ -2,7 +2,7 @@
 
 ## Sending a report
 
-In the iPhone app, tap **Home and work**, then **Debug**, then **Copy debug report**, and paste it with what you saw and when. It holds the app's state, its log and the widget's, the last three crash logs, and the Watch's last report. It names your stations and trains, but no address or position.
+In the iPhone app, tap **Settings**, then **Debug**, then **Copy debug report**, and paste it with what you saw and when. It holds the app's state, its log and the widget's, the last three crash logs, and the Watch's last report. It names your stations and trains, but no address or position.
 
 - After a crash, open the app again first: iOS hands over the crash log at the next launch.
 - The Watch sends its report when you leave the app there, or from **Debug** at the bottom of its list.

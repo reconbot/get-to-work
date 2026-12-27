@@ -19,7 +19,7 @@ private struct Live: ViewModifier {
     private struct Following: Equatable { var isActive, isRiding: Bool }
     private struct Forecasting: Equatable { var isActive: Bool; var ends: TripEnds }
     private struct Measuring: Equatable { var isActive: Bool; var places: Places }
-    private struct Riding: Equatable { var phase: ScenePhase; var option: Option? }
+    private struct Riding: Equatable { var phase: ScenePhase; var option: Option?; var mayFollow = true }
     #if os(iOS)
     private struct Alerting: Equatable { var phase: ScenePhase; var option: Option?; var hasRoutine: Bool }
     #endif
@@ -47,11 +47,11 @@ private struct Live: ViewModifier {
                 guard phase == .active else { return }
                 await commute.measureWalks()
             }
-            .task(id: Alerting(phase: phase, option: commute.ride?.option, hasRoutine: commute.reminders.isOn)) {
+            .task(id: Alerting(phase: phase, option: commute.ride?.option, hasRoutine: commute.wantsNotices)) {
                 guard phase == .active else { return }
                 await commute.prepareAlerts()
             }
-            .onChange(of: Riding(phase: phase, option: commute.ride?.option), initial: true) { _, new in
+            .onChange(of: Riding(phase: phase, option: commute.ride?.option, mayFollow: commute.usesBackgroundLocation), initial: true) { _, new in
                 switch new.phase {
                 case .active: follower.appeared(commute)
                 case .inactive: follower.leaving()

@@ -146,7 +146,7 @@ extension JourneyAlert {
     }
 }
 
-extension Reminder {
+extension Notice {
     var words: (title: String, body: String) {
         let option = journey.option, train = option.legs[0]
         let there = switch journey.destination {
@@ -157,6 +157,23 @@ extension Reminder {
         }
         let leave = if case .place(let kind) = journey.start { "Leave \(kind.rawValue)" } else { "Leave" }
         return (minutesBefore == 0 ? "\(leave) now" : "\(leave) in \(minutesBefore) min", "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(there) at \(journey.arrival.clock).")
+    }
+}
+
+extension Reminder {
+    /// "Weekdays by 6:00 PM", "Tue and Thu by 6:00 PM", or "Dec 31 by 1:00 AM".
+    var when: String {
+        let names = Calendar.current.shortStandaloneWeekdaySymbols
+        let day = switch repeats {
+        case .once: date.formatted(Date.FormatStyle(timeZone: Schedule.timeZone).month(.abbreviated).day())
+        case .daily: "Every day"
+        case .weekly where days.count == 7: "Every day"
+        case .weekly where days == [2, 3, 4, 5, 6]: "Weekdays"
+        case .weekly where days == [1, 7]: "Weekends"
+        case .weekly where days.isEmpty: "No days"
+        case .weekly: days.sorted().map { names[$0 - 1] }.formatted(.list(type: .and))
+        }
+        return "\(day) by \(time.clock)"
     }
 }
 

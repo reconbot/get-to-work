@@ -2,11 +2,11 @@
 
 **Status:** accepted. Not yet tried on a device.
 
-When to leave depends on where you are. The first reminders guessed that: you'd set out from where the day's last Visit took you, or from home. On a day worked at home, the reminder for an evening class came as if you were at work, which is too late.
+When to leave depends on where you are. The first reminders guessed that: you'd set out from the day's last destination, or from home. On a day worked at home, the reminder for an evening class came as if you were at work, which is too late.
 
-So a reminder is sent only when the app would know that you'd moved. That takes ["Always" location](https://developer.apple.com/documentation/corelocation/cllocationmanager/requestalwaysauthorization()), which you're asked for when you turn reminders on, and precise location. iOS then [starts the app after a move of 500 meters or more](https://developer.apple.com/documentation/corelocation/cllocationmanager/startmonitoringsignificantlocationchanges()), and the app works out the coming week again from there. Without it there are no reminders, and the app says what to change.
+So a reminder is sent only when the app would know that you'd moved. That takes ["Always" location](https://developer.apple.com/documentation/corelocation/cllocationmanager/requestalwaysauthorization()), which you're asked for when you want one, and precise location. iOS then [starts the app after a move of 500 meters or more](https://developer.apple.com/documentation/corelocation/cllocationmanager/startmonitoringsignificantlocationchanges()), and the app works out the coming week again from there. Without it there are no reminders, and the app says what to change.
 
-We also thought of having you pick a start for each Visit. That's still a guess, and it was hard to understand. A server can't help: only the iPhone knows where it is.
+We also thought of having you say where you'd set out from. That's still a guess, and it was hard to understand. A Reminder can be for only when you're at some place, which guesses nothing: anywhere else, it doesn't come. A server can't help: only the iPhone knows where it is.
 
 Consequences:
 

@@ -72,9 +72,11 @@ settle=12 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -sea
 settle=12 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
 settle=12 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
 shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
-shoot "$phone" net.rbrtr.gettowork places-light -demo board -places YES
-settle=8 shoot "$phone" net.rbrtr.gettowork routine-light -demo board -places YES -routine-screen YES
-settle=14 shoot "$phone" net.rbrtr.gettowork routine-saved-light -demo board -theater YES -places YES -routine-screen YES
+settle=14 shoot "$phone" net.rbrtr.gettowork settings-light -demo board -theater YES -places YES
+settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -places YES -settings-end YES
+settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
+settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
+settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 settle=14 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
@@ -95,8 +97,8 @@ shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
 shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
 shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
-shoot "$phone" net.rbrtr.gettowork places-dark -demo board -places YES
-settle=8 shoot "$phone" net.rbrtr.gettowork routine-dark -demo board -places YES -routine-screen YES
+shoot "$phone" net.rbrtr.gettowork settings-dark -demo board -places YES
+settle=8 shoot "$phone" net.rbrtr.gettowork reminder-dark -demo board -places YES -home YES -reminder YES
 shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
 settle=12 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding

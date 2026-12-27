@@ -98,7 +98,7 @@ struct SpotPicker: View {
     private func spot(_ spot: Spot) -> some View {
         HStack(spacing: 8) {
             let words = commute.words(for: spot)
-            row(words.name, detail(spot) ?? words.detail, symbol: symbol(spot)) { choose(spot) }
+            row(words.name, detail(spot) ?? words.detail, symbol: spot.symbol) { choose(spot) }
             if case .place = spot {} else { StarButton(commute: commute, spot: spot) }
         }
         .buttonStyle(.plain)
@@ -108,14 +108,6 @@ struct SpotPicker: View {
     private func detail(_ spot: Spot) -> String? {
         guard case .station(let id) = spot else { return nil }
         return commute.schedule.station(id)?.detail(lines: lines)
-    }
-
-    private func symbol(_ spot: Spot) -> String {
-        switch spot {
-        case .place(let kind): kind.symbol
-        case .station: "tram.fill"
-        case .address: "mappin"
-        }
     }
 
     private func row(_ name: String, _ detail: String, symbol: String, action: @escaping () -> Void) -> some View {

@@ -3,12 +3,12 @@ import CoreLocation
 import UIKit
 
 /// Tells where you are each time you've moved a few hundred metres, also with the app closed: iOS starts it for
-/// that. It needs "Always" permission, and runs only while you want reminders to leave:
+/// that. It needs "Always" permission, and runs only while you have a Reminder on:
 /// https://developer.apple.com/documentation/corelocation/cllocationmanager/startmonitoringsignificantlocationchanges()
 @MainActor
 final class MoveWatcher: NSObject {
-    /// What's in the way of knowing where you are with the app closed.
-    enum Access { case ready, notAlways, approximate, noBackgroundRefresh }
+    /// What's in the way of knowing where you are with the app closed. `turnedOff` is by the app's own switch.
+    enum Problem { case turnedOff, notAlways, approximate, noBackgroundRefresh }
 
     /// Nil when you've moved and it can't tell where to.
     var moved: ((Fix?) -> Void)?
@@ -19,6 +19,7 @@ final class MoveWatcher: NSObject {
     /// For one good fix, when the news of a move comes with a rough one.
     private let closer = CLLocationManager()
     private var isRunning = false
+    private static let askedKey = "asked-always"
     private static let goodEnough = 500.0, recent: TimeInterval = 300
 
     override init() {
@@ -28,16 +29,23 @@ final class MoveWatcher: NSObject {
         closer.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
-    var access: Access {
+    var problem: Problem? {
         guard manager.authorizationStatus == .authorizedAlways else { return .notAlways }
         guard manager.accuracyAuthorization == .fullAccuracy else { return .approximate }
-        return UIApplication.shared.backgroundRefreshStatus == .available ? .ready : .noBackgroundRefresh
+        return UIApplication.shared.backgroundRefreshStatus == .available ? nil : .noBackgroundRefresh
     }
 
-    /// iOS asks once, and only after "While Using". Later it's up to Settings.
-    func ask() {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+    /// iOS asks only once, and gives no word of it. After that it's up to Settings, and this is false.
+    func ask() -> Bool {
+        switch manager.authorizationStatus {
+        case .notDetermined: break
+        case .authorizedWhenInUse where !UserDefaults.standard.bool(forKey: Self.askedKey): break
+        default: return false
+        }
+        // From "not determined" iOS asks for "While Using" first, and for "Always" when it first needs that.
         manager.requestAlwaysAuthorization()
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        return true
     }
 
     /// Has iOS say where you are now, as starting does.
@@ -48,7 +56,7 @@ final class MoveWatcher: NSObject {
     }
 
     private func startOrStop() {
-        let isNeeded = isWanted && access == .ready
+        let isNeeded = isWanted && problem == nil
         guard isNeeded != isRunning else { return }
         isRunning = isNeeded
         if isNeeded { manager.startMonitoringSignificantLocationChanges() } else { manager.stopMonitoringSignificantLocationChanges() }

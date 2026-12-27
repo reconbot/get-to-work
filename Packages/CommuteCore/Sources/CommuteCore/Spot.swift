@@ -13,15 +13,6 @@ public enum Spot: Sendable, Hashable, Codable {
         if case .address(let mine) = self, case .address(let other) = other { return mine.isSameAddress(as: other) }
         return self == other
     }
-
-    /// The same at every launch.
-    var key: String {
-        switch self {
-        case .place(let kind): kind.rawValue
-        case .station(let id): "station-\(id)"
-        case .address(let place): "address-\(place.coordinate.latitude),\(place.coordinate.longitude)"
-        }
-    }
 }
 
 extension Places {

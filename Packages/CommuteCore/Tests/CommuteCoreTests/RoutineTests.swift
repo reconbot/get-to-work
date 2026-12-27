@@ -43,9 +43,22 @@ private let line: Schedule = {
 
     private var routine: Routine {
         var routine = Routine()
-        for kind in Places.Kind.allCases { routine[.place(kind)].isOn = true }
+        for kind in Places.Kind.allCases { add(Reminder(to: .place(kind)), to: &routine) }
         return routine
     }
+
+    private func add(_ reminder: Reminder, to routine: inout Routine) { routine[reminder.id] = reminder }
+
+    /// Changes each one to there.
+    private func change(_ routine: inout Routine, _ spot: Spot, _ change: (inout Reminder) -> Void) {
+        for var reminder in routine.reminders(to: spot) {
+            change(&reminder)
+            routine[reminder.id] = reminder
+        }
+    }
+
+    /// `id` has the Reminder's in it, which is another at every run.
+    private func days(_ journeys: [RoutineJourney]) -> [String] { journeys.map { "\(places.kind(at: places.station(for: $0.destination)!)!.rawValue)-\(Schedule.dayNumber($0.by))" } }
 
     /// As if you were at home, unless it says where.
     private func journeys(_ routine: Routine, _ places: Places? = nil, at position: Coordinate? = nil, from now: String, days: Int = 7) -> [RoutineJourney] {
@@ -62,7 +75,7 @@ private let line: Schedule = {
         // Wednesday, at home. The 7:50 gets you to work at 8:40.
         let next = journeys(routine, from: "2026-12-23 06:00")
         #expect(next.map { $0.option.legs[0].train } == ["730", "730"])
-        #expect(next.map(\.id) == ["routine-work-20261223", "routine-work-20261224"])
+        #expect(days(next) == ["work-20261223", "work-20261224"])
         #expect(next[0].leaveBy == at("2026-12-23 07:17") && next[0].arrival == at("2026-12-23 08:20"))
         // Once you're at work it's the way home, where the 5:25 gets you at 6:15.
         let later = journeys(routine, at: atWork, from: "2026-12-23 09:00")
@@ -71,9 +84,9 @@ private let line: Schedule = {
 
     @Test func keepsToItsDaysAndDirections() {
         var saturdays = routine
-        saturdays[.place(.work)].days = [7]
-        saturdays[.place(.home)].isOn = false
-        #expect(journeys(saturdays, from: "2026-12-23 06:00").map(\.id) == ["routine-work-20261226"])
+        change(&saturdays, .place(.work)) { $0.days = [7] }
+        change(&saturdays, .place(.home)) { $0.isOn = false }
+        #expect(days(journeys(saturdays, from: "2026-12-23 06:00")) == ["work-20261226"])
         #expect(journeys(Routine(), from: "2026-12-23 06:00").isEmpty)
     }
 
@@ -88,9 +101,9 @@ private let line: Schedule = {
     private var withLibrary: (places: Places, routine: Routine) {
         var places = places, routine = routine
         places.toggleSaved(.address(library))
-        routine[.address(library)].isOn = true
-        routine[.address(library)].days = [4]
-        routine[.address(library)].arriveBy = 17 * 60 + 32
+        var reminder = Reminder(to: .address(library))
+        (reminder.days, reminder.arriveBy) = ([4], 17 * 60 + 32)
+        add(reminder, to: &routine)
         return (places, routine)
     }
 
@@ -158,42 +171,82 @@ private let line: Schedule = {
         state.go(to: due.destination, at: now)
         state.skip(due, at: now)
         #expect(state.destination == .place(.home) && state.due?.destination == .place(.home))
-        routine[due.destination].skip(on: due.by)
+        routine[due.reminderID]?.skip(on: due.by)
         let today = journeys(routine, places, at: atWork, from: "2026-12-23 14:00", days: 1)
         #expect(today.map(\.destination) == [.place(.home)] && today.map(\.start) == [.place(.work)])
-        #expect(routine[due.destination].isSkipped(on: now) && !routine[due.destination].isSkipped(on: at("2026-12-30 14:00")))
-        routine[due.destination].unskip()
+        #expect(routine[due.reminderID]!.isSkipped(on: now) && !routine[due.reminderID]!.isSkipped(on: at("2026-12-30 14:00")))
+        routine[due.reminderID]?.unskip()
         #expect(journeys(routine, places, at: atWork, from: "2026-12-23 14:00", days: 1).count == 2)
     }
 
     @Test func remindsAheadAndAgain() {
         let next = journeys(routine, from: "2026-12-23 06:00", days: 1), leave = at("2026-12-23 07:17")
         var settings = ReminderSettings()
-        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).isEmpty)
-        settings.isOn = true
-        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).map(\.at) == [leave])
+        #expect(settings.notices(of: next, at: at("2026-12-23 06:00")).map(\.at) == [leave])
         settings.minutesBefore = 15
-        let both = settings.reminders(of: next, at: at("2026-12-23 06:00"))
+        let both = settings.notices(of: next, at: at("2026-12-23 06:00"))
         #expect(both.map(\.at) == [at("2026-12-23 07:02"), leave] && Set(both.map(\.id)).count == 2)
         // Too late for the first, so it comes when it's time even if you wanted only one.
         settings.repeats = false
-        #expect(settings.reminders(of: next, at: at("2026-12-23 06:00")).map(\.at) == [at("2026-12-23 07:02")])
-        #expect(settings.reminders(of: next, at: at("2026-12-23 07:05")).map(\.at) == [leave])
+        #expect(settings.notices(of: next, at: at("2026-12-23 06:00")).map(\.at) == [at("2026-12-23 07:02")])
+        #expect(settings.notices(of: next, at: at("2026-12-23 07:05")).map(\.at) == [leave])
     }
 
     @Test func forgetsSomewhereYouNoLongerSave() {
         var (places, routine) = withLibrary
         places.toggleSaved(.address(library))
         routine.keepOnly(savedIn: places)
-        #expect(routine.visits.map(\.spot) == [.place(.home), .place(.work)])
+        #expect(routine.reminders.map(\.spot) == [.place(.home), .place(.work)])
     }
 
-    @Test func readsWhatAnOlderVersionSaved() throws {
-        let old = #"{"days":[2,3],"goesToWork":true,"goesHome":false,"atWorkBy":540,"homeBy":1000}"#
-        let routine = try JSONDecoder().decode(Routine.self, from: Data(old.utf8))
-        #expect(routine[.place(.work)].isOn && routine[.place(.work)].arriveBy == 540 && routine[.place(.work)].days == [2, 3])
-        #expect(!routine[.place(.home)].isOn && routine[.place(.home)].arriveBy == 1_000)
-        #expect(try JSONDecoder().decode(Routine.self, from: JSONEncoder().encode(routine)) == routine)
+    @Test func readsWhatOlderVersionsSaved() throws {
+        let from12 = #"{"days":[2,3],"goesToWork":true,"goesHome":false,"atWorkBy":540,"homeBy":1000}"#
+        let from13 = #"{"visits":[{"spot":{"place":{"_0":"work"}},"isOn":true,"days":[2,3],"arriveBy":540},{"spot":{"place":{"_0":"home"}},"isOn":false,"days":[2],"arriveBy":1000}]}"#
+        for old in [from12, from13] {
+            let routine = try JSONDecoder().decode(Routine.self, from: Data(old.utf8)), work = try #require(routine.reminders.first)
+            #expect(routine.reminders.count == 1 && work.spot == .place(.work) && work.isOn && work.repeats == .weekly && work.arriveBy == 540 && work.days == [2, 3])
+            #expect(try JSONDecoder().decode(Routine.self, from: JSONEncoder().encode(routine)) == routine)
+        }
+    }
+
+    @Test func comesOnceDailyOrWeekly() {
+        var routine = Routine(), reminder = Reminder(to: .place(.work))
+        reminder.repeats = .once
+        reminder.date = at("2026-12-24 15:00")
+        add(reminder, to: &routine)
+        #expect(days(journeys(routine, from: "2026-12-23 06:00")) == ["work-20261224"])
+        routine.removePast(at: at("2026-12-24 08:00"))
+        #expect(!routine.reminders.isEmpty)
+        routine.removePast(at: at("2026-12-24 09:00"))
+        #expect(routine.reminders.isEmpty)
+        reminder.repeats = .daily
+        add(reminder, to: &routine)
+        // There are Trains on three of these days.
+        #expect(days(journeys(routine, from: "2026-12-23 06:00")) == ["work-20261223", "work-20261224", "work-20261226"])
+    }
+
+    @Test func comesOnlyFromWhereYouSaid() {
+        var routine = Routine(), reminder = Reminder(to: .place(.home))
+        reminder.onlyAt = .place(.work)
+        add(reminder, to: &routine)
+        #expect(journeys(routine, at: atWork, from: "2026-12-23 14:00", days: 1).count == 1)
+        #expect(journeys(routine, at: bench, from: "2026-12-23 14:00", days: 1).isEmpty)
+        reminder.onlyAt = nil
+        add(reminder, to: &routine)
+        #expect(journeys(routine, at: bench, from: "2026-12-23 14:00", days: 1).count == 1)
+        // Two to the same place each have their own.
+        reminder = Reminder(to: .place(.home))
+        reminder.arriveBy = 17 * 60 + 55
+        add(reminder, to: &routine)
+        #expect(Set(journeys(routine, at: atWork, from: "2026-12-23 14:00", days: 1).map(\.id)).count == 2)
+    }
+
+    @Test func forgetsOneOnlyFromSomewhereYouNoLongerSave() {
+        var (places, routine) = withLibrary
+        change(&routine, .place(.home)) { $0.onlyAt = .address(library) }
+        places.toggleSaved(.address(library))
+        routine.keepOnly(savedIn: places)
+        #expect(routine.reminders.map(\.spot) == [.place(.work)])
     }
 
     @Test func startsByItselfNearHomeWhenItIsTime() {

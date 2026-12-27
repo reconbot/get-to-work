@@ -1,0 +1,271 @@
+import CommuteCore
+import SwiftUI
+
+/// Where you go, with your Reminders to leave for it, and how the app works for you.
+struct SettingsView: View {
+    @Bindable var commute: Commute
+    @State private var opened: Spot? = AddressDemo.requested != nil || UserDefaults.standard.bool(forKey: "home") ? .place(.home) : nil
+    @State private var isAdding = false
+    @State private var removing: Spot?
+    @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        SettingsPage(title: "Settings") {
+            Section {
+                ForEach(Places.Kind.allCases.map(Spot.place), id: \.self) { spot in
+                    row(spot).deleteDisabled(!commute.isSet(spot))
+                }
+                .onDelete { $0.first.map { remove(.place(Places.Kind.allCases[$0])) } }
+                ForEach(commute.places.saved, id: \.self, content: row)
+                    .onDelete { $0.first.map { remove(commute.places.saved[$0]) } }
+            } header: { SettingsHeading("Saved destinations") }
+
+            Section {
+                notifying
+                    .disabled(commute.reminderProblem != nil)
+                    .opacity(commute.reminderProblem == nil ? 1 : 0.4)
+                if commute.reminderProblem == nil, commute.alertsAreOff, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    SettingsWarning("Notifications are off, so no reminder can come. Turn them on in Settings.") { UIApplication.shared.open(url) }
+                }
+            } header: { SettingsHeading("Reminders to leave") }
+
+            Section {
+                SettingsRow("Background location", "For reminders, and to follow your train with the screen off. Where you are stays on your iPhone.") {
+                    Toggle("Background location", isOn: $commute.usesBackgroundLocation)
+                        .labelsHidden()
+                        .onChange(of: commute.usesBackgroundLocation) { _, isOn in if isOn { _ = commute.allowReminders() } }
+                }
+                // The switch says it itself.
+                if commute.reminderProblem != .turnedOff { ReminderProblem(commute: commute) }
+            } header: { SettingsHeading("Location") }
+
+            Section {
+                SettingsRow("\(commute.places.minutesToSpare) min to spare", "How long before the train leaves you want to reach the station") {
+                    step("Less time to spare", "minus", by: -1)
+                    step("More time to spare", "plus", by: 1)
+                }
+            } header: { SettingsHeading("Trains") }
+
+            Section {
+                // App Review asks for this link inside the app, as well as on the App Store (guideline 5.1.1).
+                Link(destination: URL(string: "https://github.com/reconbot/get-to-work/blob/main/PRIVACY.md")!) {
+                    SettingsRow("Privacy policy", "Addresses are kept on your iPhone and Watch. Apple Maps is asked for the walk.", symbol: "hand.raised") { SettingsChevron() }
+                }
+                Button { showsDebug = true } label: { SettingsRow("Debug", symbol: "ladybug") { SettingsChevron() } }
+            } header: { SettingsHeading("About") }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button("Add a destination", systemImage: "plus") { isAdding = true } }
+        }
+        .confirmsRemoval(of: $removing, from: commute)
+        .navigationDestination(item: $opened) { DestinationView(commute: commute, spot: $0) }
+        .navigationDestination(isPresented: $showsDebug) { DebugView(commute: commute) }
+        .sheet(isPresented: $isAdding) {
+            SpotPicker(commute: commute, isStart: false) { spot in
+                guard let spot else { return }
+                if !commute.places.isSaved(spot) { commute.places.toggleSaved(spot) }
+                opened = spot
+            }
+        }
+    }
+
+    private func remove(_ spot: Spot) {
+        if commute.routine.reminders(to: spot).isEmpty { commute.remove(spot) } else { removing = spot }
+    }
+
+    private func row(_ spot: Spot) -> some View { Button { opened = spot } label: { destination(spot) } }
+
+    private func destination(_ spot: Spot) -> some View {
+        let words = commute.words(for: spot), reminders = commute.routine.reminders(to: spot).filter(\.isOn)
+        return SettingsRow(words.name, detail(spot), symbol: spot.symbol) {
+            SettingsChevron()
+        } more: {
+            ForEach(reminders) { reminder in
+                Label(commute.sentence(reminder), systemImage: commute.reminderProblem == nil ? "bell.fill" : "bell.slash.fill")
+                    .font(.helvetica(15))
+                    .foregroundStyle(commute.reminderProblem == nil ? palette.text : palette.faint)
+            }
+        }
+    }
+
+    /// The address, not a Station: the app picks one for each trip.
+    private func detail(_ spot: Spot) -> String? {
+        switch spot {
+        case .place(let kind): commute.places[kind]?.address ?? "Not set"
+        case .station: commute.words(for: spot).detail
+        case .address(let place): place.name == nil ? nil : place.address
+        }
+    }
+
+    @ViewBuilder private var notifying: some View {
+        SettingsRow("Notify me") {
+            Picker("Notify me", selection: $commute.notifying.minutesBefore) {
+                ForEach(ReminderSettings.choices, id: \.self) { Text($0 == 0 ? "When it's time" : "\($0) min before").tag($0) }
+            }
+            .labelsHidden()
+            .tint(palette.text)
+        }
+        if commute.notifying.minutesBefore > 0 {
+            SettingsRow("Again when it's time") { Toggle("Again when it's time", isOn: $commute.notifying.repeats).labelsHidden() }
+        }
+        SettingsRow("Sound") { Toggle("Sound", isOn: $commute.notifying.hasSound).labelsHidden() }
+    }
+
+    private func step(_ name: String, _ symbol: String, by minutes: Int) -> some View {
+        let changed = commute.places.minutesToSpare + minutes, isAllowed = (0...20).contains(changed)
+        return Button { commute.places.minutesToSpare = changed } label: { RoundLabel(symbol: symbol).opacity(isAllowed ? 1 : 0.4) }
+            .disabled(!isAllowed)
+            .accessibilityLabel(name)
+            .accessibilityValue("\(commute.places.minutesToSpare) min")
+    }
+}
+
+extension Commute {
+    /// Home and work, set or not, then what you saved.
+    var destinations: [Spot] { Places.Kind.allCases.map(Spot.place) + places.saved }
+
+    /// Always, but for home and work.
+    func isSet(_ spot: Spot) -> Bool { if case .place(let kind) = spot { places[kind] != nil } else { true } }
+
+    func remove(_ spot: Spot) {
+        if case .place(let kind) = spot { places[kind] = nil } else if places.isSaved(spot) { places.toggleSaved(spot) }
+    }
+
+    /// "Weekdays by 6:00 PM, if you're at Work".
+    func sentence(_ reminder: Reminder) -> String {
+        reminder.when + (reminder.onlyAt.map { ", if you're at \(words(for: $0).name)" } ?? "")
+    }
+}
+
+extension View {
+    /// Its Reminders would go too, and nothing brings those back.
+    func confirmsRemoval(of spot: Binding<Spot?>, from commute: Commute, then done: @escaping () -> Void = {}) -> some View {
+        let isAsking = Binding { spot.wrappedValue != nil } set: { if !$0 { spot.wrappedValue = nil } }
+        return confirmationDialog("Its reminders go too.", isPresented: isAsking, titleVisibility: .visible, presenting: spot.wrappedValue) { spot in
+            Button("Remove \(commute.words(for: spot).name)", role: .destructive) {
+                commute.remove(spot)
+                done()
+            }
+        }
+    }
+}
+
+/// Why no Reminder can come, and the way to change that. Nothing when they can.
+struct ReminderProblem: View {
+    let commute: Commute
+
+    var body: some View {
+        if let problem = commute.reminderProblem {
+            SettingsWarning(words(problem)) {
+                // Only the first time can iOS ask. After a no, Settings is the way.
+                if problem == .noBackgroundRefresh || problem == .approximate || !commute.allowReminders(), let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+        }
+    }
+
+    private func words(_ problem: MoveWatcher.Problem) -> String {
+        switch problem {
+        case .turnedOff: "Reminders need background location, to know where you're leaving from. Turn it on."
+        case .notAlways: "Reminders need location set to Always, to know where you're leaving from when the app is closed. Allow it."
+        case .approximate: "Reminders need your precise location. Turn on Precise Location in Settings."
+        case .noBackgroundRefresh: "Reminders need Background App Refresh, so iOS can wake the app when you move. Turn it on in Settings."
+        }
+    }
+}
+
+// MARK: - What the settings screens are made of
+
+/// A List, for swiping to delete, as in Apple's own apps.
+struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    @State private var scroll = ScrollPosition(edge: .top)
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        List {
+            Group {
+                Text(title, tightenedBy: 1).font(.helvetica(34, bold: true)).accessibilityAddTraits(.isHeader).listRowSeparator(.hidden)
+                content
+            }
+            .mapRows()
+        }
+        .mapList()
+        .buttonStyle(.plain)
+        .tint(palette.line("Harlem"))
+        .scrollPosition($scroll)
+        // `-settings-end YES`: what CI photographs.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "settings-end"), (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            scroll.scrollTo(edge: .bottom)
+        }
+        // The title is on the screen, larger than a bar can draw it.
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+}
+
+struct SettingsHeading: View {
+    let words: String
+    @Environment(\.palette) private var palette
+
+    init(_ words: String) { self.words = words }
+
+    var body: some View {
+        Text(words).font(.helvetica(15, bold: true)).foregroundStyle(palette.faint)
+    }
+}
+
+struct SettingsRow<Control: View, More: View>: View {
+    let name: String
+    let detail: String?
+    let symbol: String?
+    let control: Control
+    let more: More
+    @Environment(\.palette) private var palette
+
+    init(_ name: String, _ detail: String? = nil, symbol: String? = nil, @ViewBuilder control: () -> Control, @ViewBuilder more: () -> More = { EmptyView() }) {
+        (self.name, self.detail, self.symbol, self.control, self.more) = (name, detail, symbol, control(), more())
+    }
+
+    var body: some View {
+        HStack(spacing: 13) {
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: 15, weight: .bold)).frame(width: 38, height: 38).background(palette.chip, in: .circle).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.helvetica(19, bold: true))
+                if let detail { Text(detail).font(.helvetica(15)).foregroundStyle(palette.faint) }
+                more
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            control
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+    }
+}
+
+struct SettingsChevron: View {
+    var body: some View { Image(systemName: "chevron.right").fontWeight(.bold).accessibilityHidden(true) }
+}
+
+struct SettingsWarning: View {
+    let words: String
+    let fix: () -> Void
+    @Environment(\.palette) private var palette
+
+    init(_ words: String, fix: @escaping () -> Void) { (self.words, self.fix) = (words, fix) }
+
+    var body: some View {
+        Button(action: fix) {
+            Text(words).font(.helvetica(15, bold: true)).underline().multilineTextAlignment(.leading).foregroundStyle(palette.warning)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+        }
+    }
+}
