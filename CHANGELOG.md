@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0](https://github.com/reconbot/get-to-work/compare/v0.17.0...v0.18.0) (2026-12-27)
+
+
+### Features
+
+* list the next trains near you while there's nowhere to go ([#67](https://github.com/reconbot/get-to-work/issues/67)) ([306302e](https://github.com/reconbot/get-to-work/commit/306302ebb23abef33eff26e4bf37afcbf48433f2))
+
+
+### Bug Fixes
+
+* allow at least 5 minutes to change between systems ([306302e](https://github.com/reconbot/get-to-work/commit/306302ebb23abef33eff26e4bf37afcbf48433f2))
+
 ## [0.17.0](https://github.com/reconbot/get-to-work/compare/v0.16.0...v0.17.0) (2026-12-27)
 
 
