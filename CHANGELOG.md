@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/reconbot/get-to-work/compare/v0.14.0...v0.15.0) (2026-12-27)
+
+
+### Features
+
+* open your journey with its steps closed ([#58](https://github.com/reconbot/get-to-work/issues/58)) ([cd4ab64](https://github.com/reconbot/get-to-work/commit/cd4ab646429ff2867a5fe9aa94d6f77b2a47e053))
+* show all that's left on the map, and tap a step to zoom to it ([#56](https://github.com/reconbot/get-to-work/issues/56)) ([2fbb2c1](https://github.com/reconbot/get-to-work/commit/2fbb2c12f3b0ae73944496e7240f16f43917486c))
+
 ## [0.14.0](https://github.com/reconbot/get-to-work/compare/v0.13.0...v0.14.0) (2026-12-27)
 
 
