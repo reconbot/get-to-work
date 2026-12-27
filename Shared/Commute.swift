@@ -609,6 +609,12 @@ final class Commute {
     }
     #endif
 
+    /// Not observed: a view that reads it draws again each minute anyway.
+    var position: Coordinate? { state.position(at: .now) }
+
+    /// Moves a demo's fixed clock on.
+    func skip(to time: Date) { if isDemo { change { $0.tick(to: time) } } }
+
     /// Nil when nothing says either way.
     func presence(on ride: Ride) -> Boarding.Presence? {
         if ride.option == self.ride?.option { return presence }
