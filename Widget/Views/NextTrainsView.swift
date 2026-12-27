@@ -4,7 +4,7 @@ import WidgetKit
 /// Picks the layout for the widget's size. The line map is the only theme so far: another is another
 /// set of these views, drawing the same Board.
 struct NextTrainsView: View {
-    enum Content { case trains(Board), ride(RideBoard) }
+    enum Content { case trains(Board), ride(RideBoard), destinations(DestinationBoard) }
     let content: Content
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
@@ -18,20 +18,16 @@ struct NextTrainsView: View {
     var body: some View {
         Group {
             switch content {
-            case .trains(let board): trains(board)
-            case .ride(let board): ride(board)
+            case .trains(let board):
+                trains(board)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(board.spoken)
+                    .overlay(alignment: .bottomTrailing) { if family == .systemSmall || family == .systemMedium { ChangeButton().foregroundStyle(palette.text) } }
+            case .ride(let board): ride(board).accessibilityElement(children: .ignore).accessibilityLabel(board.spoken)
+            case .destinations(let board): DestinationMap(board: board, isWide: family == .systemMedium, palette: palette)
             }
         }
         .containerBackground(palette.ground, for: .widget)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-    }
-
-    private var spoken: String {
-        switch content {
-        case .trains(let board): board.spoken
-        case .ride(let board): board.spoken
-        }
     }
 
     @ViewBuilder private func trains(_ board: Board) -> some View {

@@ -187,6 +187,7 @@ final class Commute {
         link.skipsArrived = { [weak self] in self?.received($0) }
         mover.moved = { [weak self] in self?.moved(to: $0) }
         mover.accessChanged = { [weak self] in self?.checkReminders() }
+        takeWidgetPick()
         // iOS may have started the app only for this.
         checkReminders()
         tellWidget()
@@ -288,6 +289,9 @@ final class Commute {
     /// Runs while the app is on screen.
     func keepTime() async {
         while !Task.isCancelled {
+            #if os(iOS)
+            takeWidgetPick()
+            #endif
             change { $0.tick(to: .now) }
             try? await Task.sleep(for: .seconds(60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)))
         }
@@ -504,6 +508,7 @@ final class Commute {
     /// iOS keeps the app running only a few seconds for this.
     private func moved(to fix: Fix?) {
         hasLooked = true
+        takeWidgetPick()
         guard let fix else {
             forgetWhereabouts()
             return remindOfRoutine()
@@ -565,6 +570,7 @@ final class Commute {
         #if os(watchOS)
         if !schedule.covers(.now.addingTimeInterval(86_400)) { reloadSchedule() }
         #else
+        takeWidgetPick()
         checkReminders()
         // Nothing has said since whether you've moved.
         if !isDemo, !followsMoves, let whereabouts, whereabouts.time.timeIntervalSinceNow < -600 { forgetWhereabouts() }
@@ -591,8 +597,17 @@ final class Commute {
     }
 
     #if os(iOS)
+    /// You may have picked a destination on the widget while the app was closed. The newest pick wins.
+    private func takeWidgetPick() {
+        guard !isDemo, let pick = AppGroup.widgetPick, pick.madeAt > state.picks?.madeAt ?? .distantPast else { return }
+        Debug.note("widget", "a destination picked on the widget")
+        change { $0.received(pick, at: .now) }
+    }
+
     /// Works out where you'd be going from now on, and has the widget draw again when that's news.
     private func tellWidget() {
+        // You've picked again since, here or on the Watch. Otherwise it stays, for when iOS starts the app again.
+        if !isDemo, let pick = AppGroup.widgetPick, pick.madeAt < state.picks?.madeAt ?? .distantPast { AppGroup.widgetPick = nil }
         // A run that hasn't heard where you are knows less than what the last one worked out.
         guard !isDemo, hasLooked || Date.now.timeIntervalSince(launchedAt) > 60 else { return }
         // Fixes come every second, and 200 m changes no answer.
@@ -610,8 +625,10 @@ final class Commute {
         }
         let trips = state.expectedTrips(from: .now, at: fix, followsMoves: followsMoves)
         link.send(Expectations(state.routineJourneys, trips, at: .now))
-        guard trips != AppGroup.expectedTrips else { return shareScheduleWithWidget() }
+        let destinations = state.destinations(from: fix?.coordinate)
+        guard trips != AppGroup.expectedTrips || destinations != AppGroup.destinations else { return shareScheduleWithWidget() }
         AppGroup.expectedTrips = trips
+        AppGroup.destinations = destinations
         shareScheduleWithWidget()
         // iOS doesn't count these against the widget's daily runs while the app is on screen.
         WidgetCenter.shared.reloadAllTimelines()
@@ -702,6 +719,12 @@ final class Commute {
     private func received(_ picks: Picks) { change(isFromOther: true) { $0.received(picks, at: .now) } }
 
     #if os(watchOS)
+    /// None until the Watch knows where it is.
+    var nearestStations: [Station] {
+        guard let position else { return [] }
+        return Array(schedule.stations.sorted { $0.coordinate.metres(to: position) < $1.coordinate.metres(to: position) }.prefix(10))
+    }
+
     private func received(_ latest: Places) { change(isFromOther: true) { $0.received(latest, at: .now) } }
 
     private func received(_ latest: Expectations) {
@@ -740,7 +763,8 @@ final class Commute {
     #if os(iOS)
     /// At each launch too, as it holds only the coming week.
     private func shareScheduleWithWidget(isNew: Bool = false) {
-        let trips = AppGroup.expectedTrips.trips(from: .now)
+        let expected = AppGroup.expectedTrips.trips(from: .now)
+        let trips = expected + Set(AppGroup.destinations.compactMap(\.trip)).subtracting(expected)
         // Those it has already are no reason to pack it again.
         guard !trips.isEmpty, isNew || !widgetTrips.contains(trips) else { return }
         widgetTrips = trips

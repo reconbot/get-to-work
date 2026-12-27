@@ -26,6 +26,7 @@ enum AppGroup {
     }
 
     private static let placesKey = "places", expectedKey = "expected-trips", expectedAtKey = "expected-trips-at", followingKey = "following"
+    private static let destinationsKey = "destinations", pickKey = "widget-pick", choosingKey = "choosing-until", tappedKey = "tapped-at"
 
     static var places: Places? {
         get {
@@ -46,6 +47,30 @@ enum AppGroup {
             defaults.set(try? JSONEncoder().encode(newValue), forKey: expectedKey)
             defaults.set(Date.now, forKey: expectedAtKey)
         }
+    }
+
+    /// What the widget offers when it asks where to.
+    static var destinations: [ExpectedTrip] {
+        get { defaults.data(forKey: destinationsKey).flatMap { try? JSONDecoder().decode([ExpectedTrip].self, from: $0) } ?? ExpectedTrip.destinations(places ?? Places()) }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: destinationsKey) }
+    }
+
+    /// What you picked on the widget, unless you picked something else in the app since.
+    static var widgetPick: Picks? {
+        get { defaults.data(forKey: pickKey).flatMap { try? JSONDecoder().decode(Picks.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: pickKey) }
+    }
+
+    /// The widget offers your destinations until then, though it has Trains to show.
+    static var choosingUntil: Date {
+        get { defaults.object(forKey: choosingKey) as? Date ?? .distantPast }
+        set { defaults.set(newValue, forKey: choosingKey) }
+    }
+
+    /// When you last tapped something on the widget.
+    static var tappedAt: Date {
+        get { defaults.object(forKey: tappedKey) as? Date ?? .distantPast }
+        set { defaults.set(newValue, forKey: tappedKey) }
     }
 
     static var following: Following? {

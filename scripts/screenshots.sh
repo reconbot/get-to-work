@@ -166,6 +166,7 @@ shoot "$phone" net.rbrtr.gettowork widget -demo widget
 shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
 shoot "$phone" net.rbrtr.gettowork widget-following -demo widget -page 3
 shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
+shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -asking YES
 xcrun simctl ui "$phone" appearance dark
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
@@ -188,6 +189,8 @@ echo "Watch ready at ${SECONDS}s"
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-out-of-reach -demo board -later 3
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-due -demo board -due YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-asking -demo board -asking YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-search -demo board -asking YES -search YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-nearby -demo nearby
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding

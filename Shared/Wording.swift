@@ -16,16 +16,11 @@ extension Commute {
 
     /// What to ask while an end of the Trip is missing.
     var missingEnd: (title: String, hint: String)? {
-        #if os(iOS)
-        let pick = "pick one"
-        #else
-        let pick = "pick one in the iPhone app"
-        #endif
         if ends.origin == nil {
-            return ("Where are you leaving from?", "With location on, the app uses the station nearest you. You can also \(pick).")
+            return ("Where are you leaving from?", "With location on, the app uses the station nearest you. You can also pick one.")
         }
-        if ends.destination == nil, places[.home] != nil { return ("Where to?", "You're home, with no reminder coming up. When you're going somewhere, \(pick).") }
-        if ends.destination == nil { return ("Which station is home?", "The app doesn't know yet, so \(pick).") }
+        if ends.destination == nil, places[.home] != nil { return ("Where to?", "You're home, with no reminder coming up. When you're going somewhere, pick one.") }
+        if ends.destination == nil { return ("Which station is home?", "The app doesn't know yet, so pick one.") }
         return nil
     }
 
@@ -194,6 +189,26 @@ extension Place {
         case .work: "briefcase.fill"
         case nil: "mappin"
         }
+    }
+}
+
+extension Spot {
+    /// Home or work.
+    var role: Place.Role? { if case .address(let place) = self { place.role } else { nil } }
+
+    var symbol: String {
+        switch self {
+        case .station: "tram.fill"
+        case .address(let place): place.symbol
+        }
+    }
+}
+
+extension Station {
+    /// "Metro-North", or "Subway: 4, 5, 6", as several of its Stations share a name.
+    func detail(lines: [ID: [String]]) -> String {
+        guard system == .subway, let lines = lines[id] else { return system.name }
+        return "\(system.name): \(lines.joined(separator: ", "))"
     }
 }
 

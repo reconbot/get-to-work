@@ -147,15 +147,3 @@ struct DestinationView: View {
 extension Place.Role {
     var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
 }
-
-extension Spot {
-    /// Home or work.
-    var role: Place.Role? { if case .address(let place) = self { place.role } else { nil } }
-
-    var symbol: String {
-        switch self {
-        case .station: "tram.fill"
-        case .address(let place): place.symbol
-        }
-    }
-}

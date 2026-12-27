@@ -431,3 +431,50 @@ extension RoutineTests {
         #expect(picks.destination == .station("4") && picks.start?.isSame(as: .address(places.home!)) == true)
     }
 }
+
+/// Picking where to go on the widget.
+extension RoutineTests {
+    private func timeline(_ time: String, at position: Coordinate?, choosingFor minutes: Double = 0, _ change: ([ExpectedTrip], [ExpectedTrip]) -> [ExpectedTrip] = { expected, _ in expected }) -> NextTrainsTimeline {
+        let now = at("2026-12-23 " + time), places = withLibrary.0
+        let offered = CommuteState(schedule: line, places: places, at: now).destinations(from: position)
+        return NextTrainsTimeline(from: now, schedule: line, realtime: nil, places: places, expectedTrips: change(expectedTrips(time, at: position), offered),
+                                  destinations: offered, choosingUntil: now.addingTimeInterval(minutes * 60))
+    }
+
+    @Test func atHomeAtNightItOffersYourDestinationsWithTheirNextTrain() throws {
+        let asked = timeline("01:00", at: places.home!.coordinate).moments
+        // Not home, where you are. The 7:10 is the first Train to work.
+        #expect(asked[0].trip == nil && asked[0].choices.map(\.destination.ends.destination) == ["1", "4"])
+        #expect(asked[0].choices[0].next?.outlook.option.legs[0].train == "710" && asked[0].choices[0].next?.plan.leaveBy == at("2026-12-23 06:57"))
+        // From 4 AM it goes by itself, and nothing repeats each minute until then.
+        #expect(asked[1].date == at("2026-12-23 04:00") && asked[1].trip == Trip(from: "74", to: "1") && asked[1].choices.isEmpty)
+    }
+
+    @Test func whatYouPickThereLastsAnHour() throws {
+        let picked = timeline("01:00", at: places.home!.coordinate) { expected, offered in expected.picking(offered[1], at: at("2026-12-23 01:00")) }.moments
+        #expect(picked[0].trip == Trip(from: "74", to: "4") && picked[0].trains.next?.plan.finish?.place == library)
+        let after = try #require(picked.first { $0.date >= at("2026-12-23 02:00") })
+        #expect(after.trip == nil && !after.choices.isEmpty)
+        #expect(picked.last { $0.date < at("2026-12-23 08:00") }?.trip == Trip(from: "74", to: "1"))
+    }
+
+    @Test func changingItAsksForAWhile() throws {
+        let changing = timeline("14:00", at: atWork, choosingFor: 2).moments
+        #expect(changing[0].trip != nil && changing[0].choices.count == 2)
+        #expect(changing.first { $0.date >= at("2026-12-23 14:02") }?.choices.isEmpty == true)
+    }
+
+    @Test func theLockScreenNeverAsks() {
+        let expected = expectedTrips("01:00", at: places.home!.coordinate), offered = ExpectedTrip.destinations(withLibrary.0)
+        #expect(expected.current(at: at("2026-12-23 01:00"))?.trip == nil)
+        #expect(expected.filled(with: offered.last).allSatisfy { $0.trip != nil })
+        #expect(expected.filled(with: nil) == expected && Set(offered.map(\.id)).count == offered.count)
+        #expect(offered.map(\.trip) == [Trip(from: "1", to: "74"), Trip(from: "74", to: "1"), Trip(from: "74", to: "4")])
+    }
+
+    @Test func aPickOnTheWidgetReachesTheApp() {
+        var state = state(at: "2026-12-23 12:00")
+        state.received(.widget(.station("4"), at: at("2026-12-23 12:00")), at: at("2026-12-23 12:01"))
+        #expect(state.destinationPick == .station("4") && state.trip?.destination == "4")
+    }
+}

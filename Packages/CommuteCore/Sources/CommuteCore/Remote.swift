@@ -10,6 +10,12 @@ public struct Picks: Sendable, Hashable, Codable {
     public let ends: TripEnds?
     public let madeAt: Date
 
+    /// How long the app goes by them.
+    public static let lifetime = CommuteState.pickLifetime
+
+    /// Made on the widget, which leaves where you start from to the app.
+    public static func widget(_ destination: Spot, at now: Date) -> Picks { Picks(destination: destination, start: nil, ends: nil, madeAt: now) }
+
     /// For the other device, which has only your saved addresses: another goes as its Station.
     public func shared(_ places: Places) -> Picks {
         func shared(_ spot: Spot?) -> Spot? { spot.map { places.isSaved($0) ? $0.withoutPath : .station(places.station(for: $0)) } }

@@ -10,4 +10,6 @@ Only the iPhone knows your Reminders and hears that you've moved, so it works ou
 
 Asking the iPhone for each screen would keep one copy, but show nothing underground or with the iPhone left at home (ADR 0004).
 
+**You can pick a destination on the Watch and on the widget**, so neither ever needs the iPhone app opened to be of use. The app offers one of your destinations wherever it has no guess. The widget runs apart from the app, so its pick waits in the storage they share: the widget goes by it at once for as long as a pick lasts, and the app takes it over when it next runs. The Lock Screen's widgets have no room to ask, and show the Trains to your first destination.
+
 An address you go to without saving it reaches the Watch as its Station, because WatchConnectivity keeps what it's given and `PRIVACY.md` says such an address isn't kept.

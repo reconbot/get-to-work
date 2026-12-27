@@ -42,10 +42,3 @@ struct StationPicker: View {
     }
 }
 
-extension Station {
-    /// "Metro-North", or "Subway: 4, 5, 6", as several of its Stations share a name.
-    func detail(lines: [ID: [String]]) -> String {
-        guard system == .subway, let lines = lines[id] else { return system.name }
-        return "\(system.name): \(lines.joined(separator: ", "))"
-    }
-}

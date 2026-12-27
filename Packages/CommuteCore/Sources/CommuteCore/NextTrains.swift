@@ -120,6 +120,15 @@ public struct NextTrainsTimeline: Sendable {
         public let freshness: Freshness
         /// False once iOS may leave this one up for longer than a minute, so nothing in it should count minutes.
         public let isByTheMinute: Bool
+        /// Where you could go instead, when there's no Trip or you asked to change it. Empty otherwise.
+        public let choices: [Choice]
+    }
+
+    /// Somewhere to go, with the first Train you'd catch where that's worth saying.
+    public struct Choice: Sendable, Equatable, Identifiable {
+        public let destination: ExpectedTrip
+        public let next: NextTrains.Entry?
+        public var id: String { destination.id }
     }
 
     public let moments: [Moment]
@@ -131,33 +140,47 @@ public struct NextTrainsTimeline: Sendable {
     private static let minutes = 180
     private static let length: TimeInterval = 43_200
 
-    public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, expectedTrips: [ExpectedTrip] = []) {
+    public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, expectedTrips: [ExpectedTrip] = [],
+                destinations: [ExpectedTrip] = [], choosingUntil: Date = .distantPast) {
         // The app hasn't run since it last worked them out.
         let expectedTrips = expectedTrips.isEmpty ? ExpectedTrip.unseen(places, from: now) : expectedTrips
         // Those soon enough to show before iOS runs it again.
-        let trips = expectedTrips.filter { $0.from < now.addingTimeInterval(Self.length) }.trips(from: now)
+        let soon = expectedTrips.filter { $0.from < now.addingTimeInterval(Self.length) }
+        let asks = soon.current(at: now)?.trip == nil || soon.contains { $0.from > now && $0.trip == nil }
+        let offered = asks || choosingUntil > now ? destinations : []
+        let shown = soon.trips(from: now)
+        // The subway's next Train is never far off, and one that needs connections takes a search.
+        let timed = offered.filter { offer in offer.trip.map { !$0.needsConnections && System(of: $0.origin) != .subway } ?? false }
+        let trips = shown + Set(timed.compactMap(\.trip)).subtracting(shown)
         let options = Dictionary(uniqueKeysWithValues: trips.map { ($0, schedule.options(for: $0, leaving: Schedule.listingWithLate(from: now, for: $0))) })
         let live = options.mapValues { $0.map { Outlook($0, realtime: realtime) } }
         let planned = options.mapValues { $0.map { Outlook($0, realtime: nil) } }
 
         // The last hour of what's listed has too few after it.
-        let listed = trips.map { Schedule.listing(from: now, for: $0).upperBound.addingTimeInterval(-3_600) }.min()
+        let listed = shown.map { Schedule.listing(from: now, for: $0).upperBound.addingTimeInterval(-3_600) }.min()
         let end = min(now.addingTimeInterval(Self.length), listed ?? .distantFuture)
         var dates = Set((0...Self.minutes).map { now.nextMinute.addingTimeInterval(Double($0) * 60) })
         /// The last of those stays up until the answer changes.
         let detailed = dates.max() ?? now
+        // Asking where to counts no minutes.
+        dates = dates.filter { expectedTrips.current(at: $0)?.trip != nil }
+        if choosingUntil > now { dates.insert(choosingUntil) }
 
         func moment(at date: Date) -> Moment {
             let expected = expectedTrips.current(at: date), trip = expected?.trip
             let places = places.picking([expected?.destination, expected?.start].compactMap(\.self))
             let isLive = realtime.map { date.timeIntervalSince($0.asOf) <= Realtime.lifetime } ?? false
+            let choices = trip != nil && date >= choosingUntil ? [] : offered.map { offer in
+                Choice(destination: offer, next: !timed.contains(offer) ? nil : NextTrains(offer.trip.flatMap { (isLive ? live : planned)[$0] } ?? [],
+                                                           places: places.picking([offer.destination].compactMap(\.self)), at: date).next)
+            }
             return Moment(date: date, trip: trip,
                           trains: NextTrains(trip.flatMap { (isLive ? live : planned)[$0] } ?? [], places: places, at: date),
-                          freshness: Freshness(asOf: isLive ? realtime?.asOf : nil, now: date), isByTheMinute: date < detailed)
+                          freshness: Freshness(asOf: isLive ? realtime?.asOf : nil, now: date), isByTheMinute: date < detailed, choices: choices)
         }
 
         // Past that, only when the answer changes.
-        for (expected, outlook) in expectedTrips.flatMap({ expected in expected.trip.map { trip in [live, planned].flatMap { ($0[trip] ?? []).map { (expected, $0) } } } ?? [] }) {
+        for (expected, outlook) in (soon + timed).flatMap({ expected in expected.trip.map { trip in [live, planned].flatMap { ($0[trip] ?? []).map { (expected, $0) } } } ?? [] }) {
             let leaveBy = Plan(outlook, places: places.picking([expected.destination, expected.start].compactMap(\.self))).leaveBy
             let lastCall = leaveBy?.addingTimeInterval(Double(places.minutesToSpare) * 60)
             dates.formUnion([leaveBy, lastCall, outlook.departure].compactMap { $0?.nextMinute })
@@ -168,7 +191,7 @@ public struct NextTrainsTimeline: Sendable {
         var moments = [moment(at: now)]
         for date in dates.sorted() where date > now && date <= end {
             let next = moment(at: date), last = moments[moments.count - 1]
-            if date <= detailed || next.trip != last.trip || next.trains != last.trains || next.freshness != last.freshness { moments.append(next) }
+            if date <= detailed && next.choices.isEmpty || next.trip != last.trip || next.choices != last.choices || next.trains != last.trains || next.freshness != last.freshness { moments.append(next) }
         }
         self.moments = moments
 
