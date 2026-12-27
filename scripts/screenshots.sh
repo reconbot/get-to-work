@@ -131,6 +131,8 @@ settle=12 shoot "$phone" net.rbrtr.gettowork walk-from-train-light -demo board -
 settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
 settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
 shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
+shoot "$phone" net.rbrtr.gettowork bus-light -demo bus
+settle=9 shoot "$phone" net.rbrtr.gettowork bus-steps-light -demo bus -preview YES -steps YES
 settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
 # Station 46 is Beacon, and 116 is where `-demo change` goes.
 shoot "$phone" net.rbrtr.gettowork picked-light -demo board -pick 46
@@ -206,6 +208,7 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-switched -demo riding -swit
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-look -demo board -preview YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-subway -demo subway
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-bus -demo bus
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES
 

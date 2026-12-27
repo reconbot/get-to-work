@@ -14,7 +14,7 @@ Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`
 - `swiftc -frontend -parse App/Sources/*.swift Watch/Sources/*.swift Widget/*/*.swift Shared/*.swift` for syntax. The apps build only with Xcode, so on Linux CI is their first build. With no Swift toolchain, unpack the swift.org release for the distro to `/opt/swift`.
 
-`-demo board`, `nearby`, `riding`, `change`, `subway`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
+`-demo board`, `nearby`, `riding`, `change`, `subway`, `bus`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
 
 A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New code that can fail on a device should `Debug.note` why, without addresses or positions.
 

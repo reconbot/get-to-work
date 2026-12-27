@@ -54,6 +54,13 @@ import Testing
         #expect(merged.stations(around: stop.coordinate).contains { $0.station == stop.id })
     }
 
+    @Test func searchPutsBusStopsAfterStations() throws {
+        let merged = try Schedule(merging: [schedule, buses])
+        #expect(merged.stations(named: "").allSatisfy { !$0.system.isBus })
+        let isBus = merged.stations(named: "t").map(\.system.isBus)
+        #expect(isBus.contains(true) && isBus.contains(false) && isBus == isBus.sorted { !$0 && $1 })
+    }
+
     @Test func onlyStopsWithAnotherLineCount() {
         let around = buses.stations(around: buses.station("bee-line:2")!.coordinate).map(\.station)
         #expect(around == ["bee-line:2", "bee-line:4"])
