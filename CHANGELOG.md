@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.0](https://github.com/reconbot/get-to-work/compare/v0.13.0...v0.14.0) (2026-12-27)
+
+
+### Features
+
+* mention what's next on your schedule, and remind you to leave only from where you are ([#51](https://github.com/reconbot/get-to-work/issues/51)) ([086c79a](https://github.com/reconbot/get-to-work/commit/086c79a9fcb94547f2a7834986f63cf41e8ac3db))
+* open on your journey, and list trains by when you leave and arrive ([#50](https://github.com/reconbot/get-to-work/issues/50)) ([557ff54](https://github.com/reconbot/get-to-work/commit/557ff547c3f517810940fb44b235ad36d5ba6bab))
+* settings with your saved destinations, their reminders, and how they notify you ([#53](https://github.com/reconbot/get-to-work/issues/53)) ([1502f97](https://github.com/reconbot/get-to-work/commit/1502f97ded45733cad525b87c95ba43696b5f100))
+* the widget and Watch go by the iPhone, skip a day's reminders, and rename any destination ([#54](https://github.com/reconbot/get-to-work/issues/54)) ([fee2a41](https://github.com/reconbot/get-to-work/commit/fee2a413671b258191044a8df07a5a0895a53934))
+
 ## [0.13.0](https://github.com/reconbot/get-to-work/compare/v0.12.1...v0.13.0) (2026-12-26)
 
 
