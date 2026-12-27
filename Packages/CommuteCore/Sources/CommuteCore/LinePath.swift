@@ -84,7 +84,7 @@ public struct LinePath: Sendable, Hashable {
     }
 }
 
-private extension Coordinate {
+extension Coordinate {
     func toward(_ other: Coordinate, _ fraction: Double) -> Coordinate {
         Coordinate(latitude: latitude + (other.latitude - latitude) * fraction,
                    longitude: longitude + (other.longitude - longitude) * fraction)

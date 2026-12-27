@@ -114,6 +114,26 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
         #expect(path.simplified(tolerance: 5).points == [point(0, 0), point(0.02, 0), point(0.02, 0.02)])
     }
 
+    @Test func aWalksDotsKeepTheirPlacesAsTheMapZooms() {
+        let point = { Coordinate(latitude: 41 + $0, longitude: -73.5) }
+        // About 1,112 metres, in two parts.
+        let walk = LinePath([point(0), point(0.003), point(0.01)])
+        let near = walk.dots(metresPerPoint: 3), far = walk.dots(metresPerPoint: 6)
+        #expect(Set(far).isSubset(of: near) && far.count < near.count)
+        for (dots, scale) in [(near, 3.0), (far, 6.0)] {
+            let gaps = zip(dots, dots.dropFirst()).map { $0.coordinate.metres(to: $1.coordinate) / scale }
+            #expect(gaps.allSatisfy { (5.9...12.1).contains($0) })
+            // Clear of the Place's pin and the Station.
+            #expect(dots.allSatisfy { $0.coordinate.metres(to: point(0)) > 14 * scale && $0.coordinate.metres(to: point(0.01)) > 10 * scale })
+        }
+    }
+
+    @Test func aWalkHasOnlySoManyDotsHoweverClose() {
+        let walk = LinePath([Coordinate(latitude: 41, longitude: -73.5), Coordinate(latitude: 41.02, longitude: -73.5)])
+        #expect((50...100).contains(walk.dots(metresPerPoint: 0.05).count))
+        #expect(walk.dots(metresPerPoint: 1_000).isEmpty && walk.dots(metresPerPoint: 0).isEmpty && LinePath([]).dots(metresPerPoint: 3).isEmpty)
+    }
+
     @Test func aTrainWithNoFeedIsPlacedByTheClock() throws {
         let ride = Ride(home)
         #expect(ride.trainPosition(at: at("2026-12-23 17:00"), realtime: nil, schedule: schedule) == nil)

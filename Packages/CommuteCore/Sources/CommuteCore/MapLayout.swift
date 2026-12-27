@@ -16,6 +16,36 @@ public struct StationMark: Sendable, Hashable, Identifiable {
     public var id: Station.ID { station.id }
 }
 
+/// One of the dots that draw a Walk.
+public struct WalkDot: Sendable, Hashable, Identifiable {
+    /// Metres from the Place.
+    public let id: Double
+    public let coordinate: Coordinate
+}
+
+extension LinePath {
+    /// A Walk from a Place to its Station as dots 6 to 12 points apart, clear of the pin and the Station.
+    /// Zooming adds or removes every other one, and the rest stay where they are.
+    public func dots(metresPerPoint: Double) -> [WalkDot] {
+        let lengths = zip(points, points.dropFirst()).map { $0.metres(to: $1) }
+        let length = lengths.reduce(0, +)
+        guard metresPerPoint > 0, length > 0, length.isFinite else { return [] }
+        // No more than 100, however close you zoom.
+        let spacing = max(exp2(floor(log2(12 * metresPerPoint))), exp2(ceil(log2(length / 100))))
+        var dots: [WalkDot] = [], next = spacing, walked = 0.0
+        for (index, part) in lengths.enumerated() {
+            while next < walked + part {
+                if next > 15 * metresPerPoint, next < length - 11 * metresPerPoint {
+                    dots.append(WalkDot(id: next, coordinate: points[index].toward(points[index + 1], (next - walked) / part)))
+                }
+                next += spacing
+            }
+            walked += part
+        }
+        return dots
+    }
+}
+
 /// The part of a Journey that fills the map: a Walk, or one Train.
 public enum Stretch: Sendable, Hashable {
     /// All that's left of it.
