@@ -163,7 +163,7 @@ extension Outlook {
     /// One Train of it in a list: "5 train 5:20 from Fulton St" or "5:35 to Wassaic, 4 min late, track 16".
     /// It says where from after a change, or when `namesStart`, and otherwise where the Train is going if `namesEnd`.
     public func trainWords(leg index: Int, namesStart: Bool = false, namesEnd: Bool = false) -> String {
-        let leg = option.legs[index], time = legs[index].departure.time, late = minutesLate(leg: index)
+        let leg = option.legs[index], time = legs[index].departure.time
         let place = index > 0 || namesStart ? " from \(leg.origin.name)" : namesEnd ? " to \(leg.headsign)" : nil
         let train = if leg.system == .subway {
             "\(leg.line) train \(time)\(place ?? "")"
@@ -172,8 +172,14 @@ extension Outlook {
         } else {
             "\(time)\(place ?? " train")"
         }
-        let status = legs[index].isCanceled ? "canceled" : late == 0 ? nil : late > 0 ? "\(late) min late" : "\(-late) min early"
-        return [train, status, legs[index].isCanceled ? nil : trackWords(leg: index)].compactMap(\.self).joined(separator: ", ")
+        return ([train] + statusWords(leg: index)).joined(separator: ", ")
+    }
+
+    /// "4 min late" and "track 16", or "canceled".
+    public func statusWords(leg index: Int) -> [String] {
+        if legs[index].isCanceled { return ["canceled"] }
+        let late = minutesLate(leg: index)
+        return [late == 0 ? nil : late > 0 ? "\(late) min late" : "\(-late) min early", trackWords(leg: index)].compactMap(\.self)
     }
 
     /// "track 16" once it's posted, and "planned track 16" until then.

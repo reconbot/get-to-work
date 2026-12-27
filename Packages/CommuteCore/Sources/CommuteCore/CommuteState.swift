@@ -76,6 +76,8 @@ public struct CommuteState: Sendable {
     /// The last Options to have gone or be out of reach, then those you can still catch.
     public var earlier: [Outlook] { tooLate.filter { $0.option != nearby?.option }.suffix(2) }
     public private(set) var upcoming: [Outlook] = []
+    /// While there's nowhere to go yet, the next Trains from where you'd start.
+    public private(set) var departures: [Departures] = []
     /// The Option you made the large one in the list, or nil to leave that to the next Train.
     public private(set) var selected: Option?
     private var selectedAt = Date.distantPast
@@ -533,7 +535,17 @@ public struct CommuteState: Sendable {
         for outlook in listed.map({ Outlook($0, realtime: realtime) }) {
             if isTooLate(outlook, from: position) { tooLate.append(outlook) } else { upcoming.append(outlook) }
         }
+        departures = Departures.byDirection(options(from: ends).map { Outlook($0, realtime: realtime) }.filter { !isTooLate($0, from: position) })
         if let selected, !upcoming.contains(where: { $0.option == selected }) { self.selected = nil }
+    }
+
+    /// Every Train from the origin, while there's no destination.
+    private func options(from ends: TripEnds) -> [Option] {
+        guard ends.destination == nil, let origin = ends.origin else { return [] }
+        let start = plannedStart ?? now.addingTimeInterval(-Outlook.mostLate)
+        // The subway's come every few minutes, and a railroad's next may be tomorrow's.
+        let end = System(of: origin) == .subway ? (plannedStart ?? now).addingTimeInterval(Schedule.searchedAhead) : Schedule.listing(from: plannedStart ?? now).upperBound
+        return schedule.departures(from: origin, leaving: start...end)
     }
 
     /// The Trip's own Trains are there at once, for days ahead. What other Stations nearby offer for the next
@@ -563,6 +575,7 @@ public struct CommuteState: Sendable {
     /// The Realtime Feeds with the Trains on screen, and the ones you follow.
     public var liveFeeds: Set<LiveFeed> {
         let options = [ride, nearby].compactMap { $0?.option } + earlier.map(\.option) + upcoming.prefix(8).map(\.option)
+            + departures.flatMap(\.outlooks).map(\.option)
         return LiveFeed.covering(options)
     }
 

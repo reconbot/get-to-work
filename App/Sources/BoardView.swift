@@ -10,6 +10,8 @@ struct BoardView: View {
     @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "search") ? .destination : UserDefaults.standard.bool(forKey: "from") ? .origin : nil
     /// The Option on screen as a preview.
     @State private var viewing: Option?
+    /// The Train from the departures whose Stations you're choosing from.
+    @State private var boarding: Option?
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
@@ -38,6 +40,9 @@ struct BoardView: View {
         .sheet(item: $picking) { end in
             SpotPicker(commute: commute, isStart: end == .origin) { end == .origin ? commute.start(from: $0) : commute.go(to: $0) }
         }
+        .sheet(item: $boarding) { option in
+            GettingOffPicker(ride: commute.preview(option)) { commute.go(to: $0, by: option) }
+        }
         .sheet(isPresented: $picksStart) {
             StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { start in
                 list { commute.plan(from: start) }
@@ -65,6 +70,7 @@ struct BoardView: View {
                 if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: commute.places[.work].map(Spot.address)) }
             }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
+            if UserDefaults.standard.bool(forKey: "getting-off") { boarding = commute.departures.first?.outlooks.first?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
         }
@@ -315,9 +321,9 @@ struct BoardView: View {
     }
 
     private func ask(_ missing: (title: String, hint: String)) -> some View {
-        let color = LineTrack.line(palette.line("Harlem"))
+        let ink = palette.line(commute.departures.first?.outlooks[0].option.legs[0].line ?? "Harlem"), color = LineTrack.line(ink)
         return VStack(spacing: 0) {
-            LineBend(way: .arriving, color: palette.line("Harlem"))
+            LineBend(way: .arriving, color: ink)
             LineRow(mark: StopMark(kind: .goNow), above: color, below: color) {
                 Text(missing.title).font(.helvetica(26, bold: true)).padding(.top, 8).padding(.bottom, 6)
             }
@@ -329,7 +335,17 @@ struct BoardView: View {
                 }
                 .padding(.bottom, 16)
             }
-            LineBend(way: .leaving, color: palette.line("Harlem"))
+            ForEach(commute.departures) { way in
+                LineRow(above: color, below: color) {
+                    Text(way.title).font(.helvetica(18, bold: true)).accessibilityAddTraits(.isHeader).padding(.top, 16).padding(.bottom, 4)
+                }
+                ForEach(way.outlooks) { outlook in
+                    Button { boarding = outlook.option } label: { DepartureRow(outlook: outlook, plan: commute.plan(outlook), now: commute.now, track: color) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Asks where you're getting off")
+                }
+            }
+            LineBend(way: .leaving, color: ink)
         }
     }
 

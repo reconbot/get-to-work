@@ -109,6 +109,8 @@ shoot "$phone" net.rbrtr.gettowork board-light -demo board
 shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
 shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
 shoot "$phone" net.rbrtr.gettowork start-light -demo start
+shoot "$phone" net.rbrtr.gettowork asking-light -demo board -asking YES
+shoot "$phone" net.rbrtr.gettowork getting-off-light -demo board -asking YES -getting-off YES
 shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
 shoot "$phone" net.rbrtr.gettowork others-light -demo riding -others YES
 shoot "$phone" net.rbrtr.gettowork others-canceled-light -demo riding -canceled YES -others YES
@@ -171,6 +173,7 @@ shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -ask
 shoot "$phone" net.rbrtr.gettowork live-activity -demo widget -page 6
 xcrun simctl ui "$phone" appearance dark
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
+shoot "$phone" net.rbrtr.gettowork asking-dark -demo board -asking YES
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
 shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
 shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby

@@ -71,18 +71,25 @@ extension Schedule {
     public func options(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
         if trip.needsConnections { return connections(for: trip, leaving: window) }
         guard let origin = index(of: trip.origin), let destination = index(of: trip.destination), origin != destination else { return [] }
+        let ends = ends(from: UInt16(origin), to: UInt16(destination))
+        let options = serviceDays(in: window).flatMap { day, start in
+            rides(from: UInt16(origin), to: UInt16(destination), ends: ends, on: day, start: start, window: window)
+        }
+        return options.sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
+    }
+
+    /// Those with Trains in `window`, and when each starts.
+    func serviceDays(in window: ClosedRange<Date>) -> [(day: Int, start: Date)] {
         let calendar = Self.calendar
         // Trains after midnight belong to the day before.
         var noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: window.lowerBound.addingTimeInterval(-86_400))!
-        let ends = ends(from: UInt16(origin), to: UInt16(destination))
-        var options: [Option] = []
+        var days: [(day: Int, start: Date)] = []
+        // GTFS counts from noon minus 12 hours, which isn't midnight on the days the clocks change.
         while noon.addingTimeInterval(-43_200) <= window.upperBound {
-            // GTFS counts from noon minus 12 hours, which isn't midnight on the days the clocks change.
-            let start = noon.addingTimeInterval(-43_200)
-            options += rides(from: UInt16(origin), to: UInt16(destination), ends: ends, on: Self.day(of: noon), start: start, window: window)
+            days.append((Self.day(of: noon), noon.addingTimeInterval(-43_200)))
             noon = calendar.date(byAdding: .day, value: 1, to: noon)!
         }
-        return options.sorted { ($0.departure, $0.arrival) < ($1.departure, $1.arrival) }
+        return days
     }
 
     /// One Train between two of its calls. Times are seconds from the start of the service day.
