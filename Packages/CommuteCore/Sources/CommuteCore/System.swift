@@ -99,7 +99,7 @@ extension Schedule {
     }
 
     /// Between two Systems' Stations, for which the MTA gives no times. It's a guess: some way up or down,
-    /// then round corners. The 4 at Grand Central is under 5 minutes from Metro-North, and the LIRR over 8.
+    /// then round corners. The 4 at Grand Central comes to under 5 minutes from Metro-North, which counts as 5, and the LIRR to over 8.
     private static func walk(between a: Station, and b: Station) -> UInt16? {
         let metres = a.coordinate.metres(to: b.coordinate)
         return metres < 450 ? UInt16(120 + metres * 1.1) : nil

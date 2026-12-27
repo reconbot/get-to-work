@@ -64,6 +64,8 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
 extension Schedule {
     /// Seconds needed to change Trains, unless the railroad holds one for the other.
     static let changeTime = 180
+    /// The least it takes between two Systems, however near they are: those times are guesses, with stairs and crowds on the way.
+    static let changeBetweenSystems: UInt16 = 300
     /// A longer wait than this isn't a connection.
     static let longestWait = 5_400
 
