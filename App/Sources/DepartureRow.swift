@@ -61,7 +61,7 @@ struct StationHeading: View {
         let minutes = Int((stop.walk / 60).rounded(.up))
         VStack(alignment: .leading, spacing: 2) {
             Text(stop.station.name).font(.helvetica(22, bold: true)).besideStop()
-            Text([stop.station.system.name, minutes > 0 ? "\(minutes) min walk" : nil].compactMap(\.self).joined(separator: ", "))
+            Text(stop.station.system.name + (minutes > 0 ? ", \(minutes) min walk" : ""))
                 .font(.helvetica(15))
                 .foregroundStyle(palette.faint)
         }
