@@ -198,6 +198,7 @@ public struct CommuteState: Sendable {
 
     /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
     public mutating func located(at fix: Fix, isFirst: Bool, at time: Date) {
+        guard fix.coordinate.isSound else { return }
         if fix.accuracy <= 100 {
             let wasLost = position(at: time) == nil
             lastFix = fix

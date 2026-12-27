@@ -5,6 +5,7 @@ iPhone and Watch app in Swift/SwiftUI, with the Metro-North, LIRR and subway Sch
 - `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
 - `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
 - `scripts/schedule.sh` packs the three live Schedules into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
+- `scripts/fuzz.sh [target] [seconds]`: damaged data for every way into CommuteCore, on Linux. Run it after changing how something is read, and give a new way in a target in `Packages/CommuteCore/Fuzz`.
 - `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
 Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an MTA address.
@@ -18,6 +19,8 @@ Local checks, before pushing:
 A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New code that can fail on a device should `Debug.note` why, without addresses or positions.
 
 Open a PR as a draft, which runs only the Linux job, and mark it ready when it's finished: that builds the apps on a Mac and takes the screenshots. Later pushes rebuild without screenshots; for new ones, make it a draft and then ready.
+
+Check what comes from outside where it's read (ADR 0013): `SavedJSON.read` for anything saved or sent, `Int(bounded:)` for a `Double` you didn't work out, `data(for:atMost:)` for a download.
 
 This repo is public: keep real addresses, positions and names out of code, tests, screenshots and PRs. Each release carries an unsigned build that anyone can download, so nothing secret may go into one.
 

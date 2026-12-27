@@ -73,7 +73,7 @@ public enum NationalWeather {
         return Forecast(asOf: properties.generatedAt, hours: properties.periods.map { period in
             Forecast.Hour(start: period.startTime, end: period.endTime,
                           rainChance: isSnowOnly(period.shortForecast) ? 0 : (period.probabilityOfPrecipitation.value ?? 0) / 100,
-                          temperature: period.temperature.map { Int($0.rounded()) })
+                          temperature: period.temperature.map { Int(bounded: $0.rounded()) })
         })
     }
 

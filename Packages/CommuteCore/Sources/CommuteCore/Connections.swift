@@ -30,11 +30,11 @@ extension Schedule {
     /// Door to door over every pair of Stations at once: an Option is left out when another leaves the door no
     /// earlier and gets you there no later. `window` is for when you set out.
     public func connections(from starts: [Reach], to ends: [Reach], leaving window: ClosedRange<Date>) -> [Option] {
-        func indexed(_ reaches: [Reach]) -> [(station: Int, walk: Int)] { reaches.compactMap { reach in index(of: reach.station).map { ($0, Int(reach.walk)) } } }
+        func indexed(_ reaches: [Reach]) -> [(station: Int, walk: Int)] { reaches.compactMap { reach in index(of: reach.station).map { ($0, Int(bounded: reach.walk)) } } }
         let from = indexed(starts), to = indexed(ends), isOneTrip = starts.count == 1 && ends.count == 1
         guard !from.isEmpty, !to.isEmpty else { return [] }
         var search = ConnectionSearch(self, from: from, to: to, legs: Self.mostLegs, around: window)
-        let first = Int(window.lowerBound.timeIntervalSince1970.rounded(.up)), last = Int(window.upperBound.timeIntervalSince1970)
+        let first = Int(bounded: window.lowerBound.timeIntervalSince1970.rounded(.up)), last = Int(bounded: window.upperBound.timeIntervalSince1970)
         let found = search.run(leaving: first...(last + Self.beyond))
         let worthwhile = found.indices.filter { index in
             let mine = found[index]
@@ -149,7 +149,8 @@ private struct ConnectionSearch {
         for pattern in isRunning.indices where isRunning[pattern] {
             for call in schedule.patterns.calls(of: pattern).dropFirst() {
                 let from = Int(schedule.patterns.station[call - 1]), to = Int(schedule.patterns.station[call])
-                let time = Int(schedule.patterns.arrival[call]) - Int(schedule.patterns.departure[call - 1])
+                // A Train that arrives before it left could go round for ever, sooner each time.
+                let time = max(0, Int(schedule.patterns.arrival[call]) - Int(schedule.patterns.departure[call - 1]))
                 if time < into[to][from] ?? .max { into[to][from] = time }
             }
         }

@@ -43,6 +43,9 @@ public struct Schedule: Sendable {
         /// When it sets out, in seconds from the start of the service day. Past 86,400 after midnight.
         var start: [UInt32] = []
         var count: Int { service.count }
+
+        /// Every column has a row for every Train.
+        fileprivate var isWhole: Bool { [number, headsign, line, isPeak, path, pattern].allSatisfy { $0.count == count } && start.count == count }
     }
 
     /// One row per call, the calls of Pattern `i` being `firstCall[i]..<firstCall[i + 1]`.
@@ -57,6 +60,12 @@ public struct Schedule: Sendable {
         var track: [UInt16] = []
         var flags: [UInt16] = []
         var count: Int { firstCall.count - 1 }
+
+        /// Every column has a row for every call, and every Pattern has calls.
+        fileprivate var isWhole: Bool {
+            firstCall.first == 0 && firstCall.last.map(Int.init) == station.count && zip(firstCall, firstCall.dropFirst()).allSatisfy { $0 < $1 }
+                && [arrival, departure, track, flags].allSatisfy { $0.count == station.count }
+        }
 
         func calls(of pattern: Int) -> Range<Int> { Int(firstCall[pattern])..<Int(firstCall[pattern + 1]) }
 
@@ -143,16 +152,22 @@ extension Schedule {
             heldConnections: Set(packed.heldConnections.integers(UInt64.self)),
             changes: Self.changes(packed.changes.integers(UInt16.self)), aliases: packed.aliases
         )
-        asOf = packed.asOf
+        asOf = packed.asOf.flatMap { $0.isSound ? $0 : nil }
     }
 
     init(stations: [Station], lines: [String], headsigns: [String], numbers: [String], tracks: [String], paths: [LinePath],
          daysByService: [[Int]], trains: Trains, patterns: Patterns, heldConnections: Set<UInt64>, changes: [Change], aliases: [Station.ID: Station.ID]) throws {
+        // Everything below is looked up without asking again, so an index past the end has to be found here.
         guard let first = daysByService.joined().min(), let last = daysByService.joined().max(),
-              trains.start.count == trains.count, trains.pattern.count == trains.count,
-              Int(patterns.firstCall.last ?? 1) == patterns.station.count,
+              Set(daysByService.joined()).allSatisfy(Self.isDay), daysByService.count <= Int(UInt16.max) + 1,
+              trains.isWhole, patterns.isWhole,
               trains.path.allSatisfy({ $0 < paths.count }), trains.pattern.allSatisfy({ $0 < patterns.count }),
-              changes.allSatisfy({ $0.from < stations.count && $0.to < stations.count })
+              trains.number.allSatisfy({ $0 < numbers.count }), trains.headsign.allSatisfy({ $0 < headsigns.count }),
+              trains.line.allSatisfy({ $0 < lines.count }),
+              patterns.station.allSatisfy({ $0 < stations.count }), patterns.track.allSatisfy({ $0 < tracks.count }),
+              changes.allSatisfy({ $0.from < stations.count && $0.to < stations.count }),
+              stations.allSatisfy(\.coordinate.isSound), paths.allSatisfy({ $0.points.allSatisfy(\.isSound) }),
+              Set(stations.map(\.id)).count == stations.count
         else { throw PackError.malformed }
         self.stations = stations
         self.lines = lines
@@ -279,7 +294,7 @@ extension Schedule {
     /// so an older copy is missing some.
     public func daysOld(at now: Date) -> Int? {
         guard let asOf else { return nil }
-        let days = Int(now.timeIntervalSince(asOf) / 86_400)
+        let days = Int(bounded: now.timeIntervalSince(asOf) / 86_400)
         return days >= 7 ? days : nil
     }
 }

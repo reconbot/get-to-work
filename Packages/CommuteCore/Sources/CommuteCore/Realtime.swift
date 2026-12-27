@@ -42,6 +42,9 @@ public struct Realtime: Sendable, Equatable {
         }
     }
 
+    /// Beyond this either way, in seconds, it's a mistake in the Feed.
+    static func isDelay(_ seconds: TimeInterval) -> Bool { abs(seconds) <= 86_400 }
+
     public init(asOf: Date, calls: [Key: Call], positions: [String: Coordinate] = [:]) {
         self.asOf = asOf
         self.calls = calls
@@ -77,7 +80,9 @@ public struct Realtime: Sendable, Equatable {
                 guard let time = stop.departure.time ?? stop.arrival.time else { continue }
                 let delay = stop.departure.time == nil ? stop.arrival.delay : stop.departure.delay
                 let key = Key(train: entity.id, station: stop.station, scheduled: Date(timeIntervalSince1970: time - delay))
-                calls[key] = Call(arrivalDelay: stop.arrival.time == nil ? delay : stop.arrival.delay, departureDelay: delay,
+                let arrivalDelay = stop.arrival.time == nil ? delay : stop.arrival.delay
+                guard Self.isDelay(delay), Self.isDelay(arrivalDelay) else { continue }
+                calls[key] = Call(arrivalDelay: arrivalDelay, departureDelay: delay,
                                   track: stop.track.isEmpty ? nil : stop.track, hasDeparted: stop.status == "Departed", isCanceled: stop.status == "Canceled")
             }
         }
@@ -106,7 +111,7 @@ public struct Realtime: Sendable, Equatable {
             default: break
             }
         }
-        guard let asOf else { throw Protobuf.Malformed() }
+        guard let asOf, asOf.isSound else { throw Protobuf.Malformed() }
         return asOf
     }
 }
@@ -150,7 +155,8 @@ extension Realtime.Entity {
             if field == 1 { latitude = Double(try value.float()) }
             if field == 2 { longitude = Double(try value.float()) }
         }
-        return latitude == 0 || longitude == 0 ? nil : Coordinate(latitude: latitude, longitude: longitude)
+        let position = Coordinate(latitude: latitude, longitude: longitude)
+        return latitude == 0 || longitude == 0 || !position.isSound ? nil : position
     }
 
     struct Event {

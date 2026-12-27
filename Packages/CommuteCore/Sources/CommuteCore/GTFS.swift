@@ -8,7 +8,7 @@ extension Schedule {
         try self.init(system) { try Data(contentsOf: folder.appendingPathComponent($0)) }
     }
 
-    private init(_ system: System, files: (String) throws -> Data) throws {
+    init(_ system: System, files: (String) throws -> Data) throws {
         func table(_ name: String) throws -> Table { try Table(files(name + ".txt"), absent: system.absentColumns) }
 
         var stations: [Station] = []
@@ -16,7 +16,7 @@ extension Schedule {
         var platforms: [(id: String, station: String)] = []
         try table("stops").forEach(["stop_id", "stop_name", "stop_lat", "stop_lon", "parent_station"]) { row in
             guard row[4].isEmpty else { return platforms.append((row[0], row[4])) }
-            stationIndex[row[0]] = UInt16(stations.count)
+            stationIndex[row[0]] = try Self.index(stations.count)
             stations.append(Station(id: system.stationID(row[0]), name: row[1],
                                     coordinate: Coordinate(latitude: Double(row[2]) ?? 0, longitude: Double(row[3]) ?? 0)))
         }
@@ -31,16 +31,16 @@ extension Schedule {
             }
         }
         let joined = Self.joined(stations, by: transfers), changes = joined.changes
-        let aliases = Dictionary(uniqueKeysWithValues: zip(stations, joined.index).compactMap { old, index in
+        let aliases = Dictionary(zip(stations, joined.index).compactMap { old, index in
             old.id == joined.stations[Int(index)].id ? nil : (old.id, joined.stations[Int(index)].id)
-        })
+        }) { $1 }
         stations = joined.stations
         for (id, index) in stationIndex { stationIndex[id] = joined.index[Int(index)] }
 
         var lines: [String] = []
         var lineIndex: [String: UInt16] = [:]
         try table("routes").forEach(["route_id", "route_short_name", "route_long_name"]) { row in
-            lineIndex[row[0]] = UInt16(lines.count)
+            lineIndex[row[0]] = try Self.index(lines.count)
             // The subway's long names are shared: the 2 and the 3 are both "7 Avenue Express".
             lines.append(row[1].isEmpty ? row[2] : row[1])
         }
@@ -56,12 +56,12 @@ extension Schedule {
         if system == .subway {
             let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
             try table("calendar").forEach(["service_id", "start_date", "end_date"] + weekdays) { row in
-                guard let first = Int(row[1]), let last = Int(row[2]) else { return }
+                guard let first = Int(row[1]), let last = Int(row[2]), Self.isDay(first), Self.isDay(last) else { return }
                 try days(of: row[0]) { $0 = Self.days(first...max(first, last)) { row[2 + $0] == "1" } }
             }
         }
         try table("calendar_dates").forEach(["service_id", "date", "exception_type"]) { row in
-            guard let day = Int(row[1]) else { return }
+            guard let day = Int(row[1]), Self.isDay(day) else { return }
             try days(of: row[0]) { if row[2] == "1" { $0.insert(day) } else { $0.remove(day) } }
         }
 
@@ -92,7 +92,7 @@ extension Schedule {
             shapes[row[0], default: []].append((sequence, Coordinate(latitude: latitude, longitude: longitude)))
         }
         for (shape, points) in shapes.sorted(by: { $0.key < $1.key }) {
-            pathOfShape[shape] = UInt16(paths.count)
+            pathOfShape[shape] = try Self.index(paths.count)
             paths.append(LinePath(points.sorted { $0.sequence < $1.sequence }.map(\.point)).simplified(tolerance: 5))
         }
         var pathOfTrip: [String: UInt16] = [:]

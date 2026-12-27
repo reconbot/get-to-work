@@ -107,9 +107,10 @@ public struct LiveFeeds: Sendable {
 
     public init() {}
 
-    /// Passes over one older than what it has, which a cache can serve.
-    public mutating func received(_ realtime: Realtime, from feed: LiveFeed) {
-        if realtime.asOf >= latest[feed]?.asOf ?? .distantPast { latest[feed] = realtime }
+    /// Passes over one older than what it has, which a cache can serve. But one from the future, by a server's
+    /// mistake, would keep every later one out.
+    public mutating func received(_ realtime: Realtime, from feed: LiveFeed, at now: Date = .now) {
+        guard let last = latest[feed]?.asOf, realtime.asOf < last, last <= now.addingTimeInterval(300) else { return latest[feed] = realtime }
     }
 
     public func has(_ feed: LiveFeed) -> Bool { latest[feed] != nil }

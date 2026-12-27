@@ -16,7 +16,7 @@ struct ForecastStore: Sendable {
     private static let refreshAfter: TimeInterval = 1_800
 
     private static func load() -> [Station.ID: Saved] {
-        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Station.ID: Saved].self, from: $0) } ?? [:]
+        (try? Data(contentsOf: file)).flatMap { try? SavedJSON.read([Station.ID: Saved].self, from: $0) } ?? [:]
     }
 
     static func saved() -> Forecasts { load().mapValues(\.forecast) }
@@ -69,7 +69,7 @@ struct ForecastStore: Sendable {
     }
 
     private static func data(for request: URLRequest) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request, atMost: 8_000_000)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return data
     }

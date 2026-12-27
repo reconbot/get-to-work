@@ -30,8 +30,9 @@ extension Realtime {
                     continue
                 }
                 let arrival = start.addingTimeInterval(Double(schedule.arrival(of: train, at: call)))
-                let delay = time - departure.timeIntervalSince1970
-                calls[key] = Call(arrivalDelay: stop.arrival.time.map { $0 - arrival.timeIntervalSince1970 } ?? delay, departureDelay: delay,
+                let delay = time - departure.timeIntervalSince1970, arrivalDelay = stop.arrival.time.map { $0 - arrival.timeIntervalSince1970 } ?? delay
+                guard Self.isDelay(delay), Self.isDelay(arrivalDelay) else { continue }
+                calls[key] = Call(arrivalDelay: arrivalDelay, departureDelay: delay,
                                   track: stop.track.isEmpty ? nil : stop.track, isCanceled: entity.isCanceled)
                 firstDelay = firstDelay ?? delay
             }

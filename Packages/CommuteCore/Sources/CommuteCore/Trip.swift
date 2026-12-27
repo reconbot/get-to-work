@@ -9,6 +9,12 @@ public struct Coordinate: Sendable, Hashable, Codable {
         self.longitude = longitude
     }
 
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(latitude: try values.decode(Double.self, forKey: .latitude), longitude: try values.decode(Double.self, forKey: .longitude))
+        guard isSound else { throw DecodingError.unsound(decoder.codingPath, "Nowhere on Earth") }
+    }
+
     /// Metres east and north of `origin`. Flat-earth, which is well under 1% off across the railroad.
     func offset(from origin: Coordinate) -> (east: Double, north: Double) {
         let metresPerDegree = 111_320.0
