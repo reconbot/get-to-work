@@ -70,6 +70,8 @@ struct BoardView: View {
         }
         .task {
             guard UserDefaults.standard.bool(forKey: "preview") else { return }
+            // As the list first appears, now and then nothing opens over it.
+            try? await Task.sleep(for: .milliseconds(400))
             while commute.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
             viewing = commute.upcoming.first?.option
         }

@@ -146,7 +146,7 @@ settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -plac
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
 settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
-settle=12 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
+shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 # Apple's contact picker can't be closed from the app, and no sheet opens after it.
 is_open=
 settle=14 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
