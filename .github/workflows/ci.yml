@@ -38,8 +38,16 @@ jobs:
     timeout-minutes: 40
     outputs:
       screenshots: ${{ steps.screenshots.outcome }}
+    env:
+      # Most of this job's time, so not on every push: when a pull request opens or leaves draft.
+      # To take them again, make it a draft and then ready.
+      TAKES_SCREENSHOTS: "${{ github.event.action != 'synchronize' && !contains(github.event.pull_request.body, 'Screenshots: none') }}"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # First, since it can go on while the app builds.
+      - name: Start the iPhone simulator
+        if: env.TAKES_SCREENSHOTS == 'true'
+        run: scripts/screenshots.sh start
       - run: brew install xcodegen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -63,13 +71,11 @@ jobs:
           for bundle in "$app" "$app"/PlugIns/GetToWorkWidget.appex "$app"/Watch/*.app; do
             plutil -lint "$bundle/PrivacyInfo.xcprivacy"
           done
-      # Most of this job's time, so not on every push: when a pull request opens or leaves draft.
-      # To take them again, make it a draft and then ready.
-      # A line in its description picks more than the key screens: `Screenshots: search* due-light`, or
+      # A line in the pull request's description picks more than the key screens: `Screenshots: search* due-light`, or
       # `all`, or `none`.
       - name: Screenshots
         id: screenshots
-        if: "github.event.action != 'synchronize' && !contains(github.event.pull_request.body, 'Screenshots: none')"
+        if: env.TAKES_SCREENSHOTS == 'true'
         # All of them have taken 23.
         timeout-minutes: 30
         env:
