@@ -42,7 +42,7 @@ enum Exercise {
         _ = (outlook.id, outlook.minutesLate, outlook.mayMissChange, outlook.hasLeft(at: now), outlook.option.mainLeg, outlook.option.duration)
         for leg in outlook.legs.indices { _ = (outlook.trainWords(leg: leg, namesEnd: true), outlook.trackWords(leg: leg), outlook.option.legs[leg].name) }
         let plan = Plan(outlook, places: places)
-        _ = (plan.arrival.time, plan.leaveBy?.clock, plan.start?.leaving, plan.finish?.place.walk.line)
+        _ = (plan.arrival.time, plan.leaveBy?.clock, plan.lastCall?.clock, plan.start?.leaving, plan.finish?.place.walk.line)
         _ = Countdown(to: outlook, places: places, at: now)
         _ = NextTrains([outlook], places: places, at: now)
         _ = (outlook.departure.day(from: now), outlook.departure.countdown(from: now))
@@ -65,8 +65,8 @@ enum Exercise {
                 precondition(fit.scale.isFinite && fit.left.isFinite && fit.top.isFinite, "MapKit stops the app for a map that's nowhere")
             }
             _ = (ride.stops(at: time), ride.stepsAhead(at: time), ride.stationMarks(at: time, metresPerPoint: 30, textSize: textSize), ride.fraction(at: time), ride.delay(at: time))
-            _ = (ride.needsFollowing(at: time), ride.feedInterval(at: time), ride.mayMissChange)
-            for alert in alerts.update(ride, realtime: realtime, places: places, position: position?.coordinate, at: time).add { _ = (alert.id, ride.option.legs[alert.leg]) }
+            _ = (ride.option.legs.indices.map(ride.walkMinutes), ride.needsFollowing(at: time), ride.feedInterval(at: time), ride.mayMissChange)
+            for alert in alerts.update(ride, realtime: realtime, places: places, position: position?.coordinate, lastCall: 2, at: time).add { _ = (alert.id, ride.option.legs[alert.leg]) }
             if let timeline = FollowedTimeline(from: time, following: Following(ride: ride, presence: .aboard), realtime: realtime, places: places) { precondition(!timeline.dates.isEmpty) }
         }
         var moved = ride

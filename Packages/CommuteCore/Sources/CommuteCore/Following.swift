@@ -4,9 +4,12 @@ import Foundation
 public struct Following: Sendable, Hashable, Codable {
     public let ride: Ride
     public let presence: Boarding.Presence?
+    /// You're on your way to the first Train. Optional because copies saved before it lack it.
+    private let isOnTheWay: Bool?
+    public var hasSetOff: Bool { isOnTheWay ?? false }
 
-    public init(ride: Ride, presence: Boarding.Presence?) {
-        (self.ride, self.presence) = (ride, presence)
+    public init(ride: Ride, presence: Boarding.Presence?, hasSetOff: Bool = false) {
+        (self.ride, self.presence, isOnTheWay) = (ride, presence, hasSetOff)
     }
 }
 

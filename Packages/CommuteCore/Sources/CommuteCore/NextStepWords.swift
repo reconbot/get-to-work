@@ -2,7 +2,7 @@ import Foundation
 
 /// A Ride's next step in words, for every screen that shows a Ride: the iPhone, the Watch and the widget.
 public struct NextStepWords: Sendable, Hashable {
-    /// What the number is: "To Grand Central", "Leave home in".
+    /// What the number is: "To Grand Central", "Must leave home in".
     public let title: String
     /// Minutes, a time of day when a count would be long, or a cross when there's nothing to wait for.
     public let big: String
@@ -28,13 +28,14 @@ public struct NextStepWords: Sendable, Hashable {
         public let detail: String
     }
 
-    public init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
+    /// `hasSetOff` once you're out of the door, so there's no more to say about leaving.
+    public init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, hasSetOff: Bool = false, at now: Date) {
         let plan = Plan(ride, realtime: realtime, places: places)
-        let step = NextStep(ride, plan: plan, at: now), outlook = Outlook(ride.option, realtime: realtime)
+        let step = NextStep(ride, plan: plan, hasSetOff: hasSetOff, at: now), outlook = Outlook(ride.option, realtime: realtime)
         let legs = ride.option.legs, isElsewhere = presence == .elsewhere
         let minutes = step.date.minutes(from: now), countdown = step.date.countdown(from: now)
         let count: Int? = (1..<100).contains(minutes) ? minutes : nil
-        /// "Leave home in 5 min", "Leave home at 7:51", or "Leave home" and "Now".
+        /// "Train leaves in 5 min", "Train leaves at 7:51", or "Train leaves" and "Now".
         func lead(_ words: String) -> String { minutes < 1 ? words : "\(words) \(count == nil ? "at" : "in")" }
         var number = count.map { ("\($0)", "min") } ?? (minutes < 1 ? "Now" : step.date.time, "")
         let last = legs[legs.count - 1].destination.name
@@ -65,10 +66,22 @@ public struct NextStepWords: Sendable, Hashable {
             times = []
             sentence = detail
         case .leave(let start):
-            title = lead(start.leaving)
-            detail = "By \(step.date.time) for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
-            times = [Time(name: start.leaving, date: step.date, detail: countdown), endTime]
-            sentence = "\(start.leaving) by \(step.date.clock), \(countdown)"
+            // The count is to the Last call, and the words say when to leave with your Minutes to spare.
+            let leaveBy = plan.leaveBy ?? step.date, isTime = leaveBy.minute <= now.minute
+            let rest = "for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
+            if minutes < 1 {
+                title = "\(start.leaving) now"
+                detail = "Last call \(rest)"
+            } else if count != nil {
+                title = "Must \(start.leaving.lowercasedFirst) in"
+                detail = "\(isTime ? "Leave now" : "Leave at \(leaveBy.time)") \(rest)"
+            } else {
+                title = "\(start.leaving) at"
+                number = (leaveBy.time, "")
+                detail = "Last call \(step.date.time) \(rest)"
+            }
+            times = [Time(name: start.leaving, date: leaveBy, detail: minutes < 1 ? "Last call" : "Must leave \(countdown)"), endTime]
+            sentence = "\(start.leaving) \(isTime ? "now" : "at \(leaveBy.clock)"), by \(step.date.clock) at the latest"
         case .board(let leg):
             let origin = legs[leg].origin.name, track = outlook.trackWords(leg: leg)
             title = lead(leg > 0 ? "Next train" : legs[leg].isBus ? "Bus leaves" : "Train leaves")
@@ -127,6 +140,10 @@ public struct NextStepWords: Sendable, Hashable {
         (big, unit) = number
         self.warning = warning
     }
+}
+
+private extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }
 
 private extension Ride {

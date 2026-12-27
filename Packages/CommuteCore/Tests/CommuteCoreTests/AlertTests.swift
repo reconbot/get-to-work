@@ -117,6 +117,56 @@ import Testing
         #expect(update(&plan, toWork, at: early + 60) == .init())
     }
 
+    // MARK: The last call
+
+    private func updateLastCall(_ plan: inout AlertPlan, _ realtime: Realtime? = nil, minutes: Int = 2, position: Coordinate? = nil, at now: Date) -> AlertPlan.Changes {
+        plan.update(ride(toWork, realtime), realtime: realtime, places: places, position: position, lastCall: minutes, at: now)
+    }
+
+    /// Leave at 6:38, or at 6:41 with nothing to spare.
+    @Test func warnsYouBeforeTheLastMomentToLeave() {
+        var plan = AlertPlan()
+        let changes = updateLastCall(&plan, at: early)
+        #expect(changes.add.map(\.id) == ["leave", "last-call", "stop-0"] && changes.add[1].at == at("2026-12-23 06:39"))
+        #expect(changes.add[1].kind == .lastCall(from: "home"))
+        // Also when you chose the Train too late for the first.
+        var late = AlertPlan()
+        #expect(updateLastCall(&late, at: at("2026-12-23 06:38") + 30).add.map(\.id) == ["last-call", "stop-0"])
+    }
+
+    @Test func leavingWithdrawsTheLastCallBeforeYouAreFar() {
+        var plan = AlertPlan()
+        _ = updateLastCall(&plan, position: places.home?.coordinate, at: early)
+        let door = places.home!.coordinate, corner = Coordinate(latitude: door.latitude - 0.0013, longitude: door.longitude)
+        #expect(updateLastCall(&plan, position: corner, at: at("2026-12-23 06:38") + 10).remove == ["last-call"])
+    }
+
+    @Test func aLastCallThatIsNoLaterThanLeavingIsLeftOut() {
+        for minutes in [0, 3, 10] {
+            var plan = AlertPlan()
+            #expect(updateLastCall(&plan, minutes: minutes, at: early).add.map(\.id) == ["leave", "stop-0"])
+        }
+    }
+
+    @Test func theLastCallMovesWithADelayAndTheSetting() {
+        var plan = AlertPlan()
+        _ = updateLastCall(&plan, at: early)
+        #expect(updateLastCall(&plan, minutes: 1, at: early).add.map(\.at) == [at("2026-12-23 06:40")])
+        let late = updateLastCall(&plan, feed(toWork, delay: 300, track: "4"), minutes: 1, at: early)
+        #expect(late.add.first { $0.id == "last-call" }?.at == at("2026-12-23 06:45"))
+        #expect(updateLastCall(&plan, feed(toWork, delay: 300, track: "4"), minutes: 0, at: early).remove == ["last-call"])
+        #expect(updateLastCall(&plan, feed(toWork, isCanceled: true), at: early).add.map(\.id) == ["leave"])
+    }
+
+    @Test func theWatchIsToldOnlyOfALastCallStillToCome() {
+        var plan = AlertPlan()
+        _ = updateLastCall(&plan, at: early)
+        let time = at("2026-12-23 06:39")
+        #expect(plan.lastCall(after: early)?.at == time && plan.lastCall(after: time) == nil)
+        let call = WristCall(at: time, title: "", body: "")
+        #expect(call.wait(from: time - 90) == 90 && call.wait(from: time) == nil && call.wait(from: .distantPast) == nil)
+    }
+
     // MARK: Withdrawn
 
     @Test func onYourWayNeedsNoLeaveNow() {

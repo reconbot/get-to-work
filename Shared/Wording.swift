@@ -25,7 +25,7 @@ extension Commute {
     }
 
     func nextStep(_ ride: Ride) -> NextStepWords {
-        NextStepWords(ride, realtime: realtime, places: places, presence: presence(on: ride), at: now)
+        NextStepWords(ride, realtime: realtime, places: places, presence: presence(on: ride), hasSetOff: hasSetOff(on: ride), at: now)
     }
 
     private var freshness: Freshness { Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now) }
@@ -124,7 +124,11 @@ extension JourneyAlert {
         case .leave(_, isCanceled: true):
             return ("Your train is canceled", "The \(name) isn't running. Open the app for the next one.")
         case .leave(let start, isCanceled: false):
-            return (start.map { "Leave \($0) now" } ?? "Leave now", "Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).")
+            return (start.map { "Leave \($0) now" } ?? "Leave now", ["Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).",
+                Plan(ride, realtime: realtime, places: places).lastCall.map { "Leave by \($0.clock) at the latest." }].compactMap(\.self).joined(separator: " "))
+        case .lastCall(let start):
+            let plan = Plan(ride, realtime: realtime, places: places)
+            return Self.lastCall(from: start, until: plan.lastCall ?? at, departure: plan.departure, station: train.origin.name)
         case .track(let track, let isChange):
             return (isChange ? "Track changed to \(track)" : "Track \(track)", "For the \(name).")
         case .nextStop:
@@ -142,9 +146,24 @@ extension JourneyAlert {
     }
 }
 
+private extension JourneyAlert {
+    static func lastCall(from start: String?, until lastCall: Date, departure: Date, station: String) -> (title: String, body: String) {
+        ("Last call to leave\(start.map { " \($0)" } ?? "")", "After \(lastCall.clock) you'd miss the \(departure.clock) from \(station).")
+    }
+}
+
+extension NextTrains {
+    /// How long until the Last call, for a Train you'd catch only by leaving now.
+    static func left(_ minutes: Int) -> String { minutes < 1 ? "Last call" : "\(minutes) min left" }
+}
+
 extension Notice {
     var words: (title: String, body: String) {
         let option = journey.option, train = option.legs[0]
+        if isLastCall, let lastCall = journey.lastCall {
+            let start: String? = if case .address(let place) = journey.start { place.shortName } else { nil }
+            return JourneyAlert.lastCall(from: start, until: lastCall, departure: train.departure, station: train.origin.name)
+        }
         let there = switch journey.destination {
         case .station: "at \(option.legs[option.legs.count - 1].destination.name)"
         case .address(let place): place.shortName == "home" ? "home" : "at \(place.shortName ?? place.name ?? place.address)"

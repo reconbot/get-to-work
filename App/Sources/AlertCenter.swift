@@ -17,16 +17,17 @@ final class AlertCenter: NSObject {
     private var notices: [Notice] = []
     private var settings = ReminderSettings()
     private var wantsReminders = false
+    private var isTimeSensitive = true
 
     override init() {
         plan = UserDefaults.standard.data(forKey: Self.planKey).flatMap { try? SavedJSON.read(AlertPlan.self, from: $0) } ?? AlertPlan()
         super.init()
     }
 
-    func update(_ ride: Ride?, switched: Switch?, realtime: Realtime?, places: Places, position: Coordinate?) {
-        (self.ride, self.realtime, self.places) = (ride, realtime, places)
+    func update(_ ride: Ride?, switched: Switch?, realtime: Realtime?, places: Places, position: Coordinate?, settings: ReminderSettings) {
+        (self.ride, self.realtime, self.places, isTimeSensitive) = (ride, realtime, places, settings.isTimeSensitive)
         let old = plan
-        let changes = plan.update(ride, switched: switched, realtime: realtime, places: places, position: position, at: .now)
+        let changes = plan.update(ride, switched: switched, realtime: realtime, places: places, position: position, lastCall: settings.lastCallMinutes, at: .now)
         guard plan != old else { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(plan), forKey: Self.planKey)
         if !changes.remove.isEmpty {
@@ -34,6 +35,16 @@ final class AlertCenter: NSObject {
             Debug.note("alert", "withdrew \(changes.remove.joined(separator: ", "))")
         }
         changes.add.forEach(schedule)
+    }
+
+    /// For the Watch to send too. The Ride's comes first, as your Routine leaves the time of a Ride alone.
+    var wristCall: WristCall? {
+        if let ride {
+            guard let alert = plan.lastCall(after: .now), ride.option.legs.indices.contains(alert.leg) else { return nil }
+            let words = alert.words(for: ride, realtime: realtime, places: places)
+            return WristCall(at: alert.at, title: words.title, body: words.body)
+        }
+        return notices.first { $0.isLastCall && $0.at > .now }.map { WristCall(at: $0.at, title: $0.words.title, body: $0.words.body) }
     }
 
     /// Asks once, and hands over what iOS refused before you allowed it. False when alerts are off.
@@ -94,6 +105,8 @@ final class AlertCenter: NSObject {
         let content = UNMutableNotificationContent()
         (content.title, content.body) = alert.words(for: ride, realtime: realtime, places: places)
         content.sound = .default
+        // The one you can't miss, so it comes through a Focus like the reminders do.
+        if case .lastCall = alert.kind, isTimeSensitive { content.interruptionLevel = .timeSensitive }
         let wait = alert.at.timeIntervalSinceNow
         let trigger = wait > 1 ? UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false) : nil
         // The completion runs off the main thread.

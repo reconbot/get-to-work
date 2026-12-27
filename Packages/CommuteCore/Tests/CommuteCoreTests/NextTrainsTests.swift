@@ -92,18 +92,18 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
     }
 
     /// The 5:38 is a 9 minute walk and 3 to spare away.
-    @Test(arguments: [("17:15", 11), ("17:25", 1), ("17:26", 0)])
-    func countsToWhenYouHaveToLeave(time: String, minutes: Int) throws {
+    @Test(arguments: [("17:15", 14), ("17:25", 4), ("17:26", 3)])
+    func countsToTheLastCall(time: String, minutes: Int) throws {
         let countdown = try #require(countdown(at: time))
         #expect(countdown.goal == .leaving && countdown.entry.train == "17:38")
-        #expect(countdown.minutes == minutes && countdown.date == at(day + "17:26"))
+        #expect(countdown.minutes == minutes && countdown.date == at(day + "17:29"))
         #expect(countdown.later.map(\.train) == ["17:40", "17:57", "17:58"])
     }
 
     @Test func onceTheLeaveByTimeHasGoneItSaysWhatIsLeft() throws {
         let countdown = try #require(countdown(at: "17:27"))
-        #expect(countdown.goal == .goingNow(minutesLeft: 2) && countdown.entry.train == "17:38")
-        #expect(countdown.minutes == 0 && countdown.later.map(\.train) == ["17:40", "17:57", "17:58"])
+        #expect(countdown.goal == .goingNow && countdown.entry.train == "17:38")
+        #expect(countdown.minutes == 2 && countdown.later.map(\.train) == ["17:40", "17:57", "17:58"])
     }
 
     @Test func movesOnWhenTheTrainIsOutOfReach() {
@@ -116,14 +116,14 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
         #expect(countdown.goal == .train && countdown.minutes == 11 && countdown.date == at(day + "17:38"))
     }
 
-    @Test(arguments: [("16:26", nil), ("16:27", 59)])
+    @Test(arguments: [("16:29", nil), ("16:30", 59)])
     func anHourAheadItGivesTheTime(time: String, minutes: Int?) {
         #expect(countdown(at: time)?.minutes == minutes)
     }
 
     /// The 5:57 is to be left for by 5:45, or 5:48 with nothing to spare.
-    @Test(arguments: [("17:15", Countdown.Goal.leaving, 30), ("17:45", .leaving, 0), ("17:46", .goingNow(minutesLeft: 2), 0),
-                      ("17:48", .goingNow(minutesLeft: 0), 0), ("17:49", .train, 8)])
+    @Test(arguments: [("17:15", Countdown.Goal.leaving, 33), ("17:45", .leaving, 3), ("17:46", .goingNow, 2),
+                      ("17:48", .goingNow, 0), ("17:49", .train, 8)])
     func countsToAnyTrainYouSelect(time: String, goal: Countdown.Goal, minutes: Int) {
         let countdown = Countdown(to: mockups[2], places: places, at: at(day + time))
         #expect(countdown.goal == goal && countdown.minutes == minutes && countdown.entry.train == "17:57")

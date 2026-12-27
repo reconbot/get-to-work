@@ -52,8 +52,8 @@ extension CommuteState {
             if outlook.isCanceled { return (.canceled, 0) }
             let plan = Plan(ride, realtime: realtime, places: places)
             // One you chose too late to walk to is one you know better about.
-            guard isStill(near: legs[0].origin, orAt: plan.start?.place, at: time), let leaveBy = plan.leaveBy,
-                  leaveBy.addingTimeInterval(Double(places.minutesToSpare) * 60) >= chosenAt,
+            guard isStill(near: legs[0].origin, orAt: plan.start?.place, at: time), let lastCall = plan.lastCall,
+                  lastCall >= chosenAt,
                   outlook.isOutOfReach(from: position(at: time), places: places, at: now) else { return nil }
             return (.missed, 0)
         case .changing(_, let leg):
