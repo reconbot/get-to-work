@@ -10,7 +10,16 @@ struct WidgetGallery: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            if page == 5 {
+            if page == 6 {
+                live(at: -40, .light)
+                live(at: -40, isStale: true, .dark)
+                live(at: 12, late: 4, .light)
+                live(at: -40, isCanceled: true, .dark)
+                HStack(spacing: 16) {
+                    watch(at: -40)
+                    watch(at: 12, late: 4)
+                }
+            } else if page == 5 {
                 asking(.light, isWide: true)
                 asking(.dark, isWide: true)
                 HStack(spacing: 22) {
@@ -89,12 +98,33 @@ struct WidgetGallery: View {
         }
     }
 
+    private func live(at minutes: Double, late: Double = 0, isStale: Bool = false, isCanceled: Bool = false, _ palette: Palette) -> some View {
+        let (card, now) = card(at: minutes, late: late, isCanceled: isCanceled)
+        return JourneyLockScreen(card: card, isStale: isStale, palette: palette, shownAt: now).frame(width: 370).frame(maxHeight: 160).background(palette.ground).clipShape(.rect(cornerRadius: 24))
+    }
+
+    /// On the smallest Watch.
+    private func watch(at minutes: Double, late: Double = 0) -> some View {
+        let (card, now) = card(at: minutes, late: late)
+        return JourneyWatchCard(card: card, isStale: false, shownAt: now).frame(width: 152, height: 69.5).clipShape(.rect(cornerRadius: 16))
+    }
+
+    private func card(at minutes: Double, late: Double = 0, isCanceled: Bool = false) -> (JourneyCard, Date) {
+        let (ride, realtime, now) = demoRide(at: minutes, late: late, isCanceled: isCanceled)
+        return (JourneyCard(ride, realtime: realtime, places: Demo.places(in: schedule), presence: minutes < 0 ? nil : .aboard, hasSetOff: false, at: now), now)
+    }
+
     private func small(_ board: RideBoard, _ palette: Palette) -> some View {
         SmallRideMap(board: board, palette: palette).frame(width: 158, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
     }
 
     /// The demo's Ride, some minutes after it leaves.
     private func ride(at minutes: Double, late: Double = 0, presence: Boarding.Presence? = .aboard, isCanceled: Bool = false) -> RideBoard {
+        let (ride, realtime, now) = demoRide(at: minutes, late: late, isCanceled: isCanceled)
+        return RideBoard(ride, realtime: realtime, places: Demo.places(in: schedule), presence: minutes < 0 ? nil : presence, at: now)
+    }
+
+    private func demoRide(at minutes: Double, late: Double, isCanceled: Bool) -> (Ride, Realtime, Date) {
         let option = Demo.riding.moment(in: schedule).2!.option
         var ride = Ride(option)
         let now = option.departure.addingTimeInterval(minutes * 60), leg = option.legs[0]
@@ -103,7 +133,7 @@ struct WidgetGallery: View {
             (Realtime.Key(train: leg.train, station: $0.station.id, scheduled: $0.departure), call)
         }))
         ride.update(from: realtime)
-        return RideBoard(ride, realtime: realtime, places: Demo.places(in: schedule), presence: minutes < 0 ? nil : presence, at: now)
+        return (ride, realtime, now)
     }
 
     private func small(_ board: Board, _ palette: Palette) -> some View {

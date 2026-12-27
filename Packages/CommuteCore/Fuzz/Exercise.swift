@@ -24,6 +24,12 @@ enum Exercise {
             _ = (journey.id, journey.isCovered(by: state.choice))
             for outlook in [Outlook(journey.option, realtime: realtime)] { show(outlook, places, at: now) }
         }
+        for started in [nil, state.routineJourneys.first] {
+            for live in state.liveJourneys(started: started, position: state.position(at: now), at: now) {
+                _ = (live.id, live.card.isNews(after: live.card), live.card.changesAt)
+                keep(live.card)
+            }
+        }
         keep(Expectations(state.routineJourneys, expected, at: now))
         keep(places.kept); keep(state.ride); keep(state.choice); keep(state.picks?.shared(places))
     }

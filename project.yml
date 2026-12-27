@@ -65,6 +65,7 @@ targets:
         # location is for RideFollower. fetch is for ScheduleRefresh, which names the same task.
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [net.rbrtr.gettowork.schedule]
+        NSSupportsLiveActivities: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
@@ -135,6 +136,8 @@ targets:
         NSLocationWhenInUseUsageDescription: Picks your station and direction, finds your train from where you are, and works out how late your train is running. Your location stays on this device.
         ITSAppUsesNonExemptEncryption: false
         WKApplication: true
+        # A tap on the iPhone's Live Activity in the Smart Stack opens this app. An empty list means any of them.
+        WKSupportsLiveActivityLaunchAttributeTypes: []
         WKCompanionAppBundleIdentifier: net.rbrtr.gettowork
     settings:
       base:
