@@ -41,7 +41,7 @@ struct DestinationMap: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Where to?").font(.sign(14)).padding(.leading, 41)
+            Text("Where to?").font(.sign(14)).padding(.leading, 37)
             HStack(alignment: .top, spacing: 8) {
                 column(board.rows.prefix(Self.inARow), isOnLine: true)
                 if isWide, board.rows.count > Self.inARow { column(board.rows.dropFirst(Self.inARow).prefix(Self.inARow), isOnLine: false) }

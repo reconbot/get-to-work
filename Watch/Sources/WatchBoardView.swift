@@ -175,10 +175,10 @@ struct WatchBoardView: View {
         HStack(spacing: 4) {
             Button { picking = .destination } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    (Text(destinationName) + Text(" ") + Text(Image(systemName: "chevron.down")).font(.footnote))
+                    (Text(destinationName) + Text("\u{A0}") + Text(Image(systemName: "chevron.down")).font(.footnote))
                         .font(.system(.headline, weight: .bold))
                         .lineLimit(2)
-                    if let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
+                    if commute.trip != nil, let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)

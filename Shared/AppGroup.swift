@@ -51,13 +51,13 @@ enum AppGroup {
 
     /// What the widget offers when it asks where to.
     static var destinations: [ExpectedTrip] {
-        get { defaults.data(forKey: destinationsKey).flatMap { try? JSONDecoder().decode([ExpectedTrip].self, from: $0) } ?? ExpectedTrip.destinations(places ?? Places()) }
+        get { defaults.data(forKey: destinationsKey).flatMap { try? SavedJSON.read([ExpectedTrip].self, from: $0) } ?? ExpectedTrip.destinations(places ?? Places()) }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: destinationsKey) }
     }
 
     /// What you picked on the widget, unless you picked something else in the app since.
     static var widgetPick: Picks? {
-        get { defaults.data(forKey: pickKey).flatMap { try? JSONDecoder().decode(Picks.self, from: $0) } }
+        get { defaults.data(forKey: pickKey).flatMap { try? SavedJSON.read(Picks.self, from: $0) } }
         set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: pickKey) }
     }
 
