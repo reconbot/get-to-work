@@ -24,7 +24,7 @@ final class Commute {
     private(set) var nearby: Ride?
     private(set) var earlier: [Outlook] = []
     private(set) var upcoming: [Outlook] = []
-    private(set) var departures: [Departures] = []
+    private(set) var departures: [StationDepartures] = []
     /// Each Train has to say which Station it leaves from.
     private(set) var hasOtherStarts = false
     private(set) var selected: Option?
@@ -697,12 +697,6 @@ final class Commute {
         guard !isDemo, case .station(let id) = spot else { return }
         recentStations = Array(([id] + recentStations.filter { $0 != id }).prefix(3))
         UserDefaults.standard.set(recentStations, forKey: Self.recentKey)
-    }
-
-    /// Lists the Trains there from where you'd start, with this one large if it's among them.
-    func go(to station: Station, by option: Option) {
-        go(to: .station(station.id))
-        if let same = upcoming.first(where: { $0.option.legs[0].train == option.legs[0].train && $0.option.departure == option.departure }) { select(same.option) }
     }
 
     /// What the Trip on screen is to and from.

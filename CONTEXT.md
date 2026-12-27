@@ -87,8 +87,8 @@ The Option drawn large in the iPhone's list, with the minutes until you leave: t
 _Avoid_: Pinned, highlighted, chosen
 
 **Departures**:
-The next Trains from the Station you'd start from, by which way they go, while there's nowhere to go yet. Tapping one asks where you're getting off, which becomes the destination.
-_Avoid_: Local trains, nearby trains, timetable
+The next Trains at the Stations in Reach of where you'd start, by Station and which way they go, while there's nowhere to go yet. Tapping one asks where you're getting off, which becomes the destination.
+_Avoid_: Nearby, which is a Train you're on; timetable
 
 **Planning ahead**:
 Listing Options from a day and time you pick, rather than from now.

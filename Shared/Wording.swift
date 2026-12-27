@@ -34,7 +34,7 @@ extension Commute {
     var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
-    private var isPlannedOnly: Bool { plannedStart != nil && !(upcoming + departures.flatMap(\.outlooks)).contains(where: \.isLive) }
+    private var isPlannedOnly: Bool { plannedStart != nil && !(upcoming + departures.flatMap(\.ways).flatMap(\.outlooks)).contains(where: \.isLive) }
 
     /// Set while you're online and the live data is old, which a dead spot doesn't explain.
     var feedWarning: String? {

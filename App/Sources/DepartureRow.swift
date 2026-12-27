@@ -6,14 +6,14 @@ struct DepartureRow: View {
     let outlook: Outlook
     let plan: Plan
     let now: Date
-    let track: LineTrack
+    let above, below: LineTrack
     @Environment(\.palette) private var palette
 
     private var leg: Option.Leg { outlook.option.legs[0] }
     private var isLate: Bool { !outlook.isCanceled && outlook.minutesLate > 0 }
 
     var body: some View {
-        LineRow(mark: StopMark(kind: outlook.isCanceled ? .canceled : .minor), above: track, below: track) {
+        LineRow(mark: StopMark(kind: outlook.isCanceled ? .canceled : .minor), above: above, below: below) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(outlook.departure.time)
@@ -52,10 +52,29 @@ struct DepartureRow: View {
     }
 }
 
+/// A Station around you, and how far it is on foot.
+struct StationHeading: View {
+    let stop: StationDepartures
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let minutes = Int((stop.walk / 60).rounded(.up))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(stop.station.name).font(.helvetica(22, bold: true)).besideStop()
+            Text([stop.station.system.name, minutes > 0 ? "\(minutes) min walk" : nil].compactMap(\.self).joined(separator: ", "))
+                .font(.helvetica(15))
+                .foregroundStyle(palette.faint)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The Stations a Train still calls at, to choose where you're going.
 struct GettingOffPicker: View {
     let ride: Ride
-    let pick: (Station) -> Void
+    /// Given which of the Train's calls it is.
+    let pick: (Int) -> Void
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
@@ -70,7 +89,7 @@ struct GettingOffPicker: View {
                     ForEach(calls.indices, id: \.self) { index in
                         let isLast = index == calls.count - 1
                         Button {
-                            pick(calls[index].station)
+                            pick(index + 1)
                             dismiss()
                         } label: {
                             LineRow(mark: StopMark(kind: isLast ? .next : .minor), above: color, below: isLast ? .none : color) {
@@ -83,7 +102,7 @@ struct GettingOffPicker: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Goes there")
+                        .accessibilityHint("Shows the journey there")
                     }
                 }
                 .padding(.vertical, 8)
