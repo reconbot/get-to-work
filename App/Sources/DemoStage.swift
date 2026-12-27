@@ -42,6 +42,10 @@ struct DemoStage: View {
         // Long enough for the screen to appear and ask for what it needs.
         try? await Task.sleep(for: .milliseconds(500))
         await commute.finishSearching()
+        // HomeView follows a Train only after that, and a slow runner took the picture first.
+        if UserDefaults.standard.bool(forKey: "follow") {
+            for _ in 0..<200 where commute.ride == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        }
         try? number.write(to: .temporaryDirectory.appending(path: "stage-shown"), atomically: true, encoding: .utf8)
     }
 
