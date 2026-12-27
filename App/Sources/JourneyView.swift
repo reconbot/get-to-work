@@ -359,12 +359,12 @@ struct JourneyView: View {
 
     /// The way between two stops: tapping it fills the map with it, and tapping it again goes back to where you are.
     private func zooming(to stretch: Stretch, @ViewBuilder _ words: () -> some View) -> some View {
-        let isPicked = picked == stretch
+        let isPicked = picked == stretch, isShown = picked == nil && stretch == current
         return Button { picked = isPicked || stretch == current ? nil : stretch } label: {
             HStack {
                 words()
                 Spacer(minLength: 8)
-                Image(systemName: isPicked ? "minus.magnifyingglass" : "plus.magnifyingglass").accessibilityHidden(true)
+                Image(systemName: isPicked ? "minus.magnifyingglass" : "plus.magnifyingglass").opacity(isShown ? 0 : 1).accessibilityHidden(true)
             }
             .font(.helvetica(15, bold: isPicked))
             .foregroundStyle(isPicked ? palette.text : palette.faint)
@@ -372,7 +372,10 @@ struct JourneyView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint(isPicked ? "Zooms the map back" : "Zooms the map to this part")
+        // Without the fading that `disabled` brings: these are words to read as well.
+        .allowsHitTesting(!isShown)
+        .accessibilityRemoveTraits(isShown ? .isButton : [])
+        .accessibilityHint(isShown ? "" : isPicked ? "Zooms the map back" : "Zooms the map to this part")
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
