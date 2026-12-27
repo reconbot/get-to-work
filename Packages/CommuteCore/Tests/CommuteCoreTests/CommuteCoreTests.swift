@@ -35,10 +35,10 @@ import Testing
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var feeds = LiveFeeds()
         #expect(feeds.merged([.lirr]) == nil)
-        feeds.received(Realtime(asOf: now, calls: [:]), from: .lirr)
-        feeds.received(Realtime(asOf: now - 30, calls: [:]), from: .lirr)
+        feeds.received(Realtime(asOf: now, calls: [:]), from: .lirr, at: now)
+        feeds.received(Realtime(asOf: now - 30, calls: [:]), from: .lirr, at: now)
         #expect(feeds.merged([.lirr])?.asOf == now)
-        feeds.received(Realtime(asOf: now - 60, calls: [:]), from: .ace)
+        feeds.received(Realtime(asOf: now - 60, calls: [:]), from: .ace, at: now)
         #expect(feeds.merged([.lirr, .ace, .g])?.asOf == now - 60)
         #expect(feeds.has(.ace) && !feeds.has(.g))
     }

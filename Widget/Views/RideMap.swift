@@ -19,7 +19,7 @@ struct RideBoard {
     init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
         let plan = Plan(ride, realtime: realtime, places: places), delay = ride.delay(at: now)
         words = NextStepWords(ride, realtime: realtime, places: places, presence: presence, at: now)
-        let minutes = Int(((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
+        let minutes = Int(bounded: ((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
         title = words.warning ?? (minutes > 1 ? "\(minutes) min late" : "\(leg.name(at: leg.departure.time))")
         isWarning = words.warning != nil || minutes > 1
         freshness = Freshness(asOf: delay?.measuredAt, now: now).notice

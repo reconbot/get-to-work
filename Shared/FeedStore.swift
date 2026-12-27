@@ -38,7 +38,7 @@ struct FeedStore: Sendable {
     }
 
     private func realtime(_ feed: LiveFeed, in schedule: Schedule) async throws -> Realtime {
-        let (data, response) = try await URLSession.shared.data(for: feeds.realtime(feed))
+        let (data, response) = try await URLSession.shared.data(for: feeds.realtime(feed), atMost: 8_000_000)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let realtime = try Realtime(feed: data, from: feed, in: schedule)
         try? data.write(to: Self.file(feed), options: .atomic)
@@ -54,6 +54,20 @@ struct FeedStore: Sendable {
     static func isOnline(despite error: any Error) async -> Bool {
         guard (error as? URLError)?.code != .notConnectedToInternet else { return false }
         return (try? await URLSession.shared.data(for: NationalWeather.ping)) != nil
+    }
+}
+
+extension URLSession {
+    /// Gives up on a longer answer. `data(for:)` would take one of any length, and iOS ends an app that runs out of memory.
+    func data(for request: URLRequest, atMost limit: Int) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await self.bytes(for: request)
+        do {
+            guard response.expectedContentLength <= Int64(limit) else { throw TooLong() }
+            return (try await bytes.collected(atMost: limit), response)
+        } catch {
+            bytes.task.cancel()
+            throw error
+        }
     }
 }
 
@@ -109,7 +123,7 @@ extension FeedStore {
         if isFromThisBuild, let asked = defaults.object(forKey: Key.asked) as? Date, abs(asked.timeIntervalSinceNow) < 21_600 { return nil }
 
         guard let request = feeds.schedule(unless: Self.scheduleETag) else { return nil }
-        let (packed, response) = try await URLSession.shared.data(for: request)
+        let (packed, response) = try await URLSession.shared.data(for: request, atMost: 32_000_000)
         guard let response = response as? HTTPURLResponse else { return nil }
         // The Mirror renews this whenever it checks with the MTA, so a Mirror that stopped checking shows.
         let checked = response.value(forHTTPHeaderField: "Last-Modified").flatMap(Self.date)

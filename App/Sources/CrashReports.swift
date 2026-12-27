@@ -46,7 +46,7 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber, Sendable {
             let json = payload.jsonRepresentation()
             guard CrashReport.text(metricKit: json) != nil else { continue }
             // Two reports can end at once, and the same one can come twice.
-            let name = "\(Int(payload.timeStampEnd.timeIntervalSince1970))-\(json.count).json"
+            let name = "\(Int(bounded: payload.timeStampEnd.timeIntervalSince1970))-\(json.count).json"
             let file = Self.folder.appending(path: name)
             guard !FileManager.default.fileExists(atPath: file.path) else { continue }
             do {

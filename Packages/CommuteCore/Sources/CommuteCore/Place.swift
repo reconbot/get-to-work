@@ -9,8 +9,8 @@ public struct Walk: Sendable, Hashable, Codable {
     public let isMeasured: Bool
 
     public init(duration: TimeInterval, path: [Coordinate], isMeasured: Bool = true) {
-        self.duration = duration
-        self.path = path
+        self.duration = Self.possible.contains(duration) ? duration : Self.possible.upperBound
+        self.path = path.filter(\.isSound)
         self.isMeasured = isMeasured
     }
 
@@ -23,11 +23,20 @@ public struct Walk: Sendable, Hashable, Codable {
     /// Further than this, a Station isn't one to walk to unless you said so.
     static let longest: TimeInterval = 1_800
 
+    /// Any other, from Apple Maps or a saved copy, would make a Leave-by time that's no date.
+    private static let possible = 0.0...604_800
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(duration: try values.decode(TimeInterval.self, forKey: .duration), path: try values.decode([Coordinate].self, forKey: .path),
+                  isMeasured: try values.decode(Bool.self, forKey: .isMeasured))
+    }
+
     /// Nearer than this, in metres, you're at the Station.
     static let shortest = 100.0
 
     /// Rounded up, so it never promises a shorter walk.
-    public var minutes: Int { Int((duration / 60).rounded(.up)) }
+    public var minutes: Int { Int(bounded: (duration / 60).rounded(.up)) }
 }
 
 /// Somewhere you searched for or saved: an address, the Station you use for it, and the Walk between them.
@@ -106,10 +115,10 @@ public struct Places: Sendable, Hashable, Codable {
             (place.role, place.name) = (role, role.name)
             return .address(place)
         }
-        saved = try first + (values.decodeIfPresent([Spot].self, forKey: .saved) ?? [])
+        saved = try first + (values.decodeIfPresent(Readable<Spot>.self, forKey: .saved)?.items ?? [])
         stationNames = try values.decodeIfPresent([Station.ID: String].self, forKey: .stationNames) ?? [:]
         standIn = try values.decodeIfPresent(Station.ID.self, forKey: .standIn)
-        minutesToSpare = try values.decode(Int.self, forKey: .minutesToSpare)
+        minutesToSpare = min(max(try values.decode(Int.self, forKey: .minutesToSpare), 0), 60)
     }
 
     /// Without what's only for now.

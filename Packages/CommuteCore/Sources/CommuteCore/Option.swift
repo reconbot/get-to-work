@@ -5,13 +5,23 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
     /// The Trains to take, in order. Never empty.
     public let legs: [Leg]
 
-    public var id: String { legs.map { "\($0.train)@\(Int($0.departure.timeIntervalSince1970))" }.joined(separator: "+") }
+    public var id: String { legs.map { "\($0.train)@\(Int(bounded: $0.departure.timeIntervalSince1970))" }.joined(separator: "+") }
     public var departure: Date { legs[0].departure }
     public var arrival: Date { legs[legs.count - 1].arrival }
     /// The first leg on a railroad, or else the first of all. A missed subway costs minutes, and a missed Train
     /// often half an hour.
     public var mainLeg: Int { legs.firstIndex { $0.system != .subway } ?? 0 }
     public var duration: TimeInterval { arrival.timeIntervalSince(departure) }
+
+    init(legs: [Leg]) { self.legs = legs }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        legs = try values.decode([Leg].self, forKey: .legs)
+        guard !legs.isEmpty, legs.allSatisfy({ $0.calls.count > 1 && (0...86_400).contains($0.walk ?? 0) }) else {
+            throw DecodingError.unsound(decoder.codingPath, "An Option with no Trains, or one that goes nowhere")
+        }
+    }
 
     public struct Leg: Sendable, Hashable, Codable {
         /// The Train's number, as printed in the Schedule.

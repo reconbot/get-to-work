@@ -39,7 +39,7 @@ extension Date {
 
     /// Whole minutes from `now`, both as a clock shows them.
     public func minutes(from now: Date) -> Int {
-        Int((timeIntervalSince1970 / 60).rounded(.down) - (now.timeIntervalSince1970 / 60).rounded(.down))
+        Int(bounded: (timeIntervalSince1970 / 60).rounded(.down) - (now.timeIntervalSince1970 / 60).rounded(.down))
     }
 
     public func countdown(from now: Date) -> String {

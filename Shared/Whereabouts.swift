@@ -31,7 +31,8 @@ final class Whereabouts {
                     return nil
                 }
                 guard let fix = update.location, (0...100).contains(fix.horizontalAccuracy) else { continue }
-                return Coordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+                let position = Coordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+                if position.isSound { return position }
             }
         } catch {
             Debug.note("location", "no fix", error)
@@ -48,10 +49,12 @@ final class Whereabouts {
                 // They come about every second.
                 if lastNoted.timeIntervalSinceNow < -60 {
                     lastNoted = .now
-                    Debug.note("location", update.location.map { "fix good to \(Int($0.horizontalAccuracy)) m" } ?? "no fix, permission: \(Self.permission)")
+                    Debug.note("location", update.location.map { "fix good to \(Int(bounded: $0.horizontalAccuracy)) m" } ?? "no fix, permission: \(Self.permission)")
                 }
                 guard let fix = update.location, (0...1_000).contains(fix.horizontalAccuracy) else { continue }
-                commute.located(at: Fix(fix), isFirst: isFirst)
+                let position = Fix(fix)
+                guard position.coordinate.isSound else { continue }
+                commute.located(at: position, isFirst: isFirst)
                 isFirst = false
             }
         } catch {

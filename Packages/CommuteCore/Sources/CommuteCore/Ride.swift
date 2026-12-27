@@ -36,6 +36,16 @@ public struct Ride: Sendable, Hashable, Codable {
         delays = option.legs.map { _ in nil }
     }
 
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        option = try values.decode(Option.self, forKey: .option)
+        delays = try values.decode([Delay?].self, forKey: .delays)
+        hasReachedEnd = try values.decodeIfPresent(Bool.self, forKey: .hasReachedEnd)
+        guard delays.count == option.legs.count, delays.allSatisfy({ Realtime.isDelay($0?.seconds ?? 0) }) else {
+            throw DecodingError.unsound(decoder.codingPath, "Delays that aren't this Option's")
+        }
+    }
+
     private func seconds(late leg: Int) -> TimeInterval { delays[leg]?.seconds ?? 0 }
 
     /// The delay `arrival` counts, or while on an earlier Train, that Train's.

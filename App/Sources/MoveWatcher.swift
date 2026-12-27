@@ -66,7 +66,7 @@ final class MoveWatcher: NSObject {
     private func received(_ location: CLLocation, isCloser: Bool) {
         guard isRunning else { return }
         let isGood = (0...Self.goodEnough).contains(location.horizontalAccuracy) && location.timestamp.timeIntervalSinceNow > -Self.recent
-        Debug.note("location", "moved, fix good to \(Int(location.horizontalAccuracy)) m")
+        Debug.note("location", "moved, fix good to \(Int(bounded: location.horizontalAccuracy)) m")
         if isGood { moved?(Fix(location)) } else if isCloser { moved?(nil) } else { closer.requestLocation() }
     }
 }

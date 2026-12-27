@@ -132,7 +132,7 @@ public struct NextStepWords: Sendable, Hashable {
 private extension Ride {
     func delayWords(at now: Date) -> String {
         guard let delay = delay(at: now) else { return "Scheduled time" }
-        let minutes = Int((delay.seconds / 60).rounded())
+        let minutes = Int(bounded: (delay.seconds / 60).rounded())
         let when = "\(delay.source == .position ? "by GPS at" : "as of") \(delay.measuredAt.clock)"
         return switch minutes {
         case ..<(-1): "About \(-minutes) min early, \(when)"

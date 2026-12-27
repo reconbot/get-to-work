@@ -105,7 +105,7 @@ extension NextTrains {
 
 extension Date {
     /// Counted as a clock shows it, so 5:28:59 is still 5:28.
-    var minute: Int { Int((timeIntervalSince1970 / 60).rounded(.down)) }
+    var minute: Int { Int(bounded: (timeIntervalSince1970 / 60).rounded(.down)) }
     var nextMinute: Date { Date(timeIntervalSince1970: Double(minute + 1) * 60) }
 }
 

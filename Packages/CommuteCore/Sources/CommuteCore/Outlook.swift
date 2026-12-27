@@ -61,7 +61,7 @@ public struct Outlook: Sendable, Hashable, Identifiable {
     /// Whole minutes late leaving. Negative when early.
     public var minutesLate: Int { minutesLate(leg: 0) }
 
-    public func minutesLate(leg: Int) -> Int { Int((legs[leg].departure.timeIntervalSince(option.legs[leg].departure) / 60).rounded()) }
+    public func minutesLate(leg: Int) -> Int { Int(bounded: (legs[leg].departure.timeIntervalSince(option.legs[leg].departure) / 60).rounded()) }
 
     /// A Train is due to leave before the one feeding it arrives.
     public var mayMissChange: Bool {
@@ -69,6 +69,6 @@ public struct Outlook: Sendable, Hashable, Identifiable {
     }
 
     public func hasLeft(at now: Date) -> Bool {
-        legs[0].hasDeparted || Int(departure.timeIntervalSince1970 / 60) < Int(now.timeIntervalSince1970 / 60)
+        legs[0].hasDeparted || Int(bounded: departure.timeIntervalSince1970 / 60) < Int(bounded: now.timeIntervalSince1970 / 60)
     }
 }

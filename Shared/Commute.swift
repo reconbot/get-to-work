@@ -201,7 +201,7 @@ final class Commute {
     }
 
     private static func saved<Value: Decodable>(_ type: Value.Type, _ key: String) -> Value? {
-        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
+        UserDefaults.standard.data(forKey: key).flatMap { try? SavedJSON.read(type, from: $0) }
     }
 
     /// The one way anything in `state` changes: shows the difference, and acts on it.

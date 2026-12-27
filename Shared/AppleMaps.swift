@@ -40,8 +40,9 @@ enum AppleMaps {
         try await withCheckedThrowingContinuation { continuation in
             MKLocalSearch(request: request).start { response, error in
                 guard let response else { return continuation.resume(throwing: error ?? URLError(.unknown)) }
-                continuation.resume(returning: response.mapItems.map { item in
-                    Address(name: item.name ?? name, detail: item.placemark.title ?? "", coordinate: Coordinate(item.placemark.coordinate))
+                continuation.resume(returning: response.mapItems.compactMap { item in
+                    let coordinate = Coordinate(item.placemark.coordinate)
+                    return coordinate.isSound ? Address(name: item.name ?? name, detail: item.placemark.title ?? "", coordinate: coordinate) : nil
                 })
             }
         }
