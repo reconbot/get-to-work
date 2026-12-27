@@ -32,12 +32,12 @@ jobs:
 
   apps:
     name: iPhone and Watch apps (macOS)
-    needs: core-linux
-    # Slow, so not on drafts, and only once the Linux job passes. Not on main either: the release
-    # workflow builds that for a device.
+    # Slow, so not on drafts. Not on main either: the release workflow builds that for a device.
     if: github.event_name != 'push' && !github.event.pull_request.draft
     runs-on: macos-latest
     timeout-minutes: 40
+    outputs:
+      screenshots: ${{ steps.screenshots.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: brew install xcodegen
@@ -63,15 +63,24 @@ jobs:
           for bundle in "$app" "$app"/PlugIns/GetToWorkWidget.appex "$app"/Watch/*.app; do
             plutil -lint "$bundle/PrivacyInfo.xcprivacy"
           done
-      # Two thirds of this job's time, so not on every push: when a pull request opens or leaves draft.
+      # Most of this job's time, so not on every push: when a pull request opens or leaves draft.
       # To take them again, make it a draft and then ready.
+      # A line in its description picks more than the key screens: `Screenshots: search* due-light`, or
+      # `all`, or `none`.
       - name: Screenshots
-        if: github.event.action != 'synchronize'
-        # Usually under 8, but a slow runner has taken 12 for the iPhone alone.
-        timeout-minutes: 25
-        run: scripts/screenshots.sh build/derived/Build/Products/Debug-iphonesimulator/GetToWork.app
+        id: screenshots
+        if: "github.event.action != 'synchronize' && !contains(github.event.pull_request.body, 'Screenshots: none')"
+        # All of them have taken 23.
+        timeout-minutes: 30
+        env:
+          BODY: "${{ github.event_name == 'workflow_dispatch' && 'Screenshots: all' || github.event.pull_request.body }}"
+        run: |
+          # Anyone can write a description, so only what a name or pattern needs gets through.
+          line=$(sed -n 's/^Screenshots: *//p' <<< "$BODY" | head -1 | tr -cd 'a-z0-9* -')
+          read -ra more <<< "$line"
+          scripts/screenshots.sh build/derived/Build/Products/Debug-iphonesimulator/GetToWork.app ${more[@]+"${more[@]}"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && github.event.action != 'synchronize' }}
+        if: ${{ !cancelled() && steps.screenshots.outcome != 'skipped' }}
         with:
           name: screenshots
           path: build/shots/
@@ -81,7 +90,7 @@ jobs:
     name: Screenshots on the pull request
     needs: apps
     # A fork's token can't write here.
-    if: github.event_name == 'pull_request' && github.event.action != 'synchronize' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && needs.apps.outputs.screenshots == 'success' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

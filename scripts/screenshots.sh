@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
-# Boots a simulator and photographs each `-demo` scenario (Shared/Demo.swift) into build/shots.
-# screenshots.sh <built iPhone app>
+# Boots a simulator and photographs `-demo` scenarios (Shared/Demo.swift) into build/shots: the key
+# screens, and any others named. screenshots.sh <built iPhone app> [name, 'journey*' or all]...
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=$1
+shift
+# All of them take 20 minutes on CI, so only these unless asked.
+wanted=(board-light board-dark journey-light journey-dark journey-map-light nearby-light subway-light
+  search-light settings-light widget widget-following watch-board watch-riding "$@")
 mkdir -p build/shots
+
+is_wanted() { # <name>
+  local pattern
+  for pattern in "${wanted[@]}"; do
+    # Unquoted, to match as a pattern.
+    # shellcheck disable=SC2053
+    if [[ $pattern == all || $1 == $pattern ]]; then return 0; fi
+  done
+  return 1
+}
 
 # The newest runtime's device whose name matches.
 pick() { # <platform> <name regex>
@@ -28,9 +42,11 @@ boot() { # <udid>
 shoot() { # <udid> <bundle id> <name> <launch arguments...>
   local udid=$1 id=$2 name=$3
   shift 3
+  is_wanted "$name" || return 0
   xcrun simctl launch --terminate-running-process "$udid" "$id" "$@" > /dev/null
   sleep "${settle:-5}"
   xcrun simctl io "$udid" screenshot "build/shots/$name.png" 2> /dev/null
+  echo "$name at ${SECONDS}s"
 }
 
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
@@ -124,3 +140,7 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-change -demo change
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-subway -demo subway
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES
+
+for pattern in "${wanted[@]}"; do
+  [ "$pattern" = all ] || compgen -G "build/shots/$pattern.png" > /dev/null || echo "::warning::No screenshot is named $pattern"
+done
