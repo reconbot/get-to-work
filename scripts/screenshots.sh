@@ -91,6 +91,7 @@ stage() { # <name> <launch arguments...>
 
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
 boot "$phone"
+echo "iPhone booted at ${SECONDS}s"
 xcrun simctl install "$phone" "$app"
 stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
 mkdir -p "$(dirname "$stage")"
@@ -168,6 +169,7 @@ sips -Z 1311 build/shots/*.png > /dev/null
 watch=$(pick watchOS '^Apple Watch Series')
 if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
 boot "$watch"
+echo "Watch booted at ${SECONDS}s"
 xcrun simctl install "$watch" "$app"/Watch/*.app
 echo "Watch ready at ${SECONDS}s"
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
