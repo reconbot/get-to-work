@@ -11,7 +11,7 @@ public enum Freshness: Sendable, Equatable {
     public init(asOf: Date?, now: Date) {
         guard let asOf else { self = .scheduledOnly; return }
         let age = now.timeIntervalSince(asOf)
-        self = age <= 60 ? .live : .aged(minutes: max(1, Int(age / 60)))
+        self = age <= 60 ? .live : .aged(minutes: max(1, Int(bounded: age / 60)))
     }
 
     /// Nil while it's live, which goes without saying.
@@ -59,6 +59,6 @@ public struct FeedCheck: Sendable, Equatable {
         guard time.timeIntervalSince(newest) > Self.limit else { return nil }
         // The app's clock ticks by the minute, so it can be behind the check.
         let age = max(now, time).timeIntervalSince(newest)
-        return StalledFeed(minutesOld: age <= Realtime.lifetime ? Int(age / 60) : nil)
+        return StalledFeed(minutesOld: age <= Realtime.lifetime ? Int(bounded: age / 60) : nil)
     }
 }

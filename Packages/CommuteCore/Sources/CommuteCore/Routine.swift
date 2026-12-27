@@ -75,9 +75,9 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
         spot = try values.decode(Spot.self, forKey: .spot)
         isOn = try values.decode(Bool.self, forKey: .isOn)
         repeats = try values.decodeIfPresent(Repeats.self, forKey: .repeats) ?? .weekly
-        days = try values.decode(Set<Int>.self, forKey: .days)
+        days = try values.decode(Set<Int>.self, forKey: .days).filter((1...7).contains)
         date = try values.decodeIfPresent(Date.self, forKey: .date) ?? .now
-        arriveBy = try values.decode(Int.self, forKey: .arriveBy)
+        arriveBy = min(max(try values.decode(Int.self, forKey: .arriveBy), 0), 1_439)
         onlyAt = try values.decodeIfPresent(Spot.self, forKey: .onlyAt)
         // 0.13 had room for one day.
         skipped = (try? values.decodeIfPresent(Set<Int>.self, forKey: .skipped)) ?? []
@@ -145,21 +145,21 @@ public struct Routine: Sendable, Hashable, Codable {
     private enum OldKeys: String, CodingKey { case visits, days, goesToWork, goesHome, atWorkBy, homeBy }
 
     public init(from decoder: any Decoder) throws {
-        if let reminders = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent([Reminder].self, forKey: .reminders) {
-            self.reminders = reminders
+        if let reminders = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(Readable<Reminder>.self, forKey: .reminders) {
+            self.reminders = reminders.items
             return
         }
         let old = try decoder.container(keyedBy: OldKeys.self)
         // 0.13's, where one that's off is one you never set.
-        if let visits = try old.decodeIfPresent([Reminder].self, forKey: .visits) {
-            reminders = visits.filter(\.isOn)
+        if let visits = try old.decodeIfPresent(Readable<Reminder>.self, forKey: .visits) {
+            reminders = visits.items.filter(\.isOn)
             return
         }
         // 0.12's: one set of days, for home and work.
-        let days = try old.decode(Set<Int>.self, forKey: .days)
+        let days = try old.decode(Set<Int>.self, forKey: .days).filter((1...7).contains)
         for (name, isOn, time) in [("work", OldKeys.goesToWork, OldKeys.atWorkBy), ("home", .goesHome, .homeBy)] where try old.decode(Bool.self, forKey: isOn) {
             var reminder = Reminder(to: .old(name))
-            (reminder.days, reminder.arriveBy) = (days, try old.decode(Int.self, forKey: time))
+            (reminder.days, reminder.arriveBy) = (days, min(max(try old.decode(Int.self, forKey: time), 0), 1_439))
             reminders.append(reminder)
         }
     }
@@ -298,6 +298,14 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
     public var isTimeSensitive = true
 
     public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        minutesBefore = min(max(try values.decode(Int.self, forKey: .minutesBefore), 0), 1_440)
+        repeats = try values.decode(Bool.self, forKey: .repeats)
+        hasSound = try values.decode(Bool.self, forKey: .hasSound)
+        isTimeSensitive = try values.decode(Bool.self, forKey: .isTimeSensitive)
+    }
 
     public static let choices = [0, 5, 10, 15, 30]
 

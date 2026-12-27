@@ -14,6 +14,16 @@ public struct Choice: Sendable, Hashable, Codable {
         madeAt = now
     }
 
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        ride = try values.decodeIfPresent(Ride.self, forKey: .ride)
+        madeAt = try values.decode(Date.self, forKey: .madeAt)
+        switched = try values.decodeIfPresent(Switch.self, forKey: .switched)
+        if let switched, ride?.option.legs.indices.contains(switched.leg) != true {
+            throw DecodingError.unsound(decoder.codingPath, "A switch to a Train that isn't in the Ride")
+        }
+    }
+
     /// WatchConnectivity hands over the same one at every launch, and an old one after a while apart.
     public func replaces(_ other: Choice?) -> Bool { madeAt > other?.madeAt ?? .distantPast }
 }

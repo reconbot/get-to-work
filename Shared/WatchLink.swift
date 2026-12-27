@@ -33,7 +33,7 @@ final class WatchLink: NSObject {
 
     private func read<Value: Decodable>(_ type: Value.Type, _ data: Data?) -> Value? {
         guard let data else { return nil }
-        do { return try JSONDecoder().decode(type, from: data) } catch {
+        do { return try SavedJSON.read(type, from: data) } catch {
             Debug.note("link", "can't read the \(type) the \(Self.otherDevice) sent", error)
             return nil
         }

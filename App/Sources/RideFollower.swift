@@ -12,7 +12,7 @@ final class RideFollower: NSObject {
     private let manager = CLLocationManager()
     /// Set while following, and let go with it, so nothing that may run in the background is left.
     private var updates: CLLocationManager?
-    private var mark = UserDefaults.standard.data(forKey: RideFollower.markKey).flatMap { try? JSONDecoder().decode(LocationMark.self, from: $0) } ?? LocationMark() {
+    private var mark = UserDefaults.standard.data(forKey: RideFollower.markKey).flatMap { try? SavedJSON.read(LocationMark.self, from: $0) } ?? LocationMark() {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(mark), forKey: Self.markKey) }
     }
     private static let markKey = "locationMark"
@@ -130,7 +130,7 @@ final class RideFollower: NSObject {
             let slept = Date.now
             try? await Task.sleep(for: .seconds(30))
             let gap = Date.now.timeIntervalSince(slept)
-            if gap > 90 { Debug.note("follow", "iOS paused the app for \(Int(gap / 60)) min") }
+            if gap > 90 { Debug.note("follow", "iOS paused the app for \(Int(bounded: gap / 60)) min") }
         }
     }
 

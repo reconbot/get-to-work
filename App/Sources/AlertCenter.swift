@@ -19,7 +19,7 @@ final class AlertCenter: NSObject {
     private var wantsReminders = false
 
     override init() {
-        plan = UserDefaults.standard.data(forKey: Self.planKey).flatMap { try? JSONDecoder().decode(AlertPlan.self, from: $0) } ?? AlertPlan()
+        plan = UserDefaults.standard.data(forKey: Self.planKey).flatMap { try? SavedJSON.read(AlertPlan.self, from: $0) } ?? AlertPlan()
         super.init()
     }
 
@@ -89,7 +89,8 @@ final class AlertCenter: NSObject {
     }
 
     private func schedule(_ alert: JourneyAlert) {
-        guard let ride else { return }
+        // A saved plan can be from before the Ride changed.
+        guard let ride, ride.option.legs.indices.contains(alert.leg) else { return }
         let content = UNMutableNotificationContent()
         (content.title, content.body) = alert.words(for: ride, realtime: realtime, places: places)
         content.sound = .default

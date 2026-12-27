@@ -353,7 +353,7 @@ struct JourneyView: View {
     /// The MTA gives times to walk between its Stations, or it's a guess.
     private func change(to index: Int) -> some View {
         let leg = ride.option.legs[index]
-        return walk("About \(Int(((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)", .change(to: index))
+        return walk("About \(Int(bounded: ((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)", .change(to: index))
     }
 
     private func walk(_ walk: Walk, to destination: String, _ stretch: Stretch) -> some View { self.walk("\(walk.line) to \(destination)", stretch) }

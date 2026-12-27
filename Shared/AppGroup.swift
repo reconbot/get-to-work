@@ -32,7 +32,7 @@ enum AppGroup {
         get {
             // The app's own is where they were before there was a widget.
             (defaults.data(forKey: placesKey) ?? UserDefaults.standard.data(forKey: placesKey))
-                .flatMap { try? JSONDecoder().decode(Places.self, from: $0) }
+                .flatMap { try? SavedJSON.read(Places.self, from: $0) }
         }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: placesKey) }
     }
@@ -41,7 +41,7 @@ enum AppGroup {
     static var expectedTrips: [ExpectedTrip] {
         get {
             guard let at = defaults.object(forKey: expectedAtKey) as? Date, at.timeIntervalSinceNow > -ExpectedTrip.length else { return [] }
-            return defaults.data(forKey: expectedKey).flatMap { try? JSONDecoder().decode([ExpectedTrip].self, from: $0) } ?? []
+            return defaults.data(forKey: expectedKey).flatMap { try? SavedJSON.read([ExpectedTrip].self, from: $0) } ?? []
         }
         set {
             defaults.set(try? JSONEncoder().encode(newValue), forKey: expectedKey)
@@ -74,7 +74,7 @@ enum AppGroup {
     }
 
     static var following: Following? {
-        get { defaults.data(forKey: followingKey).flatMap { try? JSONDecoder().decode(Following.self, from: $0) } }
+        get { defaults.data(forKey: followingKey).flatMap { try? SavedJSON.read(Following.self, from: $0) } }
         set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: followingKey) }
     }
 }
