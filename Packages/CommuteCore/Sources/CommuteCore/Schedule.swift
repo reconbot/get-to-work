@@ -178,7 +178,11 @@ extension Schedule {
         self.trains = trains
         self.patterns = patterns
         self.heldConnections = heldConnections
-        self.changes = changes
+        // Here, so that a packed file made before this rule gets it too.
+        self.changes = changes.map { change in
+            guard stations[Int(change.from)].system != stations[Int(change.to)].system else { return change }
+            return Change(from: change.from, to: change.to, seconds: max(change.seconds, Self.changeBetweenSystems))
+        }
         self.aliases = aliases
         days = first...last
         var services: [Int: Set<UInt16>] = [:]

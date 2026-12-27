@@ -34,7 +34,7 @@ extension Commute {
     var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
-    private var isPlannedOnly: Bool { plannedStart != nil && !upcoming.contains(where: \.isLive) }
+    private var isPlannedOnly: Bool { plannedStart != nil && !(upcoming + departures.flatMap(\.ways).flatMap(\.outlooks)).contains(where: \.isLive) }
 
     /// Set while you're online and the live data is old, which a dead spot doesn't explain.
     var feedWarning: String? {
@@ -229,6 +229,11 @@ extension Station {
         guard system == .subway, let lines = lines[id] else { return system.name }
         return "\(system.name): \(lines.joined(separator: ", "))"
     }
+}
+
+extension Departures {
+    /// "To Grand Central", or "To Southeast, Wassaic and more".
+    var title: String { "To \(headsigns.prefix(2).joined(separator: ", "))\(headsigns.count > 2 ? " and more" : "")" }
 }
 
 extension Plan.End {

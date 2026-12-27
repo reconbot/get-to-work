@@ -23,7 +23,7 @@ From home's Station to work's, or its reverse. Until you set them, work is Grand
 _Avoid_: Default trip, default commute
 
 **Last guess**:
-Where the app takes you to be going when you've picked nothing and no Reminder is near: home from work or anywhere else, and to work from home between 4 and 10 AM. At home later in the day there's none, and the app asks. When it can't tell where you are, it's work between 4 and 10 AM and home the rest of the day.
+Where the app takes you to be going when you've picked nothing and no Reminder is near: home from work or anywhere else, and to work from home between 4 and 10 AM. At home later in the day there's none, and the app asks, with the Departures below. When it can't tell where you are, it's work between 4 and 10 AM and home the rest of the day.
 _Avoid_: Default destination
 
 **Expected Trip**:
@@ -85,6 +85,10 @@ _Avoid_: Detected train, suggestion
 **Selected**:
 The Option drawn large in the iPhone's list, with the minutes until you leave: the next Train until you tap another. Selecting follows nothing.
 _Avoid_: Pinned, highlighted, chosen
+
+**Departures**:
+The next Trains at the Stations in Reach of where you'd start, by Station and which way they go, while there's nowhere to go yet. Tapping one asks where you're getting off, which becomes the destination.
+_Avoid_: Nearby, which is a Train you're on; timetable
 
 **Planning ahead**:
 Listing Options from a day and time you pick, rather than from now.

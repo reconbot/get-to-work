@@ -63,7 +63,7 @@ private extension DateFormatter {
         let option = try #require(options.first)
         #expect(options.count == 1 && option.legs.map(\.line) == ["Harlem", "4"])
         #expect(option.legs[0].destination.id == "1" && option.legs[0].arrival == at("2026-12-23 07:25"))
-        // The walk down to the 4 takes four and a half minutes, so not the 7:29.
+        // The walk down to the 4 counts as five minutes, so not the 7:29.
         #expect(option.legs[1].origin.id == "subway:631" && option.legs[1].departure == at("2026-12-23 07:33"))
         #expect(option.arrival == at("2026-12-23 07:44").addingTimeInterval(30))
     }
@@ -71,8 +71,8 @@ private extension DateFormatter {
     @Test func beingLateCountsTheWalkToTheNextTrain() throws {
         let merged = try Schedule(merging: [schedule, SystemTests().subway])
         let option = try #require(merged.options(for: Trip(from: "74", to: "subway:418"), leaving: at("2026-12-23 06:00")...at("2026-12-23 09:00")).first)
-        #expect((270...275).contains(option.legs[1].walk ?? 0) && option.legs[0].walk == nil)
-        // It gets in at 7:25, and the 4 leaves at 7:33: 5 minutes late leaves 3 for a walk of four and a half.
+        #expect(option.legs[1].walk == 300 && option.legs[0].walk == nil)
+        // It gets in at 7:25, and the 4 leaves at 7:33: 5 minutes late leaves 3 for a walk of five.
         let last = try #require(option.legs[0].calls.last)
         for (late, isMissed) in [(3.0, false), (5.0, true)] {
             let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60)

@@ -24,6 +24,7 @@ final class Commute {
     private(set) var nearby: Ride?
     private(set) var earlier: [Outlook] = []
     private(set) var upcoming: [Outlook] = []
+    private(set) var departures: [StationDepartures] = []
     /// Each Train has to say which Station it leaves from.
     private(set) var hasOtherStarts = false
     private(set) var selected: Option?
@@ -258,6 +259,7 @@ final class Commute {
         set(\.nearby, state.nearby)
         set(\.earlier, state.earlier)
         set(\.upcoming, state.upcoming)
+        set(\.departures, state.departures)
         set(\.hasOtherStarts, state.hasOtherStarts)
         set(\.selected, state.selected)
         set(\.plannedStart, state.plannedStart)

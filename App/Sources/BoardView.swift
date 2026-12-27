@@ -10,6 +10,10 @@ struct BoardView: View {
     @State private var picking: TripEnd? = UserDefaults.standard.bool(forKey: "search") ? .destination : UserDefaults.standard.bool(forKey: "from") ? .origin : nil
     /// The Option on screen as a preview.
     @State private var viewing: Option?
+    /// The Train from the departures whose Stations you're choosing from.
+    @State private var boarding: Option?
+    /// That Train as far as the Station you chose, until the sheet has gone and its Journey can open.
+    @State private var boarded: Option?
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
@@ -38,6 +42,9 @@ struct BoardView: View {
         .sheet(item: $picking) { end in
             SpotPicker(commute: commute, isStart: end == .origin) { end == .origin ? commute.start(from: $0) : commute.go(to: $0) }
         }
+        .sheet(item: $boarding, onDismiss: showBoarded) { option in
+            GettingOffPicker(ride: commute.preview(option)) { boarded = option.gettingOff(at: $0) }
+        }
         .sheet(isPresented: $picksStart) {
             StartPicker(start: commute.plannedStart ?? commute.suggestedStart, range: commute.plannableTimes) { start in
                 list { commute.plan(from: start) }
@@ -65,6 +72,7 @@ struct BoardView: View {
                 if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: commute.places[.work].map(Spot.address)) }
             }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
+            if UserDefaults.standard.bool(forKey: "getting-off") { boarding = commute.departures.first?.ways.first?.outlooks.first?.option }
             let place = UserDefaults.standard.integer(forKey: "select")
             if place > 0, commute.upcoming.count > place { commute.select(commute.upcoming[place].option) }
         }
@@ -101,7 +109,10 @@ struct BoardView: View {
                     if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
                     if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
                     if commute.plannedStart == nil, let nearby = commute.nearby { nearbyPanel(nearby) }
-                    if let missing = commute.missingEnd { ask(missing) } else if commute.upcoming.isEmpty, commute.earlier.isEmpty { empty } else { line }
+                    if let missing = commute.missingEnd {
+                        ask(missing)
+                        departures
+                    } else if commute.upcoming.isEmpty, commute.earlier.isEmpty { empty } else { line }
                     Text(commute.scheduleLine)
                         .font(.helvetica(13))
                         .foregroundStyle(palette.faint)
@@ -333,6 +344,25 @@ struct BoardView: View {
         }
     }
 
+    /// Each Station around you is a line of its own.
+    private var departures: some View {
+        ForEach(commute.departures) { stop in
+            let color = LineTrack.line(palette.line(stop.ways[0].outlooks[0].option.legs[0].line))
+            LineRow(mark: StopMark(kind: .goNow), above: .none, below: color) { StationHeading(stop: stop).padding(.top, 16) }
+            ForEach(stop.ways) { way in
+                LineRow(above: color, below: color) {
+                    Text(way.title).font(.helvetica(15, bold: true)).accessibilityAddTraits(.isHeader).padding(.top, 14)
+                }
+                ForEach(way.outlooks) { outlook in
+                    let isLast = way == stop.ways.last && outlook == way.outlooks.last
+                    Button { boarding = outlook.option } label: { DepartureRow(outlook: outlook, plan: commute.plan(outlook), now: commute.now, above: color, below: isLast ? .none : color) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Asks where you're getting off")
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var empty: some View {
         if commute.isSearching {
             ProgressView("Looking for trains").padding(.vertical, 60)
@@ -349,6 +379,14 @@ struct BoardView: View {
         Button { open(ride.option) } label: { NearbyPanel(commute: commute, ride: ride) }
             .buttonStyle(.plain)
             .accessibilityHint("Shows the journey")
+    }
+
+    /// The Station you get off at is where you're going, so the list behind is for there too.
+    private func showBoarded() {
+        guard let option = boarded else { return }
+        boarded = nil
+        commute.go(to: .station(option.legs[0].destination.id))
+        viewing = option
     }
 
     /// Yours is the Journey under the sheet.
