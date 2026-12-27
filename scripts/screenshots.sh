@@ -39,19 +39,62 @@ boot() { # <udid>
   perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$1" -b > /dev/null
 }
 
+# Opens the Watch app again for each, which takes it a second.
 shoot() { # <udid> <bundle id> <name> <launch arguments...>
   local udid=$1 id=$2 name=$3
   shift 3
   is_wanted "$name" || return 0
+  if [ "$udid" = "$phone" ]; then stage "$name" "$@"; return; fi
   xcrun simctl launch --terminate-running-process "$udid" "$id" "$@" > /dev/null
   sleep "${settle:-5}"
   xcrun simctl io "$udid" screenshot "build/shots/$name.png" 2> /dev/null
   echo "$name at ${SECONDS}s"
 }
 
+# The iPhone app stays open and changes what it shows (App/Sources/DemoStage.swift).
+shot=0
+stage() { # <name> <launch arguments...>
+  local name=$1 file=build/shots/$1.png shown= try
+  shift
+  shot=$((shot + 1))
+  printf '%s\n' "$shot" "$@" > "$stage.new"
+  mv "$stage.new" "$stage"
+  for try in 1 2; do
+    # It has never opened, or it has crashed.
+    if [ "$shot" = 1 ] || [ "$try" = 2 ]; then
+      xcrun simctl launch --terminate-running-process "$phone" net.rbrtr.gettowork -demo board -stage YES > /dev/null
+    fi
+    local asked=$SECONDS
+    while [ $((SECONDS - asked)) -lt 60 ]; do
+      shown=$(cat "$stage-shown" 2> /dev/null || true)
+      [ "$shown" = "$shot" ] && break 2
+      sleep 0.1
+    done
+    echo "::warning::$name didn't show in 60 seconds"
+  done
+  [ "$shown" = "$shot" ] || return 1
+
+  # Taken again until it has stopped changing for a third of `settle`, which is also the longest wait: a
+  # search field's cursor never stops.
+  local start=$SECONDS changed=$SECONDS most=${settle:-5} next=build/next.png
+  # One more, because these are whole seconds and the first may be nearly over.
+  local still=$((most / 3 + 1))
+  xcrun simctl io "$phone" screenshot "$file" 2> /dev/null
+  while [ $((SECONDS - changed)) -lt "$still" ] && [ $((SECONDS - start)) -lt "$most" ]; do
+    sleep 0.2
+    xcrun simctl io "$phone" screenshot "$next" 2> /dev/null
+    cmp -s "$file" "$next" || changed=$SECONDS
+    mv "$next" "$file"
+  done
+  echo "$name at ${SECONDS}s, after $((SECONDS - start))"
+}
+
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
 boot "$phone"
 xcrun simctl install "$phone" "$app"
+stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
+mkdir -p "$(dirname "$stage")"
+echo "iPhone ready at ${SECONDS}s"
 shoot "$phone" net.rbrtr.gettowork board-light -demo board
 shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
 shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
@@ -126,6 +169,7 @@ watch=$(pick watchOS '^Apple Watch Series')
 if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
 boot "$watch"
 xcrun simctl install "$watch" "$app"/Watch/*.app
+echo "Watch ready at ${SECONDS}s"
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-out-of-reach -demo board -later 3
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
