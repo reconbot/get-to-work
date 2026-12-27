@@ -137,9 +137,9 @@ settle=14 shoot "$phone" net.rbrtr.gettowork due-light -demo board -due YES
 shoot "$phone" net.rbrtr.gettowork search-light -demo board -search YES
 shoot "$phone" net.rbrtr.gettowork search-station-light -demo board -search YES -query bea
 # Apple Maps answers over the network, then draws each result's map.
-settle=12 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -search YES -query "beacon theatre"
-settle=12 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
-settle=12 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
+settle=20 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -search YES -query "beacon theatre"
+settle=20 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
+settle=20 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
 shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
 settle=14 shoot "$phone" net.rbrtr.gettowork settings-light -demo board -theater YES -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -places YES -settings-end YES
@@ -149,7 +149,7 @@ settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places Y
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 # Apple's contact picker can't be closed from the app, and no sheet opens after it.
 is_open=
-settle=14 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
+settle=20 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
 # Scrolled to the end, then the same with Tomorrow tapped, which goes back to the top.
 settle=9 shoot "$phone" net.rbrtr.gettowork end-light -demo board -end YES
@@ -171,7 +171,7 @@ shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
 shoot "$phone" net.rbrtr.gettowork settings-dark -demo board -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-dark -demo board -places YES -home YES -reminder YES
 shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
-settle=12 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
+settle=20 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
