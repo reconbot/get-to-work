@@ -10,6 +10,9 @@ enum Demo: String {
     private static var isCanceled: Bool { UserDefaults.standard.bool(forKey: "canceled") || isSwitched }
     private static var isSwitched: Bool { UserDefaults.standard.bool(forKey: "switched") }
 
+    /// Home for the evening, so there's nowhere to guess.
+    private static var isAsking: Bool { UserDefaults.standard.bool(forKey: "asking") }
+
     private static let toWork = Trip(from: "27", to: Station.grandCentral)
 
     /// To the Financial District: a Train, then the subway.
@@ -24,8 +27,9 @@ enum Demo: String {
             place.walk = Walk(duration: minutes * 60, path: [here, corner, station.coordinate])
             return place
         }
+        let others: [Spot] = isAsking ? [.station("74"), .station("subway:229")] : []
         return Places(saved: [.address(place(.home, "Warner Library", 41.0807, -73.8588, toWork.origin, minutes: 8)),
-                              .address(place(.work, "Bryant Park", 40.7536, -73.9832, toWork.destination, minutes: 9))])
+                              .address(place(.work, "Bryant Park", 40.7536, -73.9832, toWork.destination, minutes: 9))] + others)
     }
 
     /// Rain from 4 to 7 PM every day, except on a dry one for `change` and none known at a first launch.
@@ -72,6 +76,7 @@ enum Demo: String {
         let evening = calendar.nextDate(after: .now, matching: DateComponents(hour: 17, minute: 5, weekday: 4), matchingPolicy: .nextTime)!
         let home = Self.toWork.reversed
         switch self {
+        case .board where Self.isAsking: return (evening, TripEnds(from: Self.toWork.origin, to: nil), nil, nil)
         case .board:
             // The next Train late from a posted track, and the one after it canceled.
             let next = schedule.options(for: home, leaving: evening...evening.addingTimeInterval(7_200)).prefix(3).map(\.legs[0])

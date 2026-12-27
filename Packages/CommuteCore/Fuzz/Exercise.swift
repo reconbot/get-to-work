@@ -29,7 +29,8 @@ enum Exercise {
     }
 
     static func widget(_ schedule: Schedule, _ realtime: Realtime?, _ places: Places, _ expected: [ExpectedTrip], at now: Date) {
-        let timeline = NextTrainsTimeline(from: now, schedule: schedule, realtime: realtime, places: places, expectedTrips: expected)
+        let timeline = NextTrainsTimeline(from: now, schedule: schedule, realtime: realtime, places: places, expectedTrips: expected,
+                                          destinations: expected, choosingUntil: now.addingTimeInterval(120))
         precondition(!timeline.moments.isEmpty)
         for moment in timeline.moments.prefix(3) {
             if let countdown = moment.trains.countdown(at: moment.date) { _ = (countdown.date.time, countdown.minutes) }

@@ -27,7 +27,7 @@ Where the app takes you to be going when you've picked nothing and no Reminder i
 _Avoid_: Default destination
 
 **Expected Trip**:
-Where the app takes you to be going from some time on: what you picked, a Reminder's destination when it's near, or else the Last guess. The app works out the coming day's for the widget, which has no location of its own, and for the Watch.
+Where the app takes you to be going from some time on: what you picked, a Reminder's destination when it's near, or else the Last guess. The app works out the coming day's for the widget, which has no location of its own, and for the Watch. The widget and the Watch ask where to when it has none.
 _Avoid_: Prediction, Sighting
 
 **Stand-in**:

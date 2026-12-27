@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 26, 2026.
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 27, 2026.
 
 Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
 
@@ -11,7 +11,7 @@ Get to Work has no accounts, ads, analytics or tracking. Your addresses, your lo
 The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
 
 - **Your destinations**: home, work, and the stations, places and addresses you save, with what you call each, where it is, its station, and the walk between them. Also the last three stations you picked. An address you go to without saving it isn't kept.
-- **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
+- **Your trips**: the train you're following, whether you seem to be on it, the station the app takes for home until you set one, the destinations the widget offers and the one you last picked on it, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
 - **Your reminders to leave**: where each is to, how often and on which days it comes, when you want to be there by, where you have to be for it to come, the days you skip, and how they notify you.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
 - **A debug log and crash reports**: what the app and its widget did, including when the app used your location, and what went wrong. The log names stations and trains, but not your addresses or position.

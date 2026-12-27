@@ -10,7 +10,19 @@ struct WidgetGallery: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            if page == 4 {
+            if page == 5 {
+                asking(.light, isWide: true)
+                asking(.dark, isWide: true)
+                HStack(spacing: 22) {
+                    asking(.light, isWide: false)
+                    asking(.dark, isWide: false)
+                }
+                medium(board(17, 15), .light).overlay(alignment: .bottomTrailing) { ChangeButton().foregroundStyle(Palette.light.text) }
+                HStack(spacing: 22) {
+                    small(board(17, 15), .light).overlay(alignment: .bottomTrailing) { ChangeButton().foregroundStyle(Palette.light.text) }
+                    small(board(17, 25), .dark).overlay(alignment: .bottomTrailing) { ChangeButton().foregroundStyle(Palette.dark.text) }
+                }
+            } else if page == 4 {
                 medium(ride(at: -40, isCanceled: true), .light)
                 small(ride(at: -40, isCanceled: true), .dark)
                 HStack(spacing: 22) {
@@ -67,6 +79,16 @@ struct WidgetGallery: View {
         MediumRideMap(board: board, palette: palette).frame(width: 338, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
     }
 
+    /// Launched with `-asking YES`, for more saved destinations. At home for the evening.
+    @ViewBuilder private func asking(_ palette: Palette, isWide: Bool) -> some View {
+        let places = Demo.places(in: schedule), now = moment(20, 5), ends = places.usualEnds
+        let timeline = NextTrainsTimeline(from: now, schedule: schedule, realtime: nil, places: places, destinations: ExpectedTrip.destinations(places).filter { $0.ends.destination != ends.origin },
+                                          choosingUntil: now.addingTimeInterval(120))
+        if let board = DestinationBoard(timeline.moments[0].choices, in: schedule, places: places, at: now) {
+            DestinationMap(board: board, isWide: isWide, palette: palette).frame(width: isWide ? 338 : 158, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
+        }
+    }
+
     private func small(_ board: RideBoard, _ palette: Palette) -> some View {
         SmallRideMap(board: board, palette: palette).frame(width: 158, height: 158).background(palette.ground).clipShape(.rect(cornerRadius: 24))
     }
@@ -98,11 +120,15 @@ struct WidgetGallery: View {
         return places
     }
 
-    /// The coming Wednesday, changing the first Train you'd reach with minutes to spare.
-    private func board(_ hour: Int, _ minute: Int, isLive: Bool = true, late: Double = 0, canceling: Bool = false, places: Places? = nil, rains: Bool = false, age: TimeInterval = 20) -> Board {
+    private func moment(_ hour: Int, _ minute: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Schedule.timeZone
-        let now = calendar.nextDate(after: .now, matching: DateComponents(hour: hour, minute: minute, weekday: 4), matchingPolicy: .nextTime)!
+        return calendar.nextDate(after: .now, matching: DateComponents(hour: hour, minute: minute, weekday: 4), matchingPolicy: .nextTime)!
+    }
+
+    /// The coming Wednesday, changing the first Train you'd reach with minutes to spare.
+    private func board(_ hour: Int, _ minute: Int, isLive: Bool = true, late: Double = 0, canceling: Bool = false, places: Places? = nil, rains: Bool = false, age: TimeInterval = 20) -> Board {
+        let now = self.moment(hour, minute)
         let places = places ?? Demo.places(in: schedule)
         func moment(_ realtime: Realtime?) -> NextTrainsTimeline.Moment {
             NextTrainsTimeline(from: now, schedule: schedule, realtime: realtime, places: places).moments[0]

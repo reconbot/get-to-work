@@ -7,8 +7,14 @@ struct WatchBoardView: View {
     let commute: Commute
     /// The Train you're looking at without following it.
     @State private var viewing: Option?
+    @State private var picking = UserDefaults.standard.bool(forKey: "search") ? Picking.destination : nil
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
+
+    private enum Picking: Identifiable {
+        case destination, start
+        var id: Self { self }
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,6 +52,7 @@ struct WatchBoardView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(palette.text)
+        .sheet(item: $picking) { which in NavigationStack { WatchSpotPicker(commute: commute, isStart: which == .start) } }
         .sheet(isPresented: $showsDebug) { NavigationStack { WatchDebugView(commute: commute) } }
     }
 
@@ -58,16 +65,7 @@ struct WatchBoardView: View {
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
             LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
         }
-        if let missing = commute.missingEnd {
-            LineRow(mark: StopMark(kind: .goNow), above: .line(color), below: .line(color)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(missing.title).font(.system(.headline, weight: .bold)).besideStop()
-                    Text(missing.hint).font(.footnote).foregroundStyle(palette.faint)
-                }
-                .padding(.vertical, 8)
-            }
-            .accessibilityElement(children: .combine)
-        }
+        if let missing = commute.missingEnd { ask(missing, color) }
         // You may only get to this once you're on board.
         if !commute.earlier.isEmpty { earlierRow }
         if commute.isSearching, commute.upcoming.isEmpty {
@@ -89,6 +87,40 @@ struct WatchBoardView: View {
         }
     }
 
+    /// Where to, with each saved destination a stop to tap, or where from.
+    @ViewBuilder private func ask(_ missing: (title: String, hint: String), _ color: Color) -> some View {
+        let isStart = commute.ends.origin == nil
+        let saved = isStart ? [] : commute.places.saved.filter { commute.origin?.isSame(as: $0) != true }
+        if saved.isEmpty {
+            LineRow(mark: StopMark(kind: .goNow), above: .line(color), below: .line(color)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(missing.title).font(.system(.headline, weight: .bold)).besideStop()
+                    Text(missing.hint).font(.footnote).foregroundStyle(palette.faint)
+                }
+                .padding(.vertical, 8)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        ForEach(saved, id: \.self) { spot in
+            stop(commute.words(for: spot).name, color, mark: .minor) { commute.go(to: spot) }
+        }
+        stop(isStart ? "Pick a station" : "Another station", color, mark: nil) { picking = isStart ? .start : .destination }
+    }
+
+    private func stop(_ name: String, _ color: Color, mark: StopMark.Kind?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            LineRow(mark: mark.map { StopMark(kind: $0) }, above: .line(color), below: .line(color)) {
+                Text(name)
+                    .font(.system(.headline, weight: .bold))
+                    .lineLimit(2)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .background(palette.chip, in: .rect(cornerRadius: 12))
+                    .padding(.vertical, 3)
+            }
+        }
+    }
+
     /// What your Routine has next. Tapping it shows its Trains, on the iPhone too.
     private func dueCard(_ due: RoutineJourney) -> some View {
         let isShown = commute.destination?.isSame(as: due.destination) == true, name = isShown ? "Be there" : commute.words(for: due.destination).name
@@ -102,7 +134,8 @@ struct WatchBoardView: View {
                 .contentShape(.rect)
                 .accessibilityElement(children: .combine)
             }
-            .disabled(isShown)
+            // Disabling it would dim it.
+            .allowsHitTesting(!isShown)
             .accessibilityHint(isShown ? "" : "Shows its trains")
             Button { withAnimation { commute.skip(due) } } label: {
                 Text("Skip").font(.system(.footnote, weight: .bold)).frame(maxWidth: .infinity, minHeight: 36).background(palette.chip, in: .capsule)
@@ -137,22 +170,33 @@ struct WatchBoardView: View {
         return outlook == next.next?.outlook ? .next : .later
     }
 
-    /// The line comes in from the edge beside the Trip, which swaps when tapped.
+    /// The line comes in from the edge beside where you're going, which you can tap to change.
     private func header(_ color: Color) -> some View {
-        Button { commute.swap() } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Label(commute.destinationLine, systemImage: "arrow.up.arrow.down")
-                    .font(.system(.headline, weight: .bold))
-                    .lineLimit(2)
-                if let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
+        HStack(spacing: 4) {
+            Button { picking = .destination } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    (Text(destinationName) + Text("\u{A0}") + Text(Image(systemName: "chevron.down")).font(.footnote))
+                        .font(.system(.headline, weight: .bold))
+                        .lineLimit(2)
+                    if commute.trip != nil, let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.leading, LineRowMetrics.centre + 14 + LineRowMetrics.spacing)
-            .background(alignment: .bottomLeading) { LineBend(way: .arriving, color: color) }
-            .contentShape(.rect)
+            .accessibilityHint("Changes where you're going")
+            if commute.trip != nil {
+                Button { commute.swap() } label: {
+                    Image(systemName: "arrow.up.arrow.down").font(.system(.footnote, weight: .bold)).frame(width: 38, height: 38).background(palette.chip, in: .circle)
+                }
+                .accessibilityLabel("Swap direction")
+            }
         }
-        .accessibilityHint("Swaps direction")
+        .padding(.leading, LineRowMetrics.centre + 14 + LineRowMetrics.spacing)
+        .padding(.trailing, LineRowMetrics.trailing)
+        .background(alignment: .bottomLeading) { LineBend(way: .arriving, color: color) }
     }
+
+    private var destinationName: String { commute.destination.map { "To \(commute.words(for: $0).name)" } ?? "Where to?" }
 
     /// Side by side, so the next Train stays in sight.
     private var earlierRow: some View {
