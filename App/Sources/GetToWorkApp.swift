@@ -11,7 +11,7 @@ struct GetToWorkApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if Demo.requested == .widget { WidgetGallery() } else { HomeView(commute: commute).live(commute) }
+            if DemoStage.isRequested { DemoStage() } else { DemoScreen(commute: commute) }
             #else
             HomeView(commute: commute).live(commute)
             #endif
