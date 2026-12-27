@@ -6,6 +6,26 @@ extension View {
     @ViewBuilder func live(_ commute: Commute) -> some View {
         if commute.isDemo { self } else { modifier(Live(commute: commute)) }
     }
+
+    /// Goes on the words for a Switch, which clear a while after you've seen them. `isShown` is false while something covers them.
+    func news(of change: Switch, in commute: Commute, isShown: Bool) -> some View {
+        modifier(SwitchNews(commute: commute, change: change, isShown: isShown))
+    }
+}
+
+private struct SwitchNews: ViewModifier {
+    let commute: Commute
+    let change: Switch
+    let isShown: Bool
+    @Environment(\.scenePhase) private var phase
+
+    private struct Seeing: Equatable { var change: Switch; var isSeen: Bool }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: Seeing(change: change, isSeen: isShown && phase == .active), initial: true) { _, new in
+            if new.isSeen { commute.sawSwitch() }
+        }
+    }
 }
 
 private struct Live: ViewModifier {
