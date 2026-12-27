@@ -18,7 +18,7 @@ public struct StationMark: Sendable, Hashable, Identifiable {
 
 /// The part of a Journey that fills the map: a Walk, or one Train.
 public enum Stretch: Sendable, Hashable {
-    /// All that's left of it: before you leave, or for a Train you're only looking at.
+    /// All that's left of it.
     case whole
     case walkToTrain
     /// On that Train, or waiting for it.
@@ -64,14 +64,11 @@ extension Ride {
         }
     }
 
-    /// What the map shows of your Journey now. On the platform the Walk is behind you, even before the Train comes.
+    /// The Walk or Train you're at, or will be first. On the platform the Walk is behind you, even before the Train comes.
     public func stretch(at now: Date, plan: Plan, position: Coordinate?) -> Stretch {
         switch progress(at: now) {
         case .waiting:
-            let station = option.legs[0].origin
-            let hasSetOut = position.map { plan.start?.isBehind($0, headingFor: station) ?? false } ?? false
-            guard hasSetOut || now >= (plan.leaveBy ?? plan.departure) else { return .whole }
-            let isThere = position.map { $0.metres(to: station.coordinate) < Walk.shortest } ?? false
+            let isThere = position.map { $0.metres(to: option.legs[0].origin.coordinate) < Walk.shortest } ?? false
             return plan.start == nil || isThere ? .train(leg: 0) : .walkToTrain
         case .riding(let leg, _, _), .changing(_, let leg): return .train(leg: leg)
         case .arrived: return plan.finish == nil ? .train(leg: option.legs.count - 1) : .walkFromTrain

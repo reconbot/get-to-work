@@ -75,7 +75,7 @@ The one thing to do next on your Journey, and when: leave, board, get off or wal
 _Avoid_: Stage, status, progress
 
 **Stretch**:
-The part of a Journey that fills the map while you're on it: the Walk to the first Train, one Train, or the Walk at the end. The whole trip shows until the Leave-by time, or until you set out if that's sooner.
+The part of a Journey you're at: the Walk to the first Train, one Train, or the Walk at the end. It fills the map while the steps are open. Closed, the map shows all that's left.
 _Avoid_: Stage, step, segment
 
 **Nearby**:

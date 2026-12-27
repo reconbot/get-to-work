@@ -10,8 +10,10 @@ struct JourneyMap: View {
     let ride: Ride
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
-    /// Whether it's the Journey you're on, so the map keeps to the Walk or Train you're at. Another shows whole.
+    /// Whether it's the Journey you're on.
     let isFollowing: Bool
+    /// Whether the panel is up. The map then keeps to the Walk or Train you're at, and otherwise to all that's left.
+    let isOpen: Bool
     /// How much of the bottom the panel covers, once it's at rest.
     let panelHeight: CGFloat
 
@@ -37,7 +39,7 @@ struct JourneyMap: View {
 
     private func stretch(_ plan: Plan) -> Stretch {
         // A canceled Train is nothing to walk to.
-        guard isFollowing, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
+        guard isFollowing, isOpen, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
         let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
         // Someone else's Train doesn't end with your Walk.
         return stretch == .walkFromTrain && commute.presence(on: ride) == .elsewhere ? .train(leg: ride.option.legs.count - 1) : stretch

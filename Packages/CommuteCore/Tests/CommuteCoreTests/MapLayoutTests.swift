@@ -62,28 +62,19 @@ import Testing
         return Plan(ride, realtime: nil, places: places)
     }
 
-    @Test func theMapGoesFromTheTrainToTheWalk() {
+    @Test func theMapGoesFromWalkToTrainToWalk() {
         let stretch = { home.stretch(at: at($0), plan: plan(home), position: $1) }
+        #expect(stretch("2026-12-23 16:55", office) == .walkToTrain)
+        #expect(stretch("2026-12-23 16:55", nil) == .walkToTrain)
         // Waiting on the platform, the walk is behind you.
         #expect(stretch("2026-12-23 17:05", grandCentral) == .train(leg: 0))
         #expect(stretch("2026-12-23 17:30", nil) == .train(leg: 0))
         #expect(stretch("2026-12-23 17:50", nil) == .walkFromTrain)
     }
 
-    @Test func theMapShowsTheWholeTripUntilYouLeave() throws {
-        let plan = plan(home), leaveBy = try #require(plan.leaveBy)
-        let stretch = { home.stretch(at: leaveBy.addingTimeInterval(-$0 * 60), plan: plan, position: $1) }
-        #expect(stretch(540, office) == .whole && stretch(540, nil) == .whole && stretch(1, office) == .whole)
-        #expect(stretch(0, office) == .walkToTrain && stretch(0, nil) == .walkToTrain)
-        // You set out early.
-        #expect(stretch(60, grandCentral) == .train(leg: 0))
-        let noWalk = Plan(home, realtime: nil, places: Places())
-        #expect(home.stretch(at: noWalk.departure.addingTimeInterval(-3_600), plan: noWalk, position: nil) == .whole)
-    }
-
     @Test func withNoWalksTheMapStaysOnTheTrain() {
         let stretch = { home.stretch(at: at($0), plan: Plan(home, realtime: nil, places: Places()), position: nil) }
-        #expect(stretch("2026-12-23 17:30") == .train(leg: 0) && stretch("2026-12-23 17:50") == .train(leg: 0))
+        #expect(stretch("2026-12-23 16:55") == .train(leg: 0) && stretch("2026-12-23 17:50") == .train(leg: 0))
     }
 
     @Test func changingLooksAheadToTheNextTrain() throws {

@@ -33,7 +33,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, isFollowing: isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, isFollowing: isFollowing, isOpen: isOpen, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
                     // Always there, or they'd fade in place while the panel slides away from them.
