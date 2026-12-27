@@ -217,7 +217,7 @@ final class Commute {
         let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places.kept != old.places.kept, hasNewChoice = state.choice != old.choice
         if hasNewChoice { UserDefaults.standard.set(try? JSONEncoder().encode(state.choice), forKey: Self.choiceKey) }
         if hasNewChoice, let choice = state.choice {
-            if let change = choice.switched { Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")") }
+            if choice.madeAt != old.choice?.madeAt, let change = choice.switched { Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")") }
             if !isFromOther { link.send(choice) }
         }
         if !isFromOther, let picks = state.picks, picks != old.picks { link.send(picks.shared(state.places)) }
@@ -724,7 +724,12 @@ final class Commute {
         change { $0.endRide(at: .now) }
     }
 
+    /// The words for `recentSwitch` are on screen.
+    func sawSwitch() { change { $0.sawSwitch(at: isDemo ? now : .now) } }
+    func clearSwitch() { change { $0.clearSwitch(at: isDemo ? now : .now) } }
+
     private func received(_ choice: Choice) {
+        if choice.endsNews(of: state.choice) { return change(isFromOther: true) { $0.received(choice, at: .now) } }
         guard choice.replaces(state.choice) else { return }
         Debug.note("link", choice.ride == nil ? "\(WatchLink.otherDevice) ended the ride" : "\(WatchLink.otherDevice) chose a ride")
         change(isFromOther: true) { $0.received(choice, at: .now) }

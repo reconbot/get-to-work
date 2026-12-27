@@ -281,7 +281,11 @@ enum Targets {
         }
 
         var kinds: [(JSON, (Data) -> Void)] = rides.map { (JSON($0), decode(Ride.self, useRide)) }
-        kinds += rides.map { (JSON(Choice($0, at: evening, switched: switched)), decode(Choice.self) { choice in use { $0.received(choice, at: $1); _ = $0.recentSwitch } }) }
+        kinds += rides.map { ride in
+            var choice = Choice(ride, at: evening, switched: switched)
+            choice.newsEnds = evening.addingTimeInterval(180)
+            return (JSON(choice), decode(Choice.self) { choice in use { $0.received(choice, at: $1); $0.sawSwitch(at: $1); _ = $0.recentSwitch } })
+        }
         kinds += [
             (JSON(Following(ride: rides[2], presence: .aboard)), decode(Following.self) { following in
                 for now in [morning, evening, following.ride.option.departure] { _ = FollowedTimeline(from: now, following: following, realtime: realtime, places: places) }

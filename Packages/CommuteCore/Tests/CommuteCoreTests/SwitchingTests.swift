@@ -170,6 +170,62 @@ private let line: Schedule = {
         #expect(old.switched == nil && old.ride == nil)
     }
 
+    /// The 5:00 is canceled, and the 5:40 takes its place 5 seconds after `start`.
+    private func switchedState() -> CommuteState {
+        var state = following(option("500"))
+        state.received(feed(at: start, [(option("500").legs[0], .init(isCanceled: true))]), at: start + 5)
+        return state
+    }
+
+    @Test func theNewsClearsAWhileAfterYouSeeIt() {
+        var state = switchedState()
+        // Nobody has looked yet.
+        state.tick(to: start + 900)
+        #expect(state.recentSwitch != nil)
+        state.sawSwitch(at: start + 900)
+        state.tick(to: start + 1_020)
+        #expect(state.recentSwitch != nil)
+        // Looking again doesn't start it over.
+        state.sawSwitch(at: start + 1_020)
+        state.tick(to: start + 1_080)
+        #expect(state.recentSwitch == nil && trains(state) == ["540"])
+    }
+
+    @Test func theNewsClearsAtATapAndTheNextSwitchIsNewsAgain() {
+        var state = switchedState()
+        state.clearSwitch(at: start + 10)
+        #expect(state.recentSwitch == nil && trains(state) == ["540"])
+        state.received(feed(at: start + 60, [(option("500").legs[0], .init(isCanceled: true)), (option("540").legs[0], .init(isCanceled: true))]), at: start + 60)
+        #expect(trains(state) == ["600"] && state.recentSwitch?.departure == at("2026-12-23 17:40"))
+    }
+
+    @Test func clearingTheNewsOnOneDeviceClearsItOnTheOther() throws {
+        var state = switchedState(), other = following(option("500"))
+        func sent() throws -> Choice { try JSONDecoder().decode(Choice.self, from: JSONEncoder().encode(#require(state.choice))) }
+        other.received(try sent(), at: start + 10)
+        other.sawSwitch(at: start + 10)
+        #expect(other.recentSwitch != nil)
+        state.clearSwitch(at: start + 20)
+        #expect(try sent().endsNews(of: other.choice))
+        other.received(try sent(), at: start + 21)
+        #expect(other.recentSwitch == nil && trains(other) == ["540"])
+        // A later time to clear it, still on its way, doesn't bring it back.
+        var late = try sent()
+        late.newsEnds = start + 200
+        other.received(late, at: start + 22)
+        #expect(other.recentSwitch == nil)
+    }
+
+    @Test func clearingTheNewsLeavesTheAlertsAlone() {
+        var plan = AlertPlan(), state = switchedState()
+        func update() -> AlertPlan.Changes {
+            plan.update(state.ride, switched: state.recentSwitch, realtime: state.realtime, places: state.places, position: nil, at: state.now)
+        }
+        #expect(update().add.map(\.id) == ["switched", "leave", "stop-0"])
+        state.clearSwitch(at: start + 10)
+        #expect(update() == .init())
+    }
+
     @Test func oneAlertSaysSoAndTheOldOnesGo() {
         var plan = AlertPlan(), state = following(option("500"))
         func update() -> AlertPlan.Changes {
