@@ -465,6 +465,14 @@ final class Commute {
         return search
     }
 
+    #if DEBUG
+    /// For DemoStage, which has CI's picture taken after.
+    func finishSearching() async {
+        await routineSearch?.value
+        while isSearching { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+    #endif
+
     /// None unless the app would know if you moved.
     private func remindOfRoutine() {
         guard !isDemo else { return }
