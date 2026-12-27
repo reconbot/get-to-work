@@ -10,8 +10,6 @@ struct JourneyMap: View {
     let ride: Ride
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
-    /// Whether it's the Journey you're on.
-    let isFollowing: Bool
     /// What to fill the map with.
     let stretch: Stretch
     /// How much of the bottom the panel covers, once it's at rest.
@@ -44,7 +42,7 @@ struct JourneyMap: View {
 
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [
-            MapBox(left: 0, top: -60, right: isFollowing ? 150 : 68, bottom: -2), // "Other trains", or the back button
+            MapBox(left: 0, top: -60, right: 68, bottom: -2), // search or the back button
             MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
         ]
         if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }

@@ -44,7 +44,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, isFollowing: isFollowing, stretch: isOpen ? picked ?? current : .whole, panelHeight: isOpen ? openHeight : closedHeight)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, stretch: isOpen ? picked ?? current : .whole, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
                     // Always there, or they'd fade in place while the panel slides away from them.
@@ -79,7 +79,8 @@ struct JourneyView: View {
         .toolbar {
             if let showOthers {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: showOthers) { Text("Other trains").font(.helvetica(17, bold: true)).foregroundStyle(palette.text) }
+                    Button(action: showOthers) { Image(systemName: "magnifyingglass").fontWeight(.bold).foregroundStyle(palette.text) }
+                        .accessibilityLabel("Search other trains and destinations")
                 }
             }
         }
