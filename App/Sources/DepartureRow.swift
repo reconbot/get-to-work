@@ -21,7 +21,7 @@ struct DepartureRow: View {
                         .strikethrough(outlook.isCanceled)
                         .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
                         .layoutPriority(1)
-                    Text(leg.system == .subway ? "\(leg.line) to \(leg.headsign)" : leg.headsign).font(.helvetica(17))
+                    Text(leg.lineName == nil ? leg.headsign : "\(leg.line) to \(leg.headsign)").font(.helvetica(17))
                     Spacer(minLength: 0)
                     RowChevron(opens: true)
                 }

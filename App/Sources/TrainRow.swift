@@ -81,7 +81,7 @@ struct TrainRow: View {
     private var past: some View {
         let leg = option.legs[0], time = outlook.departure.time
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(leg.system == .subway ? "\(leg.line) train \(time)" : "\(time) \(leg.isBus ? "bus" : "train")")
+            Text(leg.lineName.map { "\($0) \(time)" } ?? "\(time) \(leg.isBus ? "bus" : "train")")
                 .strikethrough(outlook.isCanceled)
                 .besideStop()
             Spacer(minLength: 0)
@@ -169,8 +169,8 @@ struct TrainRow: View {
 
     private func train(_ index: Int) -> some View {
         let leg = option.legs[index], isLate = !outlook.isCanceled && outlook.minutesLate(leg: index) > 0
-        // A subway Station is worth naming before the first Train too: there may be several near you.
-        let namesStart = namesStart || isLarge && leg.system == .subway
+        // A subway Station or a bus stop is worth naming before the first Train too: there may be several near you.
+        let namesStart = namesStart || isLarge && leg.lineName != nil
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(palette.line(leg.line)).frame(width: 10, height: 10).accessibilityHidden(true)
             Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))

@@ -8,9 +8,9 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
     public var id: String { legs.map { "\($0.train)@\(Int(bounded: $0.departure.timeIntervalSince1970))" }.joined(separator: "+") }
     public var departure: Date { legs[0].departure }
     public var arrival: Date { legs[legs.count - 1].arrival }
-    /// The first leg on a railroad, or else the first of all. A missed subway costs minutes, and a missed Train
+    /// The first leg on a railroad, or else the first of all. A missed subway or bus costs minutes, and a missed Train
     /// often half an hour.
-    public var mainLeg: Int { legs.firstIndex { $0.system != .subway } ?? 0 }
+    public var mainLeg: Int { legs.firstIndex { $0.system.isRailroad } ?? 0 }
     public var duration: TimeInterval { arrival.timeIntervalSince(departure) }
 
     init(legs: [Leg]) { self.legs = legs }
@@ -27,6 +27,7 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
         /// The Train's number, as printed in the Schedule.
         public let train: String
         public let headsign: String
+        /// As riders say it: "Harlem", "4", or "6 bus", which isn't the subway's 6.
         public let line: String
         public let isPeak: Bool
         /// The planned track. The board at Grand Central can differ on the day.
@@ -42,16 +43,24 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
         public var destination: Station { calls[calls.count - 1].station }
         public var departure: Date { calls[0].departure }
         public var arrival: Date { calls[calls.count - 1].arrival }
-        public var isBus: Bool { track == "BUS" }
+        /// One of a bus company's, or one that runs in place of a Train.
+        public var isBus: Bool { system.isBus || track == "BUS" }
         public var system: System { System(of: origin.id) }
 
-        /// "Train 823 to Wassaic", or "4 train to Woodlawn": subway Trains have no numbers.
-        public var name: String {
-            isBus ? "Bus to \(headsign)" : system == .subway ? "\(line) train to \(headsign)" : "Train \(train) to \(headsign)"
+        /// "4 train" or "6 bus", for the Trains riders know by their line. They have no numbers.
+        public var lineName: String? {
+            switch system {
+            case .metroNorth, .lirr: nil
+            case .subway: "\(line) train"
+            case .beeLine: line
+            }
         }
 
+        /// "Train 823 to Wassaic", "4 train to Woodlawn" or "6 bus to Yonkers".
+        public var name: String { "\(lineName ?? (isBus ? "Bus" : "Train \(train)")) to \(headsign)" }
+
         /// "5:33 to Wassaic", or "4 train at 5:33": a line's number beside a time reads as part of it.
-        public func name(at time: String) -> String { system == .subway ? "\(line) train at \(time)" : "\(time) to \(headsign)" }
+        public func name(at time: String) -> String { lineName.map { "\($0) at \(time)" } ?? "\(time) to \(headsign)" }
     }
 
     public struct Call: Sendable, Hashable, Codable {

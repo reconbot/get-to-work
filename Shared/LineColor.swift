@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Color {
-    /// The MTA's own line colors, from its Schedules' routes.txt.
+    /// Each System's own line colors, from its Schedule's routes.txt.
     static func line(_ name: String) -> Color { Color(hex: hex(line: name)) }
 
     /// Lighter where the MTA's own would be too dark to see on black.
@@ -16,6 +16,8 @@ extension Color {
 
     private static func hex(line name: String) -> Int {
         switch name {
+        // Every one of the Bee-Line's.
+        case _ where name.hasSuffix(" bus"): 0x0080C0
         case "Harlem": 0x0039A6
         case "Hudson": 0x009B3A
         case "1", "2", "3": 0xD82233

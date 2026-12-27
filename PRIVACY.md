@@ -33,11 +33,11 @@ Any service on the internet sees the internet (IP) address a request comes from,
 
 | Service | What it's sent | Why |
 | --- | --- | --- |
-| **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad and for each group of subway lines, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
+| **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad, for each group of subway lines and for the Bee-Line buses, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
 | **Apple Maps** | What you type when you search for an address or destination, or the address you pick from Contacts; your position, when you tap "Use where I am now"; the positions of the addresses you save, go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
 | **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
 
-A copy of the app built from the public source code may get train data straight from the MTA instead of from our server. The MTA is sent nothing more than our server would be.
+A copy of the app built from the public source code may get train data straight from the MTA, and bus data from Westchester County's supplier, instead of from our server. They're sent nothing more than our server would be.
 
 **How long it's kept.** Our server doesn't log requests, so we have no record of who asked for what. Amazon shows us totals, such as the number of requests and the countries they came from, for up to 60 days. The others follow their own policies: [Amazon Web Services](https://aws.amazon.com/privacy/), [Apple Maps](https://www.apple.com/legal/privacy/data/en/apple-maps/), the [National Weather Service](https://www.weather.gov/privacy), which says it may keep its logs indefinitely, and the [MTA](https://www.mta.info/privacy-policy).
 

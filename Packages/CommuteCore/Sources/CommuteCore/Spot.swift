@@ -113,8 +113,9 @@ extension Schedule {
     /// Past this, Apple Maps has found a namesake somewhere else.
     private static let farthestAddress = 30_000.0
 
+    /// Not a bus stop: one is nearly always nearer than the railroad, and the Reach has those as well.
     func nearestStation(to coordinate: Coordinate) -> Station? {
-        stations.min { $0.coordinate.metres(to: coordinate) < $1.coordinate.metres(to: coordinate) }
+        stations.filter { !$0.system.isBus }.min { $0.coordinate.metres(to: coordinate) < $1.coordinate.metres(to: coordinate) }
     }
 
     /// Stations whose name has `words` in it. Those that start with it come first.

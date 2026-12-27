@@ -45,6 +45,7 @@ extension Commute {
 
     /// Set once the Schedule is old enough to be missing service changes.
     var scheduleWarning: String? {
+        if let missing = missingBuses { return missing }
         guard schedule.covers(now), let days = schedule.daysOld(at: now) else { return nil }
         #if os(iOS)
         return "Schedule is \(days) days old and may miss recent changes. It updates when you're online."
@@ -53,15 +54,30 @@ extension Commute {
         #endif
     }
 
-    var scheduleLine: String {
-        let end = schedule.days.upperBound
-        var parts = DateComponents(year: end / 10_000, month: end / 100 % 100, day: end % 100, hour: 12)
+    /// A bus company's times can end before the railroads', and lists without them would look whole.
+    private var missingBuses: String? {
+        let day = Schedule.day(of: plannedStart ?? now)
+        let ended = System.allCases.compactMap { system -> String? in
+            guard system.isBus, let last = schedule.lastDay(of: system), last < day, schedule.days.contains(day) else { return nil }
+            let near = [trip?.origin, trip?.destination].compactMap { $0.flatMap(schedule.station) }
+            guard near.contains(where: { schedule.hasStop(of: system, near: $0.coordinate) }) else { return nil }
+            return "\(system.name) times end \(name(ofDay: last)), so its buses aren't listed."
+        }
+        return ended.first
+    }
+
+    private func name(ofDay day: Int) -> String {
+        var parts = DateComponents(year: day / 10_000, month: day / 100 % 100, day: day % 100, hour: 12)
         parts.timeZone = Schedule.timeZone
         var style = Date.FormatStyle().month(.abbreviated).day()
         style.timeZone = Schedule.timeZone
-        let day = (Calendar(identifier: .gregorian).date(from: parts) ?? now).formatted(style)
+        return (Calendar(identifier: .gregorian).date(from: parts) ?? now).formatted(style)
+    }
+
+    var scheduleLine: String {
+        let day = name(ofDay: schedule.days.upperBound)
         return schedule.covers(now)
-            ? "Train data from the MTA. Schedule runs to \(day). Forecast from the National Weather Service."
+            ? "Train data from the MTA, bus data from Westchester County. Schedule runs to \(day). Forecast from the National Weather Service."
             : "This schedule ended \(day). Install a newer build."
     }
 }
@@ -217,16 +233,16 @@ extension Spot {
 
     var symbol: String {
         switch self {
-        case .station: "tram.fill"
+        case .station(let id): System(of: id).isBus ? "bus.fill" : "tram.fill"
         case .address(let place): place.symbol
         }
     }
 }
 
 extension Station {
-    /// "Metro-North", or "Subway: 4, 5, 6", as several of its Stations share a name.
+    /// "Metro-North", "Subway: 4, 5, 6" or "Bee-Line: 6 bus, 25 bus", as several of its Stations share a name.
     func detail(lines: [ID: [String]]) -> String {
-        guard system == .subway, let lines = lines[id] else { return system.name }
+        guard !system.isRailroad, let lines = lines[id] else { return system.name }
         return "\(system.name): \(lines.joined(separator: ", "))"
     }
 }
@@ -250,11 +266,11 @@ extension Commute {
     }
 }
 
-/// "Harlem line", "Babylon Branch" or "4 train", then where you'd change: ", change at Stamford".
+/// "Harlem line", "Babylon Branch", "4 train" or "6 bus", then where you'd change: ", change at Stamford".
 func lineName(_ line: String, system: System, change: Station?) -> String {
     let name = switch system {
     case .metroNorth: "\(line) line"
-    case .lirr: line
+    case .lirr, .beeLine: line
     case .subway: "\(line) train"
     }
     return name + (change.map { ", change at \($0.name)" } ?? "")

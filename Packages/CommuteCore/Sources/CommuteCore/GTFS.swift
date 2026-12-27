@@ -17,7 +17,7 @@ extension Schedule {
         try table("stops").forEach(["stop_id", "stop_name", "stop_lat", "stop_lon", "parent_station"]) { row in
             guard row[4].isEmpty else { return platforms.append((row[0], row[4])) }
             stationIndex[row[0]] = try Self.index(stations.count)
-            stations.append(Station(id: system.stationID(row[0]), name: row[1],
+            stations.append(Station(id: system.stationID(row[0]), name: system.isBus ? Self.unshouted(row[1]) : row[1],
                                     coordinate: Coordinate(latitude: Double(row[2]) ?? 0, longitude: Double(row[3]) ?? 0)))
         }
         for platform in platforms { stationIndex[platform.id] = stationIndex[platform.station] }
@@ -30,6 +30,7 @@ extension Schedule {
                 transfers.append((from, to, seconds))
             }
         }
+        if system.isBus { transfers = Self.walks(between: stations) }
         let joined = Self.joined(stations, by: transfers), changes = joined.changes
         let aliases = Dictionary(zip(stations, joined.index).compactMap { old, index in
             old.id == joined.stations[Int(index)].id ? nil : (old.id, joined.stations[Int(index)].id)
@@ -42,7 +43,9 @@ extension Schedule {
         try table("routes").forEach(["route_id", "route_short_name", "route_long_name"]) { row in
             lineIndex[row[0]] = try Self.index(lines.count)
             // The subway's long names are shared: the 2 and the 3 are both "7 Avenue Express".
-            lines.append(row[1].isEmpty ? row[2] : row[1])
+            let name = row[1].isEmpty ? row[2] : row[1]
+            // The Bee-Line has written "0006" for the 6, which is a subway line too.
+            lines.append(system.isBus ? "\(name.drop { $0 == "0" }) bus" : name)
         }
 
         var services = Interned()
@@ -53,7 +56,7 @@ extension Schedule {
             change(&daysByService[service])
         }
         // The railroads list every running day in calendar_dates.txt alone.
-        if system == .subway {
+        if !system.isRailroad {
             let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
             try table("calendar").forEach(["service_id", "start_date", "end_date"] + weekdays) { row in
                 guard let first = Int(row[1]), let last = Int(row[2]), Self.isDay(first), Self.isDay(last) else { return }
@@ -116,7 +119,7 @@ extension Schedule {
             }
             trainIndex[row[0]] = trains.count
             trains.service.append(try services.index(of: row[1]))
-            trains.number.append(try numbers.index(of: row[2].isEmpty ? Self.liveID(ofTrip: row[0]) : row[2]))
+            trains.number.append(try numbers.index(of: system.isBus ? row[0] : row[2].isEmpty ? Self.liveID(ofTrip: row[0]) : row[2]))
             trains.headsign.append(try headsigns.index(of: row[3]))
             trains.line.append(line)
             trains.isPeak.append(row[5] == "1" ? 1 : 0)
@@ -126,9 +129,11 @@ extension Schedule {
         }
 
         var held: Set<UInt64> = []
-        try table("transfers").forEach(["from_trip_id", "to_trip_id", "transfer_type"]) { row in
-            guard row[2] == "1", let from = trainIndex[row[0]], let to = trainIndex[row[1]] else { return }
-            held.insert(Self.connection(from, to))
+        if !system.isBus {
+            try table("transfers").forEach(["from_trip_id", "to_trip_id", "transfer_type"]) { row in
+                guard row[2] == "1", let from = trainIndex[row[0]], let to = trainIndex[row[1]] else { return }
+                held.insert(Self.connection(from, to))
+            }
         }
 
         try self.init(stations: stations, lines: lines, headsigns: headsigns.values, numbers: numbers.values, tracks: tracks.values,
@@ -160,6 +165,41 @@ extension Schedule {
         return (kept.map { stations[$0] }, index, changes.sorted { ($0.from, $0.to) < ($1.from, $1.to) })
     }
 
+    /// Bus stops say nothing about each other. Those a few steps apart that share a name are the two sides of a street,
+    /// and one Station. Others that near are a change, with a guess at the Walk.
+    private static func walks(between stops: [Station]) -> [(from: UInt16, to: UInt16, seconds: UInt16)] {
+        let farthest = 150.0
+        let order = stops.indices.sorted { stops[$0].coordinate.latitude < stops[$1].coordinate.latitude }
+        var found: [(from: UInt16, to: UInt16, seconds: UInt16)] = []
+        for (place, index) in order.enumerated() {
+            for other in order[(place + 1)...] {
+                let (from, to) = (stops[index], stops[other])
+                if (to.coordinate.latitude - from.coordinate.latitude) * 111_320 > farthest { break }
+                let metres = from.coordinate.metres(to: to.coordinate)
+                guard metres < farthest else { continue }
+                let seconds = from.name == to.name ? changeTime : max(changeTime, Int(60 + metres * 1.1))
+                found += [(UInt16(index), UInt16(other), UInt16(seconds)), (UInt16(other), UInt16(index), UInt16(seconds))]
+            }
+        }
+        return found
+    }
+
+    /// "MARTINE AVE @ COURT ST" as "Martine Ave at Court St".
+    static func unshouted(_ name: String) -> String {
+        guard !name.contains(where: \.isLowercase) else { return name.replacingOccurrences(of: " @ ", with: " at ") }
+        let initials: Set<Substring> = ["RR", "NY", "WP", "WCC", "WMC", "NW", "SW", "NE", "SE", "II"]
+        return name.split(separator: " ").map { word in
+            if word == "@" { return "at" }
+            if initials.contains(word) { return String(word) }
+            // A letter after a digit isn't the start of a word, as in "242ND", nor after an apostrophe.
+            var isStart = true
+            return String(word.map { character in
+                defer { isStart = !character.isLetter && !character.isNumber && character != "'" }
+                return isStart ? character : Character(character.lowercased())
+            })
+        }.joined(separator: " ")
+    }
+
     static func connection(_ from: Int, _ to: Int) -> UInt64 { UInt64(from) << 32 | UInt64(to) }
 
     static func index(_ value: Int) throws -> UInt16 {
@@ -186,7 +226,8 @@ extension Schedule {
 
 /// "25:14:00" is 1:14 the next morning.
 private func seconds(_ time: String) throws -> UInt32 {
-    let parts = time.split(separator: ":").compactMap { UInt16($0) }
+    // The Bee-Line writes " 8:25:00".
+    let parts = time.drop { $0 == " " }.split(separator: ":").compactMap { UInt16($0) }
     guard parts.count == 3 else { throw Schedule.GTFSError.badTime(time) }
     return UInt32(parts[0]) * 3_600 + UInt32(parts[1]) * 60 + UInt32(parts[2])
 }

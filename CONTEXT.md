@@ -1,17 +1,17 @@
 # Get to Work
 
-Answers commute questions at a glance for someone riding Metro-North, the LIRR or the subway: which train, when to leave, and whether to take an umbrella.
+Answers commute questions at a glance for someone riding Metro-North, the LIRR, the subway or the Bee-Line: which train, when to leave, and whether to take an umbrella.
 
 ## Language
 
 ### Trains
 
 **Station**:
-A place where one System's Trains stop. Grand Central is a Station of all three, so it's three Stations. Within the subway, platforms that share a name and a way to walk between them are one.
+A place where one System's Trains stop. Grand Central is a Station of all three, so it's three Stations. Within the subway, platforms that share a name and a way to walk between them are one, and so are bus stops of one name a few steps apart. A bus stop is a Station too, but never the one an address goes by.
 _Avoid_: Stop, for the place
 
 **System**:
-A railroad with its own Schedule and Realtime Feed: Metro-North, the LIRR or the subway.
+What has its own Schedule and Realtime Feed: Metro-North, the LIRR, the subway or the Bee-Line, Westchester's buses.
 _Avoid_: Agency, network, mode
 
 **Trip**:
@@ -35,7 +35,7 @@ The Station taken for home's until you set home: the one nearest you, or the las
 _Avoid_: Default station, guessed home
 
 **Train**:
-One scheduled run that serves a Trip. GTFS calls this a "trip"; we don't.
+One scheduled run that serves a Trip, by rail or by bus. On screen one by bus is a "bus". GTFS calls this a "trip"; we don't.
 _Avoid_: Trip, service, departure
 
 **Call**:
@@ -161,7 +161,7 @@ _Avoid_: Notification, reminder, push
 ### Data
 
 **Feed**:
-A file of train data the MTA publishes. Each System has two kinds: the Schedule and the Realtime Feed.
+A file of train data that the MTA publishes, or Westchester County for the Bee-Line. Each System has two kinds: the Schedule and the Realtime Feed.
 
 **Schedule**:
 The Feed of every planned Train for the coming days.

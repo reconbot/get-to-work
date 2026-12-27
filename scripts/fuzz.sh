@@ -28,7 +28,7 @@ fuzz() {
     local length=4096
     case $target in
         # The Feed's reader needs a real one to start from.
-        realtime) for feed in 0 1 2; do { printf "\\x0$feed"; cat $fixtures/realtime.pb; } >"$work/$target/seed-$feed"; done ;;
+        realtime) for feed in 0 1 2 3; do { printf "\\x0$feed"; cat $fixtures/realtime.pb; } >"$work/$target/seed-$feed"; done ;;
         schedule) ;;
         # For the rest, the bytes only choose what to damage, and too few of them choose nothing.
         *)

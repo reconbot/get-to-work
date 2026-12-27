@@ -165,8 +165,8 @@ extension Outlook {
     public func trainWords(leg index: Int, namesStart: Bool = false, namesEnd: Bool = false) -> String {
         let leg = option.legs[index], time = legs[index].departure.time
         let place = index > 0 || namesStart ? " from \(leg.origin.name)" : namesEnd ? " to \(leg.headsign)" : nil
-        let train = if leg.system == .subway {
-            "\(leg.line) train \(time)\(place ?? "")"
+        let train = if let line = leg.lineName {
+            "\(line) \(time)\(place ?? "")"
         } else if leg.isBus {
             "\(time) bus\(place ?? "")"
         } else {

@@ -1,9 +1,9 @@
 import Foundation
 
-/// The LIRR's and the subway's Realtime Feeds can't be read alone. A Train the LIRR cancels has no times, and
+/// Only Metro-North's Realtime Feed can be read alone. A Train the LIRR cancels has no times, and
 /// the subway says when each Train will call but not when it should have. So each Train is looked up in the Schedule.
 extension Realtime {
-    /// A subway Train that should have called this long ago isn't running: the Feed keeps some for hours.
+    /// A subway Train or a bus that should have called this long ago isn't running: the subway's Feed keeps some for hours.
     private static let forgotten: TimeInterval = 300
 
     /// `system` isn't Metro-North.
@@ -18,7 +18,7 @@ extension Realtime {
             guard let train = runs.train(for: entity, calling: Set(stops.compactMap(\.station))) else { continue }
             let number = schedule.numbers[Int(schedule.trains.number[train])], start = schedule.serviceStart(of: entity.day)
             if let position = entity.position { positions[number] = position }
-            if system == .subway, let next = stops.first.flatMap({ $0.stop.departure.time ?? $0.stop.arrival.time }),
+            if !system.isRailroad, let next = stops.first.flatMap({ $0.stop.departure.time ?? $0.stop.arrival.time }),
                next < asOf.timeIntervalSince1970 - Self.forgotten { continue }
 
             var firstDelay: TimeInterval?, before: [Key] = []
@@ -36,8 +36,8 @@ extension Realtime {
                                   track: stop.track.isEmpty ? nil : stop.track, isCanceled: entity.isCanceled)
                 firstDelay = firstDelay ?? delay
             }
-            // The subway drops a call once the Train has made it.
-            if system == .subway, let firstDelay {
+            // The subway and the Bee-Line drop a call once the Train has made it.
+            if !system.isRailroad, let firstDelay {
                 for key in before { calls[key] = Call(arrivalDelay: firstDelay, departureDelay: firstDelay, hasDeparted: true) }
             }
         }

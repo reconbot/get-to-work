@@ -129,7 +129,7 @@ struct WatchRideView: View {
         if stop.kind == .board, stop.leg > 0 {
             LineRow(mark: StopMark(kind: .goNow), above: above, below: below) {
                 let leg = ride.option.legs[stop.leg]
-                entry(leg.system == .subway ? "Change to the \(leg.line) train" : "Change to the \(leg.departure.time)", stop.time, isMain: true)
+                entry("Change to the \(leg.lineName ?? leg.departure.time)", stop.time, isMain: true)
             }
         } else {
             LineRow(mark: StopMark(kind: stop.kind == .pass ? .minor : .next), above: above, below: below) {
