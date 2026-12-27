@@ -8,8 +8,8 @@ struct JourneyView: View {
     let commute: Commute
     let ride: Ride
     /// Shows the other Trains, when this is the Journey you're on and so the app's first screen.
-    var showOthers: (() -> Void)?
-    @State private var isOpen = UserDefaults.standard.object(forKey: "steps") == nil || UserDefaults.standard.bool(forKey: "steps")
+    let showOthers: (() -> Void)?
+    @State private var isOpen: Bool
     @State private var scroll = ScrollPosition(edge: .top)
     @State private var closedHeight: CGFloat = 170
     @State private var lineHeight: CGFloat = 340
@@ -22,6 +22,13 @@ struct JourneyView: View {
     @Environment(\.palette) private var palette
 
     private static let passedID = "passed"
+
+    init(commute: Commute, ride: Ride, showOthers: (() -> Void)? = nil) {
+        (self.commute, self.ride, self.showOthers) = (commute, ride, showOthers)
+        // Your Journey opens on all that's left of it. A preview is for reading the steps.
+        let asked = UserDefaults.standard.object(forKey: "steps") == nil ? nil : UserDefaults.standard.bool(forKey: "steps")
+        _isOpen = State(initialValue: asked ?? (showOthers == nil))
+    }
 
     private var plan: Plan { commute.plan(ride) }
     /// Nil when there's no Train to leave for.
