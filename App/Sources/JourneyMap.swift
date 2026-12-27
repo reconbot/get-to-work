@@ -20,14 +20,12 @@ struct JourneyMap: View {
     @State private var isSettled = false
 
     var body: some View {
-        // Found once here, not at every step of an animation.
+        // Found once here, not each time the map zooms.
         let tracks = ride.option.legs.map { Track(line: $0.line, points: commute.schedule.path(of: $0).points.map(CLLocationCoordinate2D.init)) }
         GeometryReader { geometry in
             let frame = frame(in: CGSize(width: geometry.size.width, height: geometry.size.height - panelHeight))
-            MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size, panelHeight: panelHeight,
-                      left: frame.minX, top: frame.minY, width: frame.width)
-                // The panel's own animation, so they move as one.
-                .animation(isSettled ? .snappy : nil, value: [panelHeight, frame.minX, frame.minY, frame.width])
+            MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size,
+                      view: MapView(left: frame.minX, top: frame.minY, width: frame.width, panelHeight: panelHeight), glides: isSettled)
         }
         .task {
             try? await Task.sleep(for: .milliseconds(500))
@@ -63,19 +61,33 @@ private struct Track {
     let points: [CLLocationCoordinate2D]
 }
 
-/// Follows its frame and the panel through every step of an animation. MapKit can't: it cuts to a new
-/// camera when the space it has changes along with it.
-private struct MovingMap: View, Animatable {
+/// What the map shows, and the panel it shows it above.
+private struct MapView: Equatable {
+    /// In map points. The height follows from the space there.
+    let left, top, width: Double
+    let panelHeight: CGFloat
+
+    /// The same view when the map leaves room for a panel of another height.
+    func rect(in size: CGSize, above panelHeight: CGFloat) -> MKMapRect {
+        MKMapRect(x: left, y: top, width: width, height: width * max(1, size.height - panelHeight) / max(1, size.width))
+    }
+}
+
+/// Glides from view to view in one MapKit animation. Moving the camera a step at a time instead leaves the
+/// track missing for seconds after a zoom out.
+private struct MovingMap: View {
     let commute: Commute
     let ride: Ride
     let tracks: [Track]
     let textSize: Double
     let size: CGSize
-    var panelHeight: CGFloat
-    /// What to show above the panel, in map points. The height follows from the space there.
-    var left, top, width: Double
+    let view: MapView
+    let glides: Bool
 
     @State private var position = MapCameraPosition.automatic
+    /// The room MapKit leaves for the panel. It follows once a glide lands, because MapKit cuts to the new
+    /// camera when this changes along with it.
+    @State private var clearHeight: CGFloat?
     /// Map points across the view, to within a few percent.
     @State private var visibleWidth: Double?
     @State private var motion = Motion()
@@ -83,45 +95,36 @@ private struct MovingMap: View, Animatable {
     @GestureState private var isPinched = false
     @Environment(\.palette) private var palette
 
-    private static let timeAlone: Duration = .seconds(1)
-
-    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
-        get { AnimatablePair(panelHeight, AnimatablePair(left, AnimatablePair(top, width))) }
-        set { (panelHeight, left, top, width) = (newValue.first, newValue.second.first, newValue.second.second.first, newValue.second.second.second) }
-    }
-
-    private var frame: MKMapRect {
-        MKMapRect(x: left, y: top, width: width, height: width * max(1, size.height - panelHeight) / max(1, size.width))
-    }
-
     var body: some View {
-        let mapPointsPerPoint = (visibleWidth ?? width) / max(1, size.width)
+        let mapPointsPerPoint = (visibleWidth ?? view.width) / max(1, size.width)
         let latitude = ride.option.legs[0].origin.coordinate.latitude
         map(metresPerPoint: mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude))
             .onMapCameraChange(frequency: .continuous) {
                 motion.lastMove = .now
                 // Panning only shifts the names, so they're laid out again only for a zoom.
-                if abs($0.rect.width / (visibleWidth ?? width) - 1) > 0.03 { visibleWidth = $0.rect.width }
+                if abs($0.rect.width / (visibleWidth ?? view.width) - 1) > 0.03 { visibleWidth = $0.rect.width }
             }
             .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })
             .simultaneousGesture(MagnifyGesture().updating($isPinched) { _, isPinched, _ in isPinched = true })
-            .safeAreaPadding(.bottom, panelHeight)
-            // Each step is already where it should be, so nothing here animates towards it.
-            .transaction { $0.animation = nil }
-            .onChange(of: [left, top, width, panelHeight], initial: true) {
-                motion.frame = frame
-                // Once you've moved the map, it comes back by itself below.
-                if !position.positionedByUser { withTransaction(Transaction(animation: nil)) { position = .rect(frame) } }
+            .safeAreaPadding(.bottom, clearHeight ?? view.panelHeight)
+            // The panel's animation would move the room for it too.
+            .transaction(value: view) { $0.animation = nil }
+            .onChange(of: view, initial: true) { show() }
+            .onChange(of: size) { show() }
+            .task(id: view) {
+                guard glides else { return }
+                // What `.snappy` takes, and longer when the phone is busy.
+                try? await Task.sleep(for: .milliseconds(600))
+                await stop(for: .milliseconds(200))
+                if !Task.isCancelled { land() }
             }
             .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
                 guard !isTouched, !isPinched, position.positionedByUser else { return }
                 // From when it stops, since a flick glides on after the finger lifts.
                 motion.lastMove = .now
-                while !Task.isCancelled, .now < motion.lastMove + Self.timeAlone {
-                    try? await Task.sleep(until: motion.lastMove + Self.timeAlone, clock: .continuous)
-                }
+                await stop(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                withAnimation { position = .rect(motion.frame) }
+                withAnimation { position = .rect(motion.rect) }
             }
     }
 
@@ -136,7 +139,7 @@ private struct MovingMap: View, Animatable {
         // North stays up, which the sides the names go on depend on.
         return Map(position: $position, interactionModes: [.pan, .zoom]) {
             track
-            walks(to: ends).annotationTitles(.hidden)
+            walks(to: ends, metresPerPoint: metresPerPoint).annotationTitles(.hidden)
             stations(metresPerPoint: metresPerPoint, train: train).annotationTitles(.hidden)
             if let train {
                 Annotation("The train", coordinate: CLLocationCoordinate2D(train.coordinate)) {
@@ -156,6 +159,33 @@ private struct MovingMap: View, Animatable {
         }
     }
 
+    /// Waits until the camera has been still for as long as that.
+    private func stop(for time: Duration) async {
+        while !Task.isCancelled, .now < motion.lastMove + time {
+            try? await Task.sleep(until: motion.lastMove + time, clock: .continuous)
+        }
+    }
+
+    private func show() {
+        guard glides else { return land() }
+        motion.rect = view.rect(in: size, above: clearHeight ?? view.panelHeight)
+        // Once you've moved the map, it comes back by itself.
+        guard !position.positionedByUser else { return }
+        // The panel's own animation, so they move as one.
+        withAnimation(.snappy) { position = .rect(motion.rect) }
+    }
+
+    /// Changes the room for the panel and what fills it together, which leaves the map where it is.
+    private func land() {
+        motion.rect = view.rect(in: size, above: view.panelHeight)
+        withTransaction(Transaction(animation: nil)) {
+            clearHeight = view.panelHeight
+            if !position.positionedByUser { position = .rect(motion.rect) }
+        }
+        // At once, or MapKit may draw a frame of the new view in the old room, far zoomed out.
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.layoutIfNeeded()
+    }
+
     // In parts, which the compiler can type-check in reasonable time.
 
     @MapContentBuilder private var track: some MapContent {
@@ -173,11 +203,14 @@ private struct MovingMap: View, Animatable {
         }
     }
 
-    @MapContentBuilder private func walks(to ends: [Plan.End]) -> some MapContent {
+    @MapContentBuilder private func walks(to ends: [Plan.End], metresPerPoint: Double) -> some MapContent {
         ForEach(ends, id: \.self) { end in
-            MapPolyline(coordinates: end.place.walk.path.map(CLLocationCoordinate2D.init))
-                .stroke(palette.text, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 7]))
-                .mapOverlayLevel(level: .aboveLabels)
+            // Not a dashed MapPolyline: MapKit draws that as a picture, and stretches it into a blob when you zoom in.
+            ForEach(LinePath(end.place.walk.path).dots(metresPerPoint: metresPerPoint)) { dot in
+                Annotation("", coordinate: CLLocationCoordinate2D(dot.coordinate)) {
+                    Circle().fill(palette.text).frame(width: 5, height: 5).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             // MapKit's own dot marks where you are.
             if !end.isHere {
                 Annotation(end.name, coordinate: CLLocationCoordinate2D(end.place.coordinate)) {
@@ -225,7 +258,7 @@ private final class Motion {
     /// When the camera last moved.
     var lastMove = ContinuousClock.now
     /// Where the map belongs now, which the clock can change while you look elsewhere.
-    var frame = MKMapRect.world
+    var rect = MKMapRect.world
 }
 
 /// What you're doing with the map. A change starts the wait to go back to the Train again.
