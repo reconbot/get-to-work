@@ -23,6 +23,8 @@ public enum Stretch: Sendable, Hashable {
     case walkToTrain
     /// On that Train, or waiting for it.
     case train(leg: Int)
+    /// Between the Station you get off at and the one that leg leaves from.
+    case change(to: Int)
     case walkFromTrain
 }
 
@@ -98,6 +100,7 @@ extension Ride {
         switch stretch {
         case .walkToTrain: return [named(option.legs[0].origin)] + (plan.start.map(walk) ?? [])
         case .train(let leg): return trains(option.legs[leg...leg])
+        case .change(let leg): return [named(option.legs[leg - 1].destination), named(option.legs[leg].origin)]
         case .walkFromTrain: return [named(option.legs[option.legs.count - 1].destination)] + (plan.finish.map(walk) ?? [])
         case .whole:
             let ends = [now < plan.departure ? plan.start : nil, plan.finish].compactMap(\.self)

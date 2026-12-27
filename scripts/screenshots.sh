@@ -53,6 +53,7 @@ settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding 
 # The map at each stretch: all that's left with the steps closed, then walking to the first train, on the subway, then the walk at the end.
 settle=12 shoot "$phone" net.rbrtr.gettowork journey-tomorrow-light -demo ahead -follow YES -steps NO
 settle=12 shoot "$phone" net.rbrtr.gettowork subway-first-map-light -demo subway -follow YES -skip 3 -steps NO
+settle=12 shoot "$phone" net.rbrtr.gettowork leg-picked-light -demo board -follow YES -zoom YES
 settle=12 shoot "$phone" net.rbrtr.gettowork walk-to-train-light -demo board -follow YES
 settle=12 shoot "$phone" net.rbrtr.gettowork subway-first-light -demo subway -follow YES -skip 3
 settle=12 shoot "$phone" net.rbrtr.gettowork walk-from-train-light -demo board -follow YES -arrived YES

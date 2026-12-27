@@ -12,8 +12,8 @@ struct JourneyMap: View {
     let isTitled: Bool
     /// Whether it's the Journey you're on.
     let isFollowing: Bool
-    /// Whether the panel is up. The map then keeps to the Walk or Train you're at, and otherwise to all that's left.
-    let isOpen: Bool
+    /// What to fill the map with.
+    let stretch: Stretch
     /// How much of the bottom the panel covers, once it's at rest.
     let panelHeight: CGFloat
 
@@ -37,18 +37,10 @@ struct JourneyMap: View {
         }
     }
 
-    private func stretch(_ plan: Plan) -> Stretch {
-        // A canceled Train is nothing to walk to.
-        guard isFollowing, isOpen, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
-        let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
-        // Someone else's Train doesn't end with your Walk.
-        return stretch == .walkFromTrain && commute.presence(on: ride) == .elsewhere ? .train(leg: ride.option.legs.count - 1) : stretch
-    }
-
     /// The stretch to show, as large as it fits clear of the buttons.
     private func frame(in size: CGSize) -> MKMapRect {
         let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
-        let marks = ride.mapMarks(of: stretch(plan), plan: plan, at: commute.now, schedule: commute.schedule, textSize: textSize)
+        let marks = ride.mapMarks(of: stretch, plan: plan, at: commute.now, schedule: commute.schedule, textSize: textSize)
 
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [
