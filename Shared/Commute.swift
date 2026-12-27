@@ -120,6 +120,7 @@ final class Commute {
     /// You've turned this app's notifications off.
     private(set) var alertsAreOff = false
     private let alerts = AlertCenter()
+    private let liveActivities = LiveActivities()
     #endif
     private var isCheckingSchedule = false
     #if os(watchOS)
@@ -237,6 +238,7 @@ final class Commute {
         #endif
         if hasNewRide || hasNewStart || state.presence != old.presence { shareWithWidget() }
         #if os(iOS)
+        updateLiveActivities()
         tellWidget()
         #endif
     }
@@ -819,6 +821,14 @@ final class Commute {
     }
 
     #if os(iOS)
+    /// None ahead unless the app would know if you moved, as with Reminders.
+    private func updateLiveActivities() {
+        var state = state
+        if !followsMoves { state.expect([], at: .now) }
+        let wanted = state.liveJourneys(started: followsMoves ? liveActivities.started : nil, position: whereabouts?.coordinate, at: .now)
+        liveActivities.update(to: wanted, knowsRoutine: hasLooked || !followsMoves)
+    }
+
     /// Runs when the app comes to the screen and when you choose a Train, which is when it asks.
     func prepareAlerts() async {
         alertsAreOff = !(await alerts.prepare(forReminders: wantsNotices))

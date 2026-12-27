@@ -318,6 +318,68 @@ private let line: Schedule = {
         #expect(state.ride == nil)
     }
 
+    // MARK: Live Activities
+
+    /// At home on Wednesday morning, when nothing has been chosen. Leave at 7:17 for the 7:30, and at 7:20 at the latest.
+    private func morning(_ time: String) -> CommuteState {
+        var state = state(at: "2026-12-23 \(time)")
+        state.expect(journeys(routine, from: "2026-12-23 \(time)"), at: at("2026-12-23 \(time)"))
+        return state
+    }
+
+    @Test func liveActivitiesAreReadyBeforeTheRoutineNeedsThem() throws {
+        let live = morning("06:00").liveJourneys(at: at("2026-12-23 06:00"))
+        #expect(live.map(\.start) == [at("2026-12-23 06:32"), at("2026-12-24 06:32")] && live.allSatisfy { $0.journey?.id == $0.id })
+        let card = live[0].card
+        #expect(card.step.name == "Must leave home" && card.step.date == at("2026-12-23 07:20") && card.step.detail == "Leave at 7:17 for the 7:30")
+        #expect(card.next?.name == "Train leaves" && card.next?.date == at("2026-12-23 07:30") && card.changesAt == at("2026-12-23 07:21"))
+        #expect(card.stops.map { "\($0.name) \($0.date.time)" } == ["Leave 7:17", "Train 7:30", "Work 8:20"])
+        // Attributes and all, iOS allows 4 KB.
+        #expect(try JSONEncoder().encode(card).count < 2_000)
+    }
+
+    @Test func aStartedLiveActivityOutlastsTheRoutine() throws {
+        let now = at("2026-12-23 07:25"), started = try #require(morning("07:00").routineJourneys.first)
+        var state = state(at: "2026-12-23 07:25")
+        let onTheWay = Coordinate(latitude: 41.0, longitude: -73.8)
+        #expect(state.liveJourneys(started: started, position: onTheWay, at: now).map(\.id) == [started.id])
+        #expect(state.liveJourneys(started: started, position: onTheWay, at: now).first?.card.step.name == "Train leaves")
+        #expect(state.liveJourneys(started: started, position: onTheWay, at: at("2026-12-23 08:00")).first?.card.step.name == "Get off next")
+        // You're there, you've had time to be, or the Train went without you.
+        #expect(state.liveJourneys(started: started, position: atWork, at: now).isEmpty)
+        #expect(state.liveJourneys(started: started, at: at("2026-12-23 08:20")).isEmpty)
+        #expect(state.liveJourneys(started: started, position: places.home!.coordinate, at: at("2026-12-23 07:31")).isEmpty)
+        // Following a Train takes its place, and ending that ends it.
+        state.follow(started.option, at: now)
+        #expect(state.liveJourneys(started: started, at: now).map(\.id) == [started.option.id])
+        state.endRide(at: now)
+        #expect(state.liveJourneys(started: started, at: now).isEmpty)
+    }
+
+    @Test func aFollowedTrainsLiveActivityStartsAtOnceUnlessItIsHoursOff() throws {
+        var state = morning("06:00")
+        let now = at("2026-12-23 06:00"), option = try #require(line.options(for: Trip(from: "1", to: "74"), leaving: at("2026-12-23 16:50")...at("2026-12-23 17:10")).first)
+        state.follow(option, at: now)
+        #expect(state.liveJourneys(at: now).first?.start == at("2026-12-23 16:02"))
+        #expect(state.liveJourneys(at: at("2026-12-23 14:30")).first?.start == at("2026-12-23 14:30"))
+        #expect(state.liveJourneys(at: at("2026-12-23 17:39")).first?.isOver == false)
+        let last = try #require(state.liveJourneys(at: at("2026-12-23 17:41")).first)
+        #expect(last.isOver && last.end == at("2026-12-23 17:50") && last.card.step.name == "Walk to home" && last.card.next?.name == "Arrived")
+    }
+
+    @Test func aLiveActivityChangesOnlyForNews() throws {
+        let state = morning("06:00"), option = try #require(state.routineJourneys.first).option, leg = option.legs[0]
+        func card(_ time: String, late: Double) -> JourneyCard {
+            let call = Realtime.Call(arrivalDelay: late * 60, departureDelay: late * 60)
+            let realtime = Realtime(asOf: at("2026-12-23 \(time)"), calls: Dictionary(uniqueKeysWithValues: leg.calls.map { (Realtime.Key(train: leg.train, station: $0.station.id, scheduled: $0.departure), call) }))
+            var ride = Ride(option)
+            ride.update(from: realtime)
+            return JourneyCard(ride, realtime: realtime, places: places, presence: nil, hasSetOff: false, at: at("2026-12-23 \(time)"))
+        }
+        #expect(!card("07:01", late: 0).isNews(after: card("07:00", late: 0)) && card("07:05", late: 0).isNews(after: card("07:00", late: 0)))
+        #expect(card("07:01", late: 4).isNews(after: card("07:00", late: 0)))
+    }
+
     @Test func endingItEndsItForTheDay() {
         var state = state(at: "2026-12-23 07:00")
         state.expect(journeys(routine, from: "2026-12-23 07:00"), at: at("2026-12-23 07:00"))

@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct GetToWorkWidgets: WidgetBundle {
-    var body: some Widget { NextTrainsWidget() }
+    var body: some Widget {
+        NextTrainsWidget()
+        JourneyActivityWidget()
+    }
 }
 
 struct NextTrainsWidget: Widget {

@@ -168,6 +168,7 @@ shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
 shoot "$phone" net.rbrtr.gettowork widget-following -demo widget -page 3
 shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
 shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -asking YES
+shoot "$phone" net.rbrtr.gettowork live-activity -demo widget -page 6
 xcrun simctl ui "$phone" appearance dark
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change

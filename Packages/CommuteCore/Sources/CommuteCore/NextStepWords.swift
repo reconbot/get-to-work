@@ -142,7 +142,7 @@ public struct NextStepWords: Sendable, Hashable {
     }
 }
 
-private extension String {
+extension String {
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }
 

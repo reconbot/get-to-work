@@ -123,6 +123,10 @@ _Avoid_: Visit, alert
 What a Reminder puts on your screen, when it's time to leave, some minutes before, or near the Last call.
 _Avoid_: Notification, push
 
+**Live Activity**:
+A Journey as iOS keeps it in view with the app closed: on the Lock Screen, in the Dynamic Island and on the Watch. It counts down to the next step, from when you follow a Train or from 45 minutes before a Reminder has you leave, until you arrive.
+_Avoid_: Widget, notification
+
 **Plan**:
 One Option door to door: the Walk to the Train, the Option, and the Walk at the other end. It says when to leave and when you'd arrive, whether or not you're on a Journey, and those two times lead each row of the lists.
 _Avoid_: Journey, itinerary
