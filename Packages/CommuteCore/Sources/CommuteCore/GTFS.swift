@@ -44,7 +44,7 @@ extension Schedule {
             lineIndex[row[0]] = try Self.index(lines.count)
             // The subway's long names are shared: the 2 and the 3 are both "7 Avenue Express".
             let name = row[1].isEmpty ? row[2] : row[1]
-            // The Bee-Line has written "0006" for the 6, which is a subway line too.
+            // The 6 is a subway line too. The Bee-Line has written it "0006".
             lines.append(system.isBus ? "\(name.drop { $0 == "0" }) bus" : name)
         }
 
@@ -187,7 +187,7 @@ extension Schedule {
     /// "MARTINE AVE @ COURT ST" as "Martine Ave at Court St".
     static func unshouted(_ name: String) -> String {
         guard !name.contains(where: \.isLowercase) else { return name.replacingOccurrences(of: " @ ", with: " at ") }
-        let initials: Set<Substring> = ["RR", "NY", "WP", "WCC", "WMC", "NW", "SW", "NE", "SE", "II"]
+        let initials: Set<Substring> = ["RR", "NY", "NYS", "US", "WCC", "FDR", "JFK", "IBM", "VA", "VFW", "NB", "SB"]
         return name.split(separator: " ").map { word in
             if word == "@" { return "at" }
             if initials.contains(word) { return String(word) }

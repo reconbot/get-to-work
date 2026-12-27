@@ -1,6 +1,6 @@
 trip_id,arrival_time,departure_time,stop_id,stop_sequence,stop_headsign,pickup_type,drop_off_type,timepoint
-6_N_A1U_1700_Mon_Fri, 17:00:00, 17:00:00,39,1,,0,0,1
-6_N_A1U_1700_Mon_Fri, 17:10:00, 17:10:00,40,2,,0,0,0
-6_N_A1U_1700_Mon_Fri, 17:40:00, 17:40:00,2,3,,0,0,1
-40_N_A1U_1800_Mon_Fri, 17:44:00, 17:44:00,4,1,,0,0,1
-40_N_A1U_1800_Mon_Fri, 18:20:00, 18:20:00,50,2,,0,0,1
+6_N_A1U_1700_Wkd_Weekdays, 17:00:00, 17:00:00,39,1,,0,0,1
+6_N_A1U_1700_Wkd_Weekdays, 17:10:00, 17:10:00,40,2,,0,0,0
+6_N_A1U_1700_Wkd_Weekdays, 17:40:00, 17:40:00,2,3,,0,0,1
+40_N_A1U_1800_Wkd_Weekdays, 17:44:00, 17:44:00,4,1,,0,0,1
+40_N_A1U_1800_Wkd_Weekdays, 18:20:00, 18:20:00,50,2,,0,0,1

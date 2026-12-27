@@ -81,7 +81,11 @@ extension System {
 
     /// A subway Train's ID ends in the path it takes, which the Feed leaves out for some and changes for
     /// others. When it sets out, its line and its direction come before: "102000_4..N06R" is "102000_4..N".
+    ///
+    /// A bus's ends in the timetable and the day it's for, and on a day that runs another's timetable the Feed can
+    /// change those. What comes before is its line, way, path and time: "6_N_A1U_1700_Sun_Sat" is "6_N_A1U_1700".
     fileprivate func liveKey(_ number: String) -> String {
+        if isBus { return number.split(separator: "_").prefix(4).joined(separator: "_") }
         guard self == .subway, let dots = number.range(of: "..") else { return number }
         return String(number[..<dots.upperBound]) + number[dots.upperBound...].prefix(1)
     }

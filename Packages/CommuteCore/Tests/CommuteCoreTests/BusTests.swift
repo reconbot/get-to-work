@@ -33,8 +33,8 @@ import Testing
 
     @Test func aLateBus() throws {
         var feed = Feed(asOf: "2026-12-23 17:12")
-        // Its first call has been made, so the Feed has dropped it.
-        feed.train("6_N_A1U_1700_Mon_Fri", [("40", at("2026-12-23 17:14")), ("3", at("2026-12-23 17:43"))])
+        // Named for another day's timetable, as on the Sunday after Christmas. Its first call has been made, so the Feed has dropped it.
+        feed.train("6_N_A1U_1700_Wkd_Sat", [("40", at("2026-12-23 17:14")), ("3", at("2026-12-23 17:43"))])
         let outlook = Outlook(try #require(options("bee-line:39", "bee-line:2").first), realtime: try feed.realtime(.beeLine, buses))
         #expect(outlook.isLive && outlook.arrival == at("2026-12-23 17:43") && outlook.hasLeft(at: at("2026-12-23 17:12")))
     }
