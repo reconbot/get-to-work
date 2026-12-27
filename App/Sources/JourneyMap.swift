@@ -10,8 +10,8 @@ struct JourneyMap: View {
     let ride: Ride
     /// Whether the navigation bar has a title to keep clear of.
     let isTitled: Bool
-    /// Whether it's the Journey you're on, so the map keeps to the Walk or Train you're at. Another shows whole.
-    let isFollowing: Bool
+    /// What to fill the map with.
+    let stretch: Stretch
     /// How much of the bottom the panel covers, once it's at rest.
     let panelHeight: CGFloat
 
@@ -35,22 +35,14 @@ struct JourneyMap: View {
         }
     }
 
-    private func stretch(_ plan: Plan) -> Stretch {
-        // A canceled Train is nothing to walk to.
-        guard isFollowing, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
-        let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
-        // Someone else's Train doesn't end with your Walk.
-        return stretch == .walkFromTrain && commute.presence(on: ride) == .elsewhere ? .train(leg: ride.option.legs.count - 1) : stretch
-    }
-
     /// The stretch to show, as large as it fits clear of the buttons.
     private func frame(in size: CGSize) -> MKMapRect {
         let plan = commute.plan(ride), width = Double(size.width), height = Double(size.height)
-        let marks = ride.mapMarks(of: stretch(plan), plan: plan, at: commute.now, schedule: commute.schedule, textSize: textSize)
+        let marks = ride.mapMarks(of: stretch, plan: plan, at: commute.now, schedule: commute.schedule, textSize: textSize)
 
         // Neither SwiftUI nor MapKit says where these are, so they're measured from screenshots.
         var covers = [
-            MapBox(left: 0, top: -60, right: isFollowing ? 150 : 68, bottom: -2), // "Other trains", or the back button
+            MapBox(left: 0, top: -60, right: 68, bottom: -2), // search or the back button
             MapBox(left: 0, top: height - 32, right: 104, bottom: height), // Apple Maps and Legal
         ]
         if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }

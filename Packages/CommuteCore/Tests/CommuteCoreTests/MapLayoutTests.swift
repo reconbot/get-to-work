@@ -88,6 +88,14 @@ import Testing
         #expect(marks(1).contains { $0.coordinate == end } && !marks(1).contains { $0.coordinate == start })
     }
 
+    @Test func aChangeFitsTheTwoStationsYouWalkBetween() throws {
+        let merged = try Schedule(merging: [schedule, SystemTests().subway])
+        let option = try #require(merged.options(for: Trip(from: "74", to: "subway:418"), leaving: at("2026-12-23 06:00")...at("2026-12-23 09:00")).first)
+        let ride = Ride(option), nowhere = Plan(ride, realtime: nil, places: Places())
+        let marks = ride.mapMarks(of: .change(to: 1), plan: nowhere, at: at("2026-12-23 06:00"), schedule: merged, textSize: 12)
+        #expect(marks.map(\.coordinate) == [option.legs[0].destination.coordinate, option.legs[1].origin.coordinate])
+    }
+
     @Test func aWalkFitsOnlyItsTwoEnds() {
         let marks = { home.mapMarks(of: $0, plan: plan(home), at: at("2026-12-23 16:55"), schedule: schedule, textSize: 12) }
         let there = marks(.walkToTrain), back = marks(.walkFromTrain)

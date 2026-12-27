@@ -10,12 +10,15 @@ struct JourneyView: View {
     /// Shows the other Trains, when this is the Journey you're on and so the app's first screen.
     var showOthers: (() -> Void)?
     @State private var isOpen = UserDefaults.standard.object(forKey: "steps") == nil || UserDefaults.standard.bool(forKey: "steps")
+    @State private var scroll = ScrollPosition(edge: .top)
     @State private var closedHeight: CGFloat = 170
     @State private var lineHeight: CGFloat = 340
     /// How far up the panel is being pulled, while a finger is on it.
     @GestureState private var pull: CGFloat = 0
     /// The runs of Stations opened up, by the ID of their first.
     @State private var unfolded: Set<String> = UserDefaults.standard.bool(forKey: "unfold") ? [Self.passedID, "more-0"] : []
+    /// The part of the way you tapped, until you get to the next one.
+    @State private var picked: Stretch? = UserDefaults.standard.bool(forKey: "zoom") ? .walkFromTrain : nil
     @Environment(\.palette) private var palette
 
     private static let passedID = "passed"
@@ -24,6 +27,14 @@ struct JourneyView: View {
     /// Nil when there's no Train to leave for.
     private var start: Plan.End? { commute.nextStep(ride).needsAnotherTrain ? nil : plan.start }
     private var isFollowing: Bool { commute.ride?.option == ride.option }
+    /// What fills the map while the steps are open: the Walk or Train you're at, or the whole of a Journey you're not on.
+    private var current: Stretch {
+        // A canceled Train is nothing to walk to.
+        guard isFollowing, !commute.nextStep(ride).needsAnotherTrain else { return .whole }
+        let stretch = ride.stretch(at: commute.now, plan: plan, position: commute.position)
+        // Someone else's Train doesn't end with your Walk.
+        return stretch == .walkFromTrain && isElsewhere ? .train(leg: ride.option.legs.count - 1) : stretch
+    }
     private var isElsewhere: Bool { commute.presence(on: ride) == .elsewhere }
 
     var body: some View {
@@ -33,7 +44,7 @@ struct JourneyView: View {
             let height = min(openHeight, max(closedHeight, (isOpen ? openHeight : closedHeight) + pull))
             ZStack(alignment: .bottom) {
                 // For where the panel comes to rest, so the map moves once and not with the finger.
-                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, isFollowing: isFollowing, panelHeight: isOpen ? openHeight : closedHeight)
+                JourneyMap(commute: commute, ride: ride, isTitled: !isFollowing, stretch: isOpen ? picked ?? current : .whole, panelHeight: isOpen ? openHeight : closedHeight)
                 VStack(spacing: 0) {
                     closedPanel
                     // Always there, or they'd fade in place while the panel slides away from them.
@@ -54,6 +65,13 @@ struct JourneyView: View {
             .animation(.snappy, value: pull == 0)
             .animation(.snappy, value: unfolded)
         }
+        .onChange(of: current) { picked = nil }
+        .onChange(of: ride.option) { picked = nil }
+        .onChange(of: isOpen) {
+            if !isOpen { picked = nil }
+            // Both ways, because pulling the panel up shows the steps before it counts as open.
+            scroll.scrollTo(edge: .top)
+        }
         // The panel says the rest, but not which day a preview is for.
         .navigationTitle(isFollowing ? "" : ride.option.departure.day(from: commute.now))
         .navigationBarTitleDisplayMode(.inline)
@@ -61,7 +79,8 @@ struct JourneyView: View {
         .toolbar {
             if let showOthers {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: showOthers) { Text("Other trains").font(.helvetica(17, bold: true)).foregroundStyle(palette.text) }
+                    Button(action: showOthers) { Image(systemName: "magnifyingglass").fontWeight(.bold).foregroundStyle(palette.text) }
+                        .accessibilityLabel("Search other trains and destinations")
                 }
             }
         }
@@ -186,7 +205,7 @@ struct JourneyView: View {
                         LineRow(mark: StopMark(kind: .place(start.symbol)), above: .none, below: .walk) {
                             entry("\(start.leaving) by", leaveBy, isMain: true)
                         }
-                        walk(start.place.walk, to: ride.option.legs[0].origin.name)
+                        walk(start.place.walk, to: ride.option.legs[0].origin.name, .walkToTrain)
                     }
                     if foldsPassed {
                         foldRow(Self.passedID, closed: "\(passed.count) stations passed", open: "Hide passed stations", above: .none, color: palette.past, isPast: true)
@@ -197,7 +216,7 @@ struct JourneyView: View {
                     trainRow
                     ahead(Array(stations.dropFirst(passed.count)), startsLine: passed.isEmpty)
                     if let finish = plan.finish, !isElsewhere {
-                        walk(finish.place.walk, to: finish.nameInSentence)
+                        walk(finish.place.walk, to: finish.nameInSentence, .walkFromTrain)
                         LineRow(mark: StopMark(kind: .place(finish.symbol)), above: .walk, below: .none) {
                             entry(finish.name, plan.arrival, isMain: true)
                         }
@@ -209,6 +228,7 @@ struct JourneyView: View {
             }
             .padding(.bottom, 8)
         }
+        .scrollPosition($scroll)
     }
 
     @ViewBuilder private func ahead(_ stations: [StationRow], startsLine: Bool) -> some View {
@@ -223,7 +243,7 @@ struct JourneyView: View {
                 foldRow(fold.id, closed: "\(fold.stops.count) \(startsLine ? "stations between" : "more stations")",
                         open: "Hide \(fold.stops.count) stations", above: .line(color), color: color)
             }
-            if row.stops[0].kind == .board, row.stops[0].leg > 0, !row.isPassed { change(to: ride.option.legs[row.stops[0].leg]) }
+            if row.stops[0].kind == .board, row.stops[0].leg > 0, !row.isPassed { change(to: row.stops[0].leg) }
             if !hidden.contains(row.id) { station(row, isFirst: startsLine && row.id == stations.first?.id) }
             if let boarding = row.stops.last, boarding.kind == .board { train(boarding.leg) }
         }
@@ -319,24 +339,44 @@ struct JourneyView: View {
         let fare: String? = leg.system == .subway ? nil : leg.isPeak ? "peak" : "off-peak"
         let line = [leg.name, track, fare].compactMap { $0 }.joined(separator: ", ")
         return LineRow(above: .line(palette.line(leg.line)), below: .line(palette.line(leg.line))) {
-            Text(line).font(.helvetica(15)).foregroundStyle(palette.faint).padding(.vertical, 8)
+            zooming(to: .train(leg: index)) { Text(line).multilineTextAlignment(.leading) }
         }
     }
 
     /// The MTA gives times to walk between its Stations, or it's a guess.
-    private func change(to leg: Option.Leg) -> some View {
-        walk("About \(Int(((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)")
+    private func change(to index: Int) -> some View {
+        let leg = ride.option.legs[index]
+        return walk("About \(Int(((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)", .change(to: index))
     }
 
-    private func walk(_ walk: Walk, to destination: String) -> some View { self.walk("\(walk.line) to \(destination)") }
+    private func walk(_ walk: Walk, to destination: String, _ stretch: Stretch) -> some View { self.walk("\(walk.line) to \(destination)", stretch) }
 
-    private func walk(_ words: String) -> some View {
+    private func walk(_ words: String, _ stretch: Stretch) -> some View {
         LineRow(above: .walk, below: .walk) {
-            Label(words, systemImage: "figure.walk")
-                .font(.helvetica(15))
-                .foregroundStyle(palette.faint)
-                .padding(.vertical, 12)
+            zooming(to: stretch) { Label(words, systemImage: "figure.walk") }
         }
+    }
+
+    /// The way between two stops: tapping it fills the map with it, and tapping it again goes back to where you are.
+    private func zooming(to stretch: Stretch, @ViewBuilder _ words: () -> some View) -> some View {
+        let isPicked = picked == stretch, isShown = picked == nil && stretch == current
+        return Button { picked = isPicked || stretch == current ? nil : stretch } label: {
+            HStack {
+                words()
+                Spacer(minLength: 8)
+                Image(systemName: isPicked ? "minus.magnifyingglass" : "plus.magnifyingglass").opacity(isShown ? 0 : 1).accessibilityHidden(true)
+            }
+            .font(.helvetica(15, bold: isPicked))
+            .foregroundStyle(isPicked ? palette.text : palette.faint)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // Without the fading that `disabled` brings: these are words to read as well.
+        .allowsHitTesting(!isShown)
+        .accessibilityRemoveTraits(isShown ? .isButton : [])
+        .accessibilityHint(isShown ? "" : isPicked ? "Zooms the map back" : "Zooms the map to this part")
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
     private func entry(_ name: String, _ time: Date, isMain: Bool = false, isPast: Bool = false) -> some View {
