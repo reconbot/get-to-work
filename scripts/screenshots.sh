@@ -58,7 +58,7 @@ shoot() { # <udid> <bundle id> <name> <launch arguments...>
 }
 
 # The iPhone app stays open and changes what it shows (App/Sources/DemoStage.swift).
-shot=0
+shot=0 is_open=
 stage() { # <name> <launch arguments...>
   local name=$1 file=build/shots/$1.png shown= try
   shift
@@ -66,9 +66,10 @@ stage() { # <name> <launch arguments...>
   printf '%s\n' "$shot" "$@" > "$stage.new"
   mv "$stage.new" "$stage"
   for try in 1 2; do
-    # It has never opened, or it has crashed.
-    if [ "$shot" = 1 ] || [ "$try" = 2 ]; then
+    # On the second try, it has crashed.
+    if [ -z "$is_open" ] || [ "$try" = 2 ]; then
       xcrun simctl launch --terminate-running-process "$phone" net.rbrtr.gettowork -demo board -stage YES > /dev/null
+      is_open=yes
     fi
     local asked=$SECONDS
     while [ $((SECONDS - asked)) -lt 60 ]; do
@@ -147,7 +148,9 @@ settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -plac
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
 settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
-shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
+settle=12 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
+# Apple's contact picker can't be closed from the app, and no sheet opens after it.
+is_open=
 settle=14 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
 shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
 # Scrolled to the end, then the same with Tomorrow tapped, which goes back to the top.
