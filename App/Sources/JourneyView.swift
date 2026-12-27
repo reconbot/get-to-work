@@ -9,6 +9,8 @@ struct JourneyView: View {
     let ride: Ride
     /// Shows the other Trains, when this is the Journey you're on and so the app's first screen.
     let showOthers: (() -> Void)?
+    /// The other Trains are over it.
+    let isCovered: Bool
     @State private var isOpen: Bool
     @State private var scroll = ScrollPosition(edge: .top)
     @State private var closedHeight: CGFloat = 170
@@ -23,8 +25,8 @@ struct JourneyView: View {
 
     private static let passedID = "passed"
 
-    init(commute: Commute, ride: Ride, showOthers: (() -> Void)? = nil) {
-        (self.commute, self.ride, self.showOthers) = (commute, ride, showOthers)
+    init(commute: Commute, ride: Ride, isCovered: Bool = false, showOthers: (() -> Void)? = nil) {
+        (self.commute, self.ride, self.isCovered, self.showOthers) = (commute, ride, isCovered, showOthers)
         // Your Journey opens on all that's left of it. A preview is for reading the steps.
         let asked = UserDefaults.standard.object(forKey: "steps") == nil ? nil : UserDefaults.standard.bool(forKey: "steps")
         _isOpen = State(initialValue: asked ?? (showOthers == nil))
@@ -98,6 +100,8 @@ struct JourneyView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Over the summary and not in it, because that's a button itself.
             summary.overlay(alignment: .topTrailing) { mainButton.padding(.top, 19).padding(.trailing, 16) }
+            // Outside the summary too, for a tap of its own.
+            if isFollowing, let change = commute.recentSwitch { news(change) }
             if !isFollowing, commute.ride != nil {
                 Text("Following this one replaces the train you're following now.")
                     .font(.helvetica(13))
@@ -158,7 +162,6 @@ struct JourneyView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if isFollowing, let change = commute.recentSwitch { note("\(change.words), so this is your train now.") }
                 if isElsewhere { note("You're not on this train, just following it.") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
@@ -170,21 +173,39 @@ struct JourneyView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(isOpen ? "Hides the steps" : "Shows every step")
-        // Global, because the panel moves under the finger.
-        .highPriorityGesture(DragGesture(minimumDistance: 10, coordinateSpace: .global)
+        .highPriorityGesture(pulling)
+    }
+
+    /// Global, because the panel moves under the finger.
+    private var pulling: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .updating($pull) { value, pull, _ in pull = -value.translation.height }
             .onEnded { value in
                 if abs(value.predictedEndTranslation.height) > 60 { isOpen = value.predictedEndTranslation.height < 0 }
-            })
+            }
     }
 
-    private func note(_ words: String) -> some View {
-        Text(words)
-            .font(.helvetica(15, bold: true))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.chip, in: .rect(cornerRadius: 10))
+    private func news(_ change: Switch) -> some View {
+        Button { withAnimation(.snappy) { commute.clearSwitch() } } label: {
+            note("\(change.words), so this is your train now.", isClearable: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Clears this message")
+        .highPriorityGesture(pulling)
+        .news(of: change, in: commute, isShown: !isCovered)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private func note(_ words: String, isClearable: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Text(words).font(.helvetica(15, bold: true)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            if isClearable { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(palette.faint).accessibilityHidden(true) }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(palette.chip, in: .rect(cornerRadius: 10))
+        .contentShape(.rect)
     }
 
     private var isWaiting: Bool { ride.progress(at: commute.now) == .waiting }

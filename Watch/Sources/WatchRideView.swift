@@ -62,7 +62,12 @@ struct WatchRideView: View {
             }
             .lineLimit(1)
             Text(words.detail).font(.footnote).lineLimit(2)
-            if isFollowing, let change = commute.recentSwitch { Text(change.words).font(.footnote.bold()).lineLimit(2) }
+            if isFollowing, let change = commute.recentSwitch {
+                Button { commute.clearSwitch() } label: { Text(change.words).font(.footnote.bold()).lineLimit(2) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Clears this message")
+                    .news(of: change, in: commute, isShown: page == 0)
+            }
             Text(words.warning ?? words.delay)
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)

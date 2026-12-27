@@ -101,6 +101,8 @@ public struct CommuteState: Sendable {
     /// Outlasts a stop between Stations, or a tunnel.
     static let nearbyLifetime: TimeInterval = 300
     static let positionLifetime: TimeInterval = 600
+    /// Long enough to look back at why your Train changed.
+    static let newsLifetime: TimeInterval = 180
     /// Moving less than this, in metres, changes no Walk by much more than half a minute.
     private static let steps = 50.0
     /// In metres a second. Faster than this you're in something.
@@ -151,6 +153,10 @@ public struct CommuteState: Sendable {
 
     /// You chose or ended a Ride on the other device. An older choice than the last changes nothing.
     public mutating func received(_ latest: Choice, at time: Date) {
+        if latest.endsNews(of: choice) {
+            choice?.newsEnds = latest.newsEnds
+            now = time
+        }
         guard latest.replaces(choice) else { return }
         choice = latest
         now = time
@@ -466,10 +472,23 @@ public struct CommuteState: Sendable {
         self.choice = Choice(new, at: time, switched: change)
     }
 
-    /// The Ride took another's place, until you're on the Train that's new.
+    /// The Ride took another's place, until you've read so or you're on the Train that's new.
     public var recentSwitch: Switch? {
         guard let ride, let change = choice?.switched, choice?.ride?.option == ride.option else { return nil }
+        if let ends = choice?.newsEnds, now >= ends { return nil }
         return now < ride.expected(ride.option.legs[change.leg].calls[0], leg: change.leg).departure ? change : nil
+    }
+
+    /// `recentSwitch` is on screen. Seeing it again doesn't keep it for longer.
+    public mutating func sawSwitch(at time: Date) {
+        guard recentSwitch != nil, choice?.newsEnds == nil else { return }
+        choice?.newsEnds = time.addingTimeInterval(Self.newsLifetime)
+    }
+
+    public mutating func clearSwitch(at time: Date) {
+        guard recentSwitch != nil else { return }
+        choice?.newsEnds = time
+        now = time
     }
 
     var isMoving: Bool { lastFix?.speed ?? 0 > Self.walkingPace }
