@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Boots a simulator and photographs `-demo` scenarios (Shared/Demo.swift) into build/shots: the key
 # screens, and any others named. screenshots.sh <built iPhone app> [name, 'journey*' or all]...
-# `screenshots.sh start` only starts the iPhone simulator, whose first start takes 6 minutes on CI, so that
-# it can happen while the app builds.
+# `screenshots.sh start` only starts the simulators, which takes minutes, so that it can go on while the app builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=$1
@@ -30,17 +29,15 @@ pick() { # <platform> <name regex>
       | .value[] | select(.name | test($name)) | {v: $v, udid}] | sort_by(.v) | last | .udid // empty'
 }
 
-start() { # <udid>
-  local quiet=()
-  while IFS= read -r label; do
-    label="${label%%#*}"; label="${label//[[:space:]]/}"
-    [ -n "$label" ] && quiet+=("--disabledJob=$label")
-  done < .github/simulator-quiet-jobs.txt
-  xcrun simctl boot "$1" "${quiet[@]}"
-}
-
 boot() { # <udid>
-  xcrun simctl list devices | grep "$1" | grep -q Shutdown && start "$1"
+  if xcrun simctl list devices | grep "$1" | grep Shutdown > /dev/null; then
+    local quiet=()
+    while IFS= read -r label; do
+      label="${label%%#*}"; label="${label//[[:space:]]/}"
+      [ -n "$label" ] && quiet+=("--disabledJob=$label")
+    done < .github/simulator-quiet-jobs.txt
+    xcrun simctl boot "$1" "${quiet[@]}"
+  fi
   # macOS has no `timeout`; perl's alarm ends a boot that never finishes.
   perl -e 'alarm shift; exec @ARGV' 600 xcrun simctl bootstatus "$1" -b > /dev/null
 }
@@ -97,16 +94,17 @@ stage() { # <name> <launch arguments...>
 }
 
 phone=$(pick iOS '^iPhone [0-9]+ Pro$')
-if [ "$app" = start ]; then start "$phone"; exit; fi
+watch=$(pick watchOS '^Apple Watch Series')
 boot "$phone"
+if [ "$app" = start ]; then
+  [ -z "$watch" ] || boot "$watch"
+  exit
+fi
 echo "iPhone booted at ${SECONDS}s"
 xcrun simctl install "$phone" "$app"
 stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
 mkdir -p "$(dirname "$stage")"
 echo "iPhone ready at ${SECONDS}s"
-# This starts while the iPhone's are taken.
-watch=$(pick watchOS '^Apple Watch Series')
-[ -z "$watch" ] || start "$watch"
 shoot "$phone" net.rbrtr.gettowork board-light -demo board
 shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
 shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
