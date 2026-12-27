@@ -9,7 +9,7 @@ struct HomeView: View {
     var body: some View {
         Group {
             if let ride = commute.ride {
-                NavigationStack { JourneyView(commute: commute, ride: ride) { showsOthers = true } }
+                NavigationStack { JourneyView(commute: commute, ride: ride, isCovered: showsOthers) { showsOthers = true } }
                     .sheet(isPresented: $showsOthers) { BoardView(commute: commute) { showsOthers = false } }
             } else {
                 BoardView(commute: commute)

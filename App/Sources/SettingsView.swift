@@ -38,7 +38,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     .tint(palette.text)
                 }
-                LeaveExampleRow(example: LeaveExample(commute.notifying, minutesToSpare: commute.places.minutesToSpare), wantsWarning: commute.notifying.lastCallMinutes > 0)
+                LeaveExampleRow(example: LeaveExample(commute.notifying, minutesToSpare: commute.places.minutesToSpare), wantsWarning: commute.notifying.lastCallMinutes > 0).id("leave")
             } header: { SettingsHeading("When to leave") }
 
             Section {
@@ -260,10 +260,11 @@ struct SettingsPage<Content: View>: View {
     var body: some View {
         ScrollViewReader { reader in
             list
-                // `-settings-end YES`: what CI photographs.
+                // `-settings-end YES` or `-settings-leave YES`: what CI photographs.
                 .task {
-                    guard UserDefaults.standard.bool(forKey: "settings-end"), (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-                    reader.scrollTo("end", anchor: .bottom)
+                    let anchor = ["end", "leave"].first { UserDefaults.standard.bool(forKey: "settings-\($0)") }
+                    guard let anchor, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                    reader.scrollTo(anchor, anchor: .bottom)
                 }
         }
     }

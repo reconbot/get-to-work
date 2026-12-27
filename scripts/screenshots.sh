@@ -146,6 +146,7 @@ settle=20 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -se
 shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
 settle=14 shoot "$phone" net.rbrtr.gettowork settings-light -demo board -theater YES -places YES
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -places YES -settings-end YES
+settle=8 shoot "$phone" net.rbrtr.gettowork settings-leave-light -demo board -places YES -settings-leave YES
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
 settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
