@@ -146,7 +146,8 @@ final class Commute {
             #if os(watchOS)
             if UserDefaults.standard.bool(forKey: "due"), let home = places[.home], let work = places[.work] {
                 var routine = Routine()
-                let reminder = Reminder(to: .address(home))
+                var reminder = Reminder(to: .address(home))
+                reminder.arriveBy = 19 * 60 + 30
                 routine[reminder.id] = reminder
                 change { $0.expect(routine.journeys(in: schedule, places: places, at: work.coordinate, from: now, days: 1), at: now) }
             }

@@ -233,7 +233,8 @@ struct SettingsPage<Content: View>: View {
         }
         .mapList()
         .buttonStyle(.plain)
-        .tint(palette.line("Harlem"))
+        // In the list's own tint a switch that's on is white on white at night.
+        .toggleStyle(SwitchToggleStyle(tint: palette.line("Harlem")))
         // The title is on the screen, larger than a bar can draw it.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
