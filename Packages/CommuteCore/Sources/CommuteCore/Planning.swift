@@ -52,13 +52,13 @@ extension Places {
         return Schedule.calendar.nextDate(after: now, matching: DateComponents(hour: hour, minute: 0), matchingPolicy: .nextTime)!
     }
 
-    /// Tomorrow's first look: to work in the morning on the usual Trip, whichever way it shows now,
-    /// or any other Trip from the same hour.
+    /// Tomorrow's first look: to work in the morning on the usual Trip, whichever way it shows now or when
+    /// it shows none, or any other Trip from the same hour.
     public func tomorrow(for trip: Trip?, after now: Date) -> (trip: Trip?, start: Date) {
         let calendar = Schedule.calendar
         let day = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         let start = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: day)!
-        return (isWayHome(trip) ? usualTrip : trip, start)
+        return (trip == nil || isWayHome(trip) ? usualTrip : trip, start)
     }
 
     private func isWayHome(_ trip: Trip?) -> Bool { trip != nil && trip == usualTrip?.reversed }

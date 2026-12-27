@@ -20,7 +20,7 @@ open GetToWork.xcodeproj
 
 With a paid membership in the [Apple Developer Program](https://developer.apple.com/programs/):
 
-1. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), register the App Group `group.net.rbrtr.gettowork`, then three explicit App IDs: `net.rbrtr.gettowork`, `net.rbrtr.gettowork.watchkitapp` and `net.rbrtr.gettowork.widget`. On the first and last, tick **App Groups**, click **Configure** and pick that group.
+1. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), register the App Group `group.net.rbrtr.gettowork`, then three explicit App IDs: `net.rbrtr.gettowork`, `net.rbrtr.gettowork.watchkitapp` and `net.rbrtr.gettowork.widget`. On the first and last, tick **App Groups**, click **Configure** and pick that group. On the first, tick **Time Sensitive Notifications** too.
 2. In [App Store Connect](https://appstoreconnect.apple.com/apps), add a new iOS app with bundle ID `net.rbrtr.gettowork`. Ours is named "Get Me To Work", since names are unique on the App Store; the phone still shows "Get to Work".
 3. Under **Users and Access → Integrations → App Store Connect API**, create a **team** key with the **Admin** role (ADR 0001 says why). Download the `.p8`: Apple offers it once.
 

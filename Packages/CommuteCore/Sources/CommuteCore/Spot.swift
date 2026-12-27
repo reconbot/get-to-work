@@ -2,9 +2,24 @@ import Foundation
 
 /// Somewhere to go or to start from: what a search finds, and what you can save.
 public enum Spot: Sendable, Hashable, Codable {
-    case place(Places.Kind)
     case station(Station.ID)
     case address(Place)
+
+    /// Up to 0.13, a Reminder was to "home" or "work", wherever that was.
+    private enum Stored: Decodable {
+        case place(String), station(Station.ID), address(Place)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        self = switch try Stored(from: decoder) {
+        case .place(let name): .old(name)
+        case .station(let id): .station(id)
+        case .address(let place): .address(place)
+        }
+    }
+
+    /// `Routine.adopt` puts the saved address in its place.
+    static func old(_ name: String) -> Spot { .station("0.13:\(name)") }
 
     var isStation: Bool { if case .station = self { true } else { false } }
 
@@ -16,20 +31,53 @@ public enum Spot: Sendable, Hashable, Codable {
 }
 
 extension Places {
-    /// The Station you'd use for it. Home and work may not be set.
-    public func station(for spot: Spot) -> Station.ID? {
+    public func station(for spot: Spot) -> Station.ID {
         switch spot {
-        case .place(let kind): self[kind]?.station
         case .station(let id): id
         case .address(let place): place.station
         }
     }
 
+    /// As it's saved now, with its latest name and Walk.
+    public func current(_ spot: Spot) -> Spot { savedIndex(of: spot).map { saved[$0] } ?? spot }
+
     /// What a Station stands for: the address you picked, home or work, or only itself.
     public func spot(at station: Station.ID) -> Spot {
-        if let place = picked.first(where: { $0.station == station }) { return .address(place) }
-        return kind(at: station).map { .place($0) } ?? .station(station)
+        if let place = picked.first(where: { $0.station == station }) { return current(.address(place)) }
+        return usualPlaces.first { $0.station == station }.map(Spot.address) ?? .station(station)
     }
+
+    /// The name you gave a Station.
+    public func ownName(of station: Station.ID) -> String? { stationNames[station] }
+
+    /// Calls it that, or by its own name again when there's nothing in it.
+    public mutating func rename(_ spot: Spot, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let index = savedIndex(of: spot) else { return }
+        switch saved[index] {
+        case .station(let id): stationNames[id] = name.isEmpty ? nil : name
+        case .address(var place):
+            place.name = name.isEmpty ? place.role?.name : name
+            saved[index] = .address(place)
+        }
+    }
+
+    /// Saves your home or work, or gives it another address. Home comes first and work next.
+    public mutating func set(_ place: Place) {
+        if let old = place.role.flatMap({ self[$0] }) { return replace(.address(old), with: .address(place)) }
+        saved.insert(.address(place), at: place.role == .home ? 0 : self[.home] == nil ? 0 : 1)
+    }
+
+    /// Puts another address, Station or Walk in its place.
+    public mutating func replace(_ spot: Spot, with new: Spot) {
+        guard let index = savedIndex(of: spot) else { return }
+        // Where it is may be another you saved already.
+        if let other = savedIndex(of: new), other != index { saved.remove(at: index) } else { saved[index] = new }
+        forgetNames()
+    }
+
+    /// Of Stations you no longer save.
+    private mutating func forgetNames() { stationNames = stationNames.filter { isSaved(.station($0.key)) } }
 
     private func savedIndex(of spot: Spot) -> Int? { saved.firstIndex { $0.isSame(as: spot) } }
 
@@ -44,10 +92,10 @@ extension Places {
 
     public func isSaved(_ spot: Spot) -> Bool { savedIndex(of: spot) != nil }
 
-    /// Saves it, or takes it off again. Home and work are always there.
+    /// Saves it, or takes it off again.
     public mutating func toggleSaved(_ spot: Spot) {
-        if case .place = spot { return }
         if let index = savedIndex(of: spot) { saved.remove(at: index) } else { saved.append(spot) }
+        forgetNames()
     }
 }
 
@@ -92,8 +140,11 @@ extension CommuteState {
     /// The Station to leave from for `destination`, going by where you are. Nil when that's not known,
     /// or you're there.
     func startingStation(to destination: Station.ID, at time: Date) -> Station.ID? {
-        guard let position = position(at: time) else { return nil }
-        let usual = [places.home, places.work].compactMap { $0.flatMap { schedule.station($0.station) } }
+        position(at: time).flatMap { startingStation(to: destination, from: $0) }
+    }
+
+    func startingStation(to destination: Station.ID, from position: Coordinate) -> Station.ID? {
+        let usual = places.usualPlaces.compactMap { schedule.station($0.station) }
             .map { (id: $0.id, metres: $0.coordinate.metres(to: position)) }
             .filter { $0.metres < Self.aroundStation }
             .min { $0.metres < $1.metres }

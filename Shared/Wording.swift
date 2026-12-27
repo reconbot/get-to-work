@@ -24,6 +24,7 @@ extension Commute {
         if ends.origin == nil {
             return ("Where are you leaving from?", "With location on, the app uses the station nearest you. You can also \(pick).")
         }
+        if ends.destination == nil, places[.home] != nil { return ("Where to?", "You're home, with no reminder coming up. When you're going somewhere, \(pick).") }
         if ends.destination == nil { return ("Which station is home?", "The app doesn't know yet, so \(pick).") }
         return nil
     }
@@ -128,7 +129,7 @@ extension JourneyAlert {
         case .leave(_, isCanceled: true):
             return ("Your train is canceled", "The \(name) isn't running. Open the app for the next one.")
         case .leave(let start, isCanceled: false):
-            return (start.map { "Leave \($0.rawValue) now" } ?? "Leave now", "Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).")
+            return (start.map { "Leave \($0) now" } ?? "Leave now", "Your train leaves \(train.origin.name) at \(Outlook(ride.option, realtime: realtime).departure.clock).")
         case .track(let track, let isChange):
             return (isChange ? "Track changed to \(track)" : "Track \(track)", "For the \(name).")
         case .nextStop:
@@ -150,12 +151,10 @@ extension Notice {
     var words: (title: String, body: String) {
         let option = journey.option, train = option.legs[0]
         let there = switch journey.destination {
-        case .place(.home): "home"
-        case .place(.work): "at work"
         case .station: "at \(option.legs[option.legs.count - 1].destination.name)"
-        case .address(let place): "at \(place.name ?? place.address)"
+        case .address(let place): place.shortName == "home" ? "home" : "at \(place.shortName ?? place.name ?? place.address)"
         }
-        let leave = if case .place(let kind) = journey.start { "Leave \(kind.rawValue)" } else { "Leave" }
+        let leave = if case .address(let place) = journey.start, let name = place.shortName { "Leave \(name)" } else { "Leave" }
         return (minutesBefore == 0 ? "\(leave) now" : "\(leave) in \(minutesBefore) min", "Your train leaves \(train.origin.name) at \(train.departure.clock). You'd be \(there) at \(journey.arrival.clock).")
     }
 }
@@ -188,20 +187,25 @@ extension Switch {
     }
 }
 
-extension Places.Kind {
-    var symbol: String { self == .home ? "house.fill" : "briefcase.fill" }
+extension Place {
+    var symbol: String {
+        switch role {
+        case .home: "house.fill"
+        case .work: "briefcase.fill"
+        case nil: "mappin"
+        }
+    }
 }
 
 extension Plan.End {
-    var symbol: String { isHere ? "location.fill" : kind?.symbol ?? "mappin" }
+    var symbol: String { isHere ? "location.fill" : place.symbol }
 }
 
 extension Commute {
     /// "Home" and "Tarrytown", "Bryant Park" and "Grand Central", or "Beacon" and "Metro-North".
     func words(for spot: Spot) -> (name: String, detail: String) {
         switch spot {
-        case .place(let kind): (kind.name, places[kind].map { station($0.station) } ?? "Not set")
-        case .station(let id): (station(id), System(of: id).name)
+        case .station(let id): places.ownName(of: id).map { ($0, station(id)) } ?? (station(id), System(of: id).name)
         case .address(let place): (place.name ?? place.address, station(place.station))
         }
     }

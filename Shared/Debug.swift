@@ -1,5 +1,4 @@
 import CommuteCore
-import CoreLocation
 import Foundation
 
 /// What the Debug screens show and the debug report holds. Nothing here leaves the device until its
@@ -92,14 +91,13 @@ extension Commute {
         #if os(iOS)
         facts.append(DebugFact(name: "Alerts", value: alertsAreOff ? "Off in Settings" : "Allowed, or not asked yet"))
         #endif
-        for kind in Places.Kind.allCases {
-            facts.append(DebugFact(name: kind.name, value: places[kind].map { "\(station($0.station)), \($0.walk.line)" } ?? "Not set"))
+        for role in Place.Role.allCases {
+            facts.append(DebugFact(name: role.name, value: places[role].map { "\(station($0.station)), \($0.walk.line)" } ?? "Not set"))
         }
-        if places.home == nil { facts.append(DebugFact(name: "Stand-in for home", value: places.standIn.map { station($0) } ?? "None yet")) }
+        if places[.home] == nil { facts.append(DebugFact(name: "Stand-in for home", value: places.standIn.map { station($0) } ?? "None yet")) }
         facts.append(DebugFact(name: WatchLink.otherDevice, value: WatchLink.state))
         #if os(iOS)
-        let mayLocate = CLLocationManager().isAuthorizedForWidgetUpdates ? "location allowed" : "location not allowed"
-        facts.append(DebugFact(name: "Widget", value: AppGroup.isShared ? "Shares this app's data, \(mayLocate)" : "No App Group in this build"))
+        facts.append(DebugFact(name: "Widget", value: AppGroup.isShared ? "Shares this app's data, \(AppGroup.expectedTrips.count) expected trips" : "No App Group in this build"))
         #endif
         return facts
     }

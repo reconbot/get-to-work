@@ -71,6 +71,8 @@ private struct MapRows: ViewModifier {
             .foregroundStyle(palette.text)
             .listRowBackground(Color.clear)
             .listRowSeparatorTint(palette.past)
+            // It would start at the row's first words, past any symbol.
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
 

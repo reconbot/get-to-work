@@ -5,7 +5,7 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
     public enum Repeats: String, Sendable, Codable, CaseIterable { case once, daily, weekly }
 
     public let id: UUID
-    public let spot: Spot
+    public internal(set) var spot: Spot
     public var isOn = true
     public var repeats = Repeats.weekly
     /// For `weekly`, as `Calendar` counts them, with Sunday as 1.
@@ -16,15 +16,15 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
     public var arriveBy: Int
     /// It comes only when you're here. Nil for wherever you are.
     public var onlyAt: Spot?
-    /// The day you're not going, as `Schedule.dayNumber` has it.
-    private var skipped: Int?
+    /// The days you're not going, as `Schedule.dayNumber` has them. It comes again after.
+    private var skipped: Set<Int> = []
 
     public init(to spot: Spot, id: UUID = UUID()) {
         self.id = id
         self.spot = spot
         arriveBy = switch spot {
-        case .place(.work): 510
-        case .place(.home): 1_080
+        case .address(let place) where place.role == .work: 510
+        case .address(let place) where place.role == .home: 1_080
         default: 720
         }
     }
@@ -38,9 +38,20 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
         }
     }
 
-    public mutating func skip(on day: Date) { skipped = Schedule.dayNumber(day) }
-    public mutating func unskip() { skipped = nil }
-    public func isSkipped(on day: Date) -> Bool { skipped == Schedule.dayNumber(day) }
+    public mutating func setSkipped(_ isSkipped: Bool, on day: Date) {
+        if isSkipped { skipped.insert(Schedule.dayNumber(day)) } else { skipped.remove(Schedule.dayNumber(day)) }
+    }
+
+    public func isSkipped(on day: Date) -> Bool { skipped.contains(Schedule.dayNumber(day)) }
+
+    /// When it next has you there by, whether or not you skip that one. Nil when it's off, or once it's over.
+    public func next(after now: Date) -> Date? {
+        guard isOn else { return nil }
+        let days = repeats == .once ? [date] : (0...7).map { Schedule.calendar.date(byAdding: .day, value: $0, to: now)! }
+        return days.lazy.compactMap(arrival).first { $0 > now }
+    }
+
+    fileprivate mutating func forgetSkips(before now: Date) { skipped = skipped.filter { $0 >= Schedule.dayNumber(now) } }
 
     /// When you want to be there on that day, or nil when it isn't one of its days.
     func arrival(on day: Date) -> Date? {
@@ -68,7 +79,8 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
         date = try values.decodeIfPresent(Date.self, forKey: .date) ?? .now
         arriveBy = try values.decode(Int.self, forKey: .arriveBy)
         onlyAt = try values.decodeIfPresent(Spot.self, forKey: .onlyAt)
-        skipped = try values.decodeIfPresent(Int.self, forKey: .skipped)
+        // 0.13 had room for one day.
+        skipped = (try? values.decodeIfPresent(Set<Int>.self, forKey: .skipped)) ?? []
     }
 }
 
@@ -95,12 +107,39 @@ public struct Routine: Sendable, Hashable, Codable {
 
     /// Forgets those to somewhere you no longer have, and those only from there.
     public mutating func keepOnly(savedIn places: Places) {
-        func isGone(_ spot: Spot) -> Bool { if case .place(let kind) = spot { places[kind] == nil } else { !places.isSaved(spot) } }
-        reminders.removeAll { isGone($0.spot) || $0.onlyAt.map(isGone) ?? false }
+        reminders.removeAll { !places.isSaved($0.spot) || $0.onlyAt.map { !places.isSaved($0) } ?? false }
     }
 
-    /// Those for one day only, once it's over.
-    public mutating func removePast(at now: Date) { reminders.removeAll { $0.isPast(at: now) } }
+    /// The destination has another address or Station now.
+    public mutating func replace(_ spot: Spot, with new: Spot) {
+        for index in reminders.indices {
+            if reminders[index].spot.isSame(as: spot) { reminders[index].spot = new }
+            if reminders[index].onlyAt?.isSame(as: spot) == true { reminders[index].onlyAt = new }
+        }
+    }
+
+    /// Up to 0.13, home and work weren't among what you saved.
+    public mutating func adopt(_ places: Places) {
+        for place in places.usualPlaces { replace(.old(place.role!.rawValue), with: .address(place)) }
+    }
+
+    /// Those for one day only, once it's over, and the days you skipped.
+    public mutating func removePast(at now: Date) {
+        reminders.removeAll { $0.isPast(at: now) }
+        for index in reminders.indices { reminders[index].forgetSkips(before: now) }
+    }
+
+    /// Those still to come on `day`, soonest first.
+    public func reminders(on day: Date, after now: Date) -> [Reminder] {
+        reminders.compactMap { reminder in reminder.isOn ? reminder.arrival(on: day).flatMap { $0 > now ? (reminder, $0) : nil } : nil }
+            .sorted { $0.1 < $1.1 }
+            .map(\.0)
+    }
+
+    /// You're going nowhere that day, or are after all. The Reminders come again after.
+    public mutating func setSkipped(_ isSkipped: Bool, on day: Date) {
+        for index in reminders.indices where reminders[index].isOn && reminders[index].arrival(on: day) != nil { reminders[index].setSkipped(isSkipped, on: day) }
+    }
 
     private enum CodingKeys: String, CodingKey { case reminders }
     private enum OldKeys: String, CodingKey { case visits, days, goesToWork, goesHome, atWorkBy, homeBy }
@@ -118,8 +157,8 @@ public struct Routine: Sendable, Hashable, Codable {
         }
         // 0.12's: one set of days, for home and work.
         let days = try old.decode(Set<Int>.self, forKey: .days)
-        for (kind, isOn, time) in [(Places.Kind.work, OldKeys.goesToWork, OldKeys.atWorkBy), (.home, .goesHome, .homeBy)] where try old.decode(Bool.self, forKey: isOn) {
-            var reminder = Reminder(to: .place(kind))
+        for (name, isOn, time) in [("work", OldKeys.goesToWork, OldKeys.atWorkBy), ("home", .goesHome, .homeBy)] where try old.decode(Bool.self, forKey: isOn) {
+            var reminder = Reminder(to: .old(name))
             (reminder.days, reminder.arriveBy) = (days, try old.decode(Int.self, forKey: time))
             reminders.append(reminder)
         }
@@ -136,6 +175,8 @@ public struct Routine: Sendable, Hashable, Codable {
                 .filter { $0.isOn && !$0.isSkipped(on: day) && !places.isAt($0.spot, position, in: schedule) }
                 .filter { $0.onlyAt.map { places.isAt($0, position, in: schedule) } ?? true }
                 .compactMap { reminder in
+                    var reminder = reminder
+                    reminder.spot = places.current(reminder.spot)
                     guard let arriveBy = reminder.arrival(on: day), arriveBy > now,
                           let journey = schedule.journey(startingAt: position, for: reminder, by: arriveBy, places: places), journey.leaveBy > now else { return nil }
                     return journey
@@ -162,29 +203,28 @@ extension Schedule {
 
     fileprivate func metres(from position: Coordinate, to spot: Spot, places: Places) -> Double? {
         let there: Coordinate? = switch spot {
-        case .place(let kind): places[kind]?.coordinate
         case .station(let id): station(id)?.coordinate
         case .address(let place): place.coordinate
         }
         return there.map(position.metres)
     }
 
-    /// From home, work or somewhere you saved it counts the Walk from there. From anywhere else it starts at a
+    /// From somewhere you saved it counts the Walk from there. From anywhere else it starts at a
     /// Station you can walk to, and there's none when that's too far.
     fileprivate func journey(startingAt position: Coordinate, for reminder: Reminder, by arriveBy: Date, places: Places) -> RoutineJourney? {
-        if let start = ([.place(.home), .place(.work)] + places.saved).first(where: { places.isAt($0, position, in: self) }) {
+        if let start = places.saved.first(where: { places.isAt($0, position, in: self) }) {
             return journey(from: start, for: reminder, by: arriveBy, places: places)
         }
         guard let nearest = nearestStation(to: position), Walk.estimated(from: position, to: nearest.coordinate).duration <= Walk.longest else { return nil }
         var places = places
-        // You're not at the one that uses this Station, so its Walk isn't yours.
-        for kind in Places.Kind.allCases where places[kind]?.station == nearest.id { places[kind] = nil }
+        // You're not at any that uses this Station, so its Walk isn't yours.
+        places.saved = places.saved.filter { places.station(for: $0) != nearest.id }
         return journey(from: .station(nearest.id), for: reminder, by: arriveBy, places: places, position: position)
     }
 
     fileprivate func journey(from start: Spot, for reminder: Reminder, by arriveBy: Date, places: Places, position: Coordinate? = nil) -> RoutineJourney? {
-        let destination = reminder.spot
-        guard let origin = places.station(for: start), let end = places.station(for: destination), origin != end else { return nil }
+        let destination = reminder.spot, origin = places.station(for: start), end = places.station(for: destination)
+        guard origin != end else { return nil }
         let trip = Trip(from: origin, to: end), places = places.picking([destination, start]), window = arriveBy.addingTimeInterval(-Self.longestJourney)...arriveBy
         let reach = reach(of: trip, places: places, position: position, isStartPicked: start.isStation && position == nil, isEndPicked: destination.isStation)
         let options = trip.needsConnections && reach.hasChoice ? connections(from: reach.starts, to: reach.ends, leaving: window) : options(for: trip, leaving: window)
@@ -200,19 +240,21 @@ extension Schedule {
 }
 
 /// One Journey of your Routine: the Option it starts with, and when to leave.
-public struct RoutineJourney: Sendable, Hashable, Identifiable {
+public struct RoutineJourney: Sendable, Hashable, Identifiable, Codable {
     /// The Reminder it's for.
     public let reminderID: Reminder.ID
-    public let start: Spot
-    public let destination: Spot
+    public private(set) var start: Spot
+    public private(set) var destination: Spot
     /// When you want to be there.
     public let by: Date
     public let option: Option
     public let leaveBy: Date
     public let arrival: Date
 
-    /// How long before you have to leave the app takes it to be where you're going, and starts the Journey if you're where it starts.
+    /// How long before you have to leave the app starts the Journey, if you're where it starts.
     static let headStart: TimeInterval = 2_700
+    /// How long before you have to leave the app takes it to be where you're going.
+    static let guessAhead: TimeInterval = 7_200
     /// How long before you want to be there the app mentions it.
     static let lookAhead: TimeInterval = 18_000
 
@@ -224,6 +266,12 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable {
         let onFoot = plan.departure.addingTimeInterval(-(walk ?? 0) - Double(places.minutesToSpare) * 60 - (option.legs[0].mayLeaveEarly ? 300 : 0))
         // The Plan would count the Walk from home or work if one is near the Station.
         leaveBy = walk == nil ? plan.leaveBy ?? onFoot : onFoot
+    }
+
+    var withoutPaths: RoutineJourney {
+        var journey = self
+        (journey.start, journey.destination) = (start.withoutPath, destination.withoutPath)
+        return journey
     }
 
     public static let idPrefix = "routine-"
@@ -246,6 +294,8 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
     /// Again when it's time, after a Notice that came before.
     public var repeats = true
     public var hasSound = true
+    /// They come through a Focus and the scheduled summary, as long as iOS's own switch for that is on.
+    public var isTimeSensitive = true
 
     public init() {}
 
@@ -280,32 +330,33 @@ extension CommuteState {
     func dueJourney(at time: Date) -> RoutineJourney? {
         guard ride == nil, nearby == nil, plannedStart == nil, !hasPicks, !isMoving else { return nil }
         return routineJourneys.first { journey in
-            guard isSoon(journey, at: time), let position = position(at: time) else { return false }
+            guard isWithin(RoutineJourney.headStart, journey, at: time), let position = position(at: time) else { return false }
             return schedule.metres(from: position, to: journey.start, places: places).map { $0 < Self.aroundStation } ?? false
         }
     }
 
     /// The Journey the app guesses you're about to make, wherever you are, unless you're there already.
-    func expectedJourney(at time: Date) -> RoutineJourney? {
-        guard ride == nil else { return nil }
-        return routineJourneys.first { isSoon($0, at: time) && !isThere($0, at: time) }
+    func expectedJourney(at time: Date) -> RoutineJourney? { ride == nil ? expectedJourney(at: time, from: position(at: time)) : nil }
+
+    func expectedJourney(at time: Date, from position: Coordinate?) -> RoutineJourney? {
+        routineJourneys.first { isWithin(RoutineJourney.guessAhead, $0, at: time) && !isThere($0, at: position) }
     }
 
     /// The next Journey of your Routine, for the list to mention before it's time.
     public var due: RoutineJourney? {
         guard ride == nil, nearby == nil, plannedStart == nil else { return nil }
-        return routineJourneys.first { $0.by.timeIntervalSince(now) <= RoutineJourney.lookAhead && isAhead($0, at: now) && !isThere($0, at: now) }
+        return routineJourneys.first { $0.by.timeIntervalSince(now) <= RoutineJourney.lookAhead && isAhead($0, at: now) && !isThere($0, at: position(at: now)) }
     }
 
-    private func isSoon(_ journey: RoutineJourney, at time: Date) -> Bool {
-        journey.leaveBy.timeIntervalSince(time) <= RoutineJourney.headStart && isAhead(journey, at: time)
+    private func isWithin(_ interval: TimeInterval, _ journey: RoutineJourney, at time: Date) -> Bool {
+        journey.leaveBy.timeIntervalSince(time) <= interval && isAhead(journey, at: time)
     }
 
     private func isAhead(_ journey: RoutineJourney, at time: Date) -> Bool {
         time.timeIntervalSince(journey.leaveBy) < Double(places.minutesToSpare) * 60 && !journey.isCovered(by: choice)
     }
 
-    private func isThere(_ journey: RoutineJourney, at time: Date) -> Bool {
-        position(at: time).map { places.isAt(journey.destination, $0, in: schedule) } ?? false
+    private func isThere(_ journey: RoutineJourney, at position: Coordinate?) -> Bool {
+        position.map { places.isAt(journey.destination, $0, in: schedule) } ?? false
     }
 }

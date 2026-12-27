@@ -24,7 +24,7 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
         // An 8 minute walk and 3 to spare.
         #expect(plan.leaveBy == at("2026-12-23 06:38"))
         #expect(plan.arrival == at("2026-12-23 07:37"))
-        #expect(plan.start?.kind == .home && plan.finish?.kind == .work)
+        #expect(plan.start?.place.role == .home && plan.finish?.place.role == .work)
     }
 
     @Test func goingHomeSwapsTheWalks() {
@@ -62,9 +62,9 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
     }
 
     @Test func suggestsTheNearestStationAndGrandCentralForWorkWhenItIsAWalkAway() {
-        #expect(schedule.suggestedStation(for: .home, near: Coordinate(latitude: 41.03, longitude: -73.78))?.id == "74")
-        #expect(schedule.suggestedStation(for: .work, near: Coordinate(latitude: 40.758, longitude: -73.985))?.id == "1")
-        #expect(schedule.suggestedStation(for: .work, near: Coordinate(latitude: 41.2, longitude: -73.73))?.id == "80")
+        #expect(schedule.suggestedStation(isWork: false, near: Coordinate(latitude: 41.03, longitude: -73.78))?.id == "74")
+        #expect(schedule.suggestedStation(isWork: true, near: Coordinate(latitude: 40.758, longitude: -73.985))?.id == "1")
+        #expect(schedule.suggestedStation(isWork: true, near: Coordinate(latitude: 41.2, longitude: -73.73))?.id == "80")
     }
 }
 

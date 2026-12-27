@@ -66,6 +66,12 @@ public struct CommuteState: Sendable {
     /// The one of those that decides where the list goes, while you've picked nothing.
     private(set) var expected: RoutineJourney?
 
+    /// What you last picked, here or on the other device. It outlasts the pick.
+    public internal(set) var picks: Picks?
+    /// On the Watch, where the iPhone expects you to be going. It stands in while the Watch can't tell where you are.
+    var told: [ExpectedTrip] = []
+    private var shownTold: TripEnds?
+
     private var tooLate: [Outlook] = []
     /// The last Options to have gone or be out of reach, then those you can still catch.
     public var earlier: [Outlook] { tooLate.filter { $0.option != nearby?.option }.suffix(2) }
@@ -77,12 +83,12 @@ public struct CommuteState: Sendable {
     public private(set) var plannedStart: Date?
     private var plannedAt = Date.distantPast
     /// The Trip shown before planning tomorrow turned it round, to go back to with now.
-    private var tripBeforeTomorrow: Trip?
+    private var tripBeforeTomorrow: TripEnds?
 
     /// Cleared by a swap or a Station pick, so a position fix doesn't undo it.
-    private var followsLocation = true
+    private(set) var followsLocation = true
     /// When you last picked the Stations. For a while after, coming back doesn't replace them with the nearest.
-    private var pickedAt = Date.distantPast
+    private(set) var pickedAt = Date.distantPast
     /// Until then a better fix may still change the Stand-in: the first can be a Station or two off.
     private var settlesUntil = Date.distantPast
     /// The last good position, for whether you're already on your way.
@@ -106,7 +112,7 @@ public struct CommuteState: Sendable {
         self.schedule = schedule
         self.realtime = realtime
         self.places = places
-        self.ends = ends ?? places.usualEnds
+        self.ends = ends ?? places.lastGuess(from: .unknown, at: now)
         self.ride = ride
         self.choice = choice
         self.nearby = nearby
@@ -167,7 +173,7 @@ public struct CommuteState: Sendable {
         // Only this device knows.
         places.here = old.here
         // A Stand-in that changes under a Trip you picked leaves it alone.
-        let hasMoved = places.home?.station != old.home?.station || places.work?.station != old.work?.station
+        let hasMoved = places.saved.map(places.station) != old.saved.map(old.station)
         if places.usualEnds != old.usualEnds, hasMoved || followsLocation && !hasPicks {
             (destinationPick, startPick) = (nil, nil)
             show(guess(at: time), at: time)
@@ -187,7 +193,7 @@ public struct CommuteState: Sendable {
         if ride == nil, position(at: time) == nil { places.here = nil }
         if plannedStart != nil, time.timeIntervalSince(plannedAt) > Self.planLifetime { plan(from: nil, at: time) }
         if time.timeIntervalSince(selectedAt) > Self.planLifetime { selected = nil }
-        if hasPicks, time.timeIntervalSince(pickedAt) > Self.pickLifetime { go(to: nil, from: nil, at: time) }
+        if hasPicks, time.timeIntervalSince(pickedAt) > Self.pickLifetime { pick(nil, from: nil, at: time) }
     }
 
     /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
@@ -212,7 +218,7 @@ public struct CommuteState: Sendable {
         // Fixes come every second, and a Train doesn't change that fast.
         guard plannedStart == nil, isFirst || fix.time.timeIntervalSince(lookedAt) >= 5 else { return }
         lookedAt = fix.time
-        if isFirst { settlesUntil = places.home == nil ? fix.time.addingTimeInterval(30) : fix.time }
+        if isFirst { settlesUntil = places[.home] == nil ? fix.time.addingTimeInterval(30) : fix.time }
         if findNearby(fix, at: time) {
             settlesUntil = .distantPast
         } else if fix.time <= settlesUntil || trip == nil, followsLocation || hasPicks, nearby == nil {
@@ -242,11 +248,11 @@ public struct CommuteState: Sendable {
     private mutating func start(near location: Coordinate, at time: Date) {
         expected = expectedJourney(at: time)
         if hasPicks || expected != nil { return showPicks(at: time) }
-        if let trip, places.home != nil || time.timeIntervalSince(pickedAt) < Self.pickLifetime {
+        if let trip, time.timeIntervalSince(pickedAt) < Self.pickLifetime {
             return show(TripEnds(trip.starting(near: location, in: schedule)), at: time)
         }
         places.standIn(near: location, in: schedule, at: now)
-        show(places.usualEnds(startingNear: location, in: schedule), at: time)
+        show(guess(at: time), at: time)
     }
 
     private mutating func findNearby(_ fix: Fix, at time: Date) -> Bool {
@@ -282,7 +288,7 @@ public struct CommuteState: Sendable {
         plannedAt = time
         if start == nil, let trip = tripBeforeTomorrow {
             tripBeforeTomorrow = nil
-            show(TripEnds(trip), at: time)
+            show(trip, at: time)
         }
         refresh(at: time)
     }
@@ -291,7 +297,7 @@ public struct CommuteState: Sendable {
     public mutating func planTomorrow(at time: Date) {
         let tomorrow = places.tomorrow(for: trip, after: now)
         if !hasPicks, let morning = tomorrow.trip, morning != trip {
-            tripBeforeTomorrow = trip
+            tripBeforeTomorrow = ends
             show(TripEnds(morning), at: time)
         }
         plan(from: min(tomorrow.start, plannableTimes.upperBound), at: time)
@@ -304,13 +310,13 @@ public struct CommuteState: Sendable {
     /// Lists the Trains to somewhere you picked, or with nil to where the app would guess. Starts no Journey.
     public mutating func go(to spot: Spot?, at time: Date) {
         // Going to where you'd start turns the Trip round.
-        let turns = spot.flatMap(places.station) != nil && spot.flatMap(places.station) == startPick.flatMap(places.station)
+        let turns = spot.map(places.station) != nil && spot.map(places.station) == startPick.map(places.station)
         go(to: spot, from: turns ? destination : startPick, at: time)
     }
 
     /// Starts from somewhere you picked, or with nil from where you are.
     public mutating func start(from spot: Spot?, at time: Date) {
-        let turns = spot.flatMap(places.station) != nil && spot.flatMap(places.station) == ends.destination
+        let turns = spot.map(places.station) != nil && spot.map(places.station) == ends.destination
         go(to: turns ? origin : destinationPick ?? (spot == nil ? nil : destination), from: spot, at: time)
     }
 
@@ -320,6 +326,11 @@ public struct CommuteState: Sendable {
     }
 
     private mutating func go(to destination: Spot?, from start: Spot?, at time: Date) {
+        pick(destination, from: start, at: time)
+        picks = Picks(destination: destination, start: start, ends: nil, madeAt: time)
+    }
+
+    mutating func pick(_ destination: Spot?, from start: Spot?, at time: Date) {
         (destinationPick, startPick) = (destination, start)
         pickedAt = time
         tripBeforeTomorrow = nil
@@ -328,27 +339,39 @@ public struct CommuteState: Sendable {
         if !hasPicks { pickedAt = .distantPast } else if let trip { places.standIn(from: trip) }
     }
 
-    /// What your Routine has you do next, or else the Usual Trip from the end you're nearer.
+    /// What your Routine still has today, or else home or work.
     private func guess(at time: Date) -> TripEnds {
-        let usual = places.usualEnds(startingNear: position(at: time), in: schedule)
-        guard let expected, let destination = places.station(for: expected.destination), destination != usual.destination,
-              let origin = startingStation(to: destination, at: time) ?? places.station(for: expected.start), origin != destination else { return usual }
-        return TripEnds(from: origin, to: destination)
+        // With a position both devices come to the same answer.
+        if position(at: time) == nil, let told = told.current(at: time)?.ends { return told }
+        return guess(at: time, expecting: expected, from: position(at: time)) { startingStation(to: $0, at: time) }
+    }
+
+    /// `start` finds the Station to leave from for one, which takes a search.
+    func guess(at time: Date, expecting expected: RoutineJourney?, from position: Coordinate?, start: (Station.ID) -> Station.ID?) -> TripEnds {
+        if let expected {
+            let destination = places.station(for: expected.destination)
+            let origin = start(destination) ?? places.station(for: expected.start)
+            if origin != destination { return TripEnds(from: origin, to: destination) }
+        }
+        let whereabouts = places.whereabouts(at: position, in: schedule)
+        var last = places.lastGuess(from: whereabouts, at: time)
+        if whereabouts == .elsewhere, let home = last.destination, let origin = start(home) { last.origin = origin }
+        return last
     }
 
     /// Time alone can change the guess. It leaves a list you've done something with alone.
     private mutating func guessAgain(at time: Date) {
-        let latest = expectedJourney(at: time)
-        guard latest != expected else { return }
-        expected = latest
+        let latest = expectedJourney(at: time), latestTold = told.current(at: time)?.ends
+        guard latest != expected || latestTold != shownTold else { return }
+        (expected, shownTold) = (latest, latestTold)
         guard followsLocation, !hasPicks, plannedStart == nil, selected == nil, ride == nil, nearby == nil else { return }
         showPicks(at: time)
     }
 
     private mutating func showPicks(at time: Date) {
         let guess = guess(at: time)
-        let destination = destinationPick.flatMap(places.station) ?? guess.destination
-        var origin = startPick.flatMap(places.station)
+        let destination = destinationPick.map(places.station) ?? guess.destination
+        var origin = startPick.map(places.station)
         if origin == nil {
             origin = destinationPick == nil ? guess.origin : destination.flatMap { startingStation(to: $0, at: time) }
                 ?? [guess.origin, guess.destination].compactMap(\.self).first { $0 != destination }
@@ -363,7 +386,7 @@ public struct CommuteState: Sendable {
     private mutating func keepPicked() {
         let picks = (hasPicks ? [destinationPick, startPick] : [expected?.destination, expected?.start]).compactMap(\.self)
         let addresses = picks.compactMap { if case .address(let place) = $0 { place } else { nil } }
-        let stations = Set(picks.compactMap(places.station))
+        let stations = Set(picks.map(places.station))
         let ridden = [ride?.option.legs.first?.origin, ride?.option.legs.last?.destination].compactMap(\.self)
         places.picked = addresses + places.picked.filter { old in
             ridden.contains { old.using($0) != nil } && !stations.contains(old.station) && !addresses.contains { $0.isSameAddress(as: old) }
@@ -391,6 +414,7 @@ public struct CommuteState: Sendable {
         keepPicked()
         show(ends, at: time)
         if let trip { places.standIn(from: trip) }
+        picks = Picks(destination: nil, start: nil, ends: ends, madeAt: time)
     }
 
     public mutating func expect(_ journeys: [RoutineJourney], at time: Date) {

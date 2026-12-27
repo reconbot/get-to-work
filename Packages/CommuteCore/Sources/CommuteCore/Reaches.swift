@@ -97,7 +97,6 @@ extension Places {
     fileprivate func end(atOwn station: Station.ID) -> Place? {
         switch spot(at: station) {
         case .address(let place): place
-        case .place(let kind): self[kind]
         case .station: nil
         }
     }

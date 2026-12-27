@@ -4,8 +4,9 @@ import SwiftUI
 /// Where you go, with your Reminders to leave for it, and how the app works for you.
 struct SettingsView: View {
     @Bindable var commute: Commute
-    @State private var opened: Spot? = AddressDemo.requested != nil || UserDefaults.standard.bool(forKey: "home") ? .place(.home) : nil
+    @State private var opened: Spot?
     @State private var isAdding = false
+    @State private var adding: Place.Role?
     @State private var removing: Spot?
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
@@ -13,12 +14,13 @@ struct SettingsView: View {
     var body: some View {
         SettingsPage(title: "Settings") {
             Section {
-                ForEach(Places.Kind.allCases.map(Spot.place), id: \.self) { spot in
-                    row(spot).deleteDisabled(!commute.isSet(spot))
-                }
-                .onDelete { $0.first.map { remove(.place(Places.Kind.allCases[$0])) } }
                 ForEach(commute.places.saved, id: \.self, content: row)
                     .onDelete { $0.first.map { remove(commute.places.saved[$0]) } }
+                ForEach(Place.Role.allCases.filter { commute.places[$0] == nil }) { role in
+                    Button { adding = role } label: {
+                        SettingsRow("Add \(role.rawValue)", "Where the app takes you to be going when no reminder is near", symbol: role.symbol) {}
+                    }
+                }
             } header: { SettingsHeading("Saved destinations") }
 
             Section {
@@ -52,7 +54,7 @@ struct SettingsView: View {
                 Link(destination: URL(string: "https://github.com/reconbot/get-to-work/blob/main/PRIVACY.md")!) {
                     SettingsRow("Privacy policy", "Addresses are kept on your iPhone and Watch. Apple Maps is asked for the walk.", symbol: "hand.raised") { SettingsChevron() }
                 }
-                Button { showsDebug = true } label: { SettingsRow("Debug", symbol: "ladybug") { SettingsChevron() } }
+                Button { showsDebug = true } label: { SettingsRow("Debug", symbol: "ladybug") { SettingsChevron() } }.id("end")
             } header: { SettingsHeading("About") }
         }
         .toolbar {
@@ -61,6 +63,10 @@ struct SettingsView: View {
         .confirmsRemoval(of: $removing, from: commute)
         .navigationDestination(item: $opened) { DestinationView(commute: commute, spot: $0) }
         .navigationDestination(isPresented: $showsDebug) { DebugView(commute: commute) }
+        .onAppear {
+            if AddressDemo.requested != nil || UserDefaults.standard.bool(forKey: "home") { opened = commute.places[.home].map(Spot.address) }
+        }
+        .sheet(item: $adding) { role in AddressPicker(title: role.name) { opened = commute.set($0, as: role).map(Spot.address) } }
         .sheet(isPresented: $isAdding) {
             SpotPicker(commute: commute, isStart: false) { spot in
                 guard let spot else { return }
@@ -92,13 +98,27 @@ struct SettingsView: View {
     /// The address, not a Station: the app picks one for each trip.
     private func detail(_ spot: Spot) -> String? {
         switch spot {
-        case .place(let kind): commute.places[kind]?.address ?? "Not set"
         case .station: commute.words(for: spot).detail
         case .address(let place): place.name == nil ? nil : place.address
         }
     }
 
+    /// For the night before: "Skip tomorrow", with the Reminders that would.
+    private func skip(_ name: String, _ day: Date) -> some View {
+        let reminders = commute.routine.reminders(on: day, after: commute.now)
+        return Group {
+            if !reminders.isEmpty {
+                let each = reminders.map { "\(commute.words(for: $0.spot).name) by \($0.time.clock)" }.formatted(.list(type: .and))
+                SettingsRow("Skip \(name)", each) {
+                    Toggle("Skip \(name)", isOn: Binding { reminders.allSatisfy { $0.isSkipped(on: day) } } set: { commute.routine.setSkipped($0, on: day) }).labelsHidden()
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var notifying: some View {
+        skip("today", commute.now)
+        skip("tomorrow", Schedule.calendar.date(byAdding: .day, value: 1, to: commute.now)!)
         SettingsRow("Notify me") {
             Picker("Notify me", selection: $commute.notifying.minutesBefore) {
                 ForEach(ReminderSettings.choices, id: \.self) { Text($0 == 0 ? "When it's time" : "\($0) min before").tag($0) }
@@ -110,6 +130,7 @@ struct SettingsView: View {
             SettingsRow("Again when it's time") { Toggle("Again when it's time", isOn: $commute.notifying.repeats).labelsHidden() }
         }
         SettingsRow("Sound") { Toggle("Sound", isOn: $commute.notifying.hasSound).labelsHidden() }
+        SettingsRow("Time Sensitive", "Reminders come through a Focus.") { Toggle("Time Sensitive", isOn: $commute.notifying.isTimeSensitive).labelsHidden() }
     }
 
     private func step(_ name: String, _ symbol: String, by minutes: Int) -> some View {
@@ -122,14 +143,21 @@ struct SettingsView: View {
 }
 
 extension Commute {
-    /// Home and work, set or not, then what you saved.
-    var destinations: [Spot] { Places.Kind.allCases.map(Spot.place) + places.saved }
+    func remove(_ spot: Spot) { if places.isSaved(spot) { places.toggleSaved(spot) } }
 
-    /// Always, but for home and work.
-    func isSet(_ spot: Spot) -> Bool { if case .place(let kind) = spot { places[kind] != nil } else { true } }
+    /// Saves it as home or work, or gives that another address.
+    func set(_ address: AppleMaps.Address, as role: Place.Role) -> Place? {
+        guard let station = schedule.suggestedStation(isWork: role == .work, near: address.coordinate) else { return nil }
+        Debug.note("places", "\(role.rawValue) set, station \(station.name)")
+        let old = places[role], new = Place(name: old?.name, role: role, address: address.label, coordinate: address.coordinate, station: station)
+        if let old { replace(old, with: new) } else { places.set(new) }
+        return new
+    }
 
-    func remove(_ spot: Spot) {
-        if case .place(let kind) = spot { places[kind] = nil } else if places.isSaved(spot) { places.toggleSaved(spot) }
+    /// Its Reminders go along with it.
+    func replace(_ old: Place, with new: Place) {
+        routine.replace(.address(old), with: .address(new))
+        places.replace(.address(old), with: .address(new))
     }
 
     /// "Weekdays by 6:00 PM, if you're at Work".
@@ -182,10 +210,20 @@ struct ReminderProblem: View {
 struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
-    @State private var scroll = ScrollPosition(edge: .top)
     @Environment(\.palette) private var palette
 
     var body: some View {
+        ScrollViewReader { reader in
+            list
+                // `-settings-end YES`: what CI photographs.
+                .task {
+                    guard UserDefaults.standard.bool(forKey: "settings-end"), (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                    reader.scrollTo("end", anchor: .bottom)
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Group {
                 Text(title, tightenedBy: 1).font(.helvetica(34, bold: true)).accessibilityAddTraits(.isHeader).listRowSeparator(.hidden)
@@ -196,12 +234,6 @@ struct SettingsPage<Content: View>: View {
         .mapList()
         .buttonStyle(.plain)
         .tint(palette.line("Harlem"))
-        .scrollPosition($scroll)
-        // `-settings-end YES`: what CI photographs.
-        .task {
-            guard UserDefaults.standard.bool(forKey: "settings-end"), (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-            scroll.scrollTo(edge: .bottom)
-        }
         // The title is on the screen, larger than a bar can draw it.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

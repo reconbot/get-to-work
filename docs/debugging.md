@@ -12,7 +12,7 @@ iOS makes no crash log when it ends the app to free memory, and none is certain 
 
 ## Reading one
 
-Times in the log are UTC. When iOS shows that location is in use and shouldn't, compare the time with the iPhone log's `follow` lines and the widget log's `location` lines.
+Times in the log are UTC. When iOS shows that location is in use and shouldn't, compare the time with the iPhone log's `follow` lines.
 
 A crash log's frames are offsets into the build, which that build's dSYMs turn into lines of code. The report's `appBuildVersion` is the build number. A release's archive has its dSYMs, and signing it doesn't change them:
 

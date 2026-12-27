@@ -46,8 +46,7 @@ struct SpotPicker: View {
         if isStart {
             row("Where I am now", "By your location", symbol: "location.fill") { choose(nil) }
         }
-        let set = Places.Kind.allCases.filter { commute.places[$0] != nil }.map(Spot.place)
-        let mine = set + commute.places.saved
+        let mine = commute.places.saved
         if !mine.isEmpty {
             Section { ForEach(mine, id: \.self) { spot($0) } } header: { heading("Your destinations") }
         }
@@ -99,7 +98,7 @@ struct SpotPicker: View {
         HStack(spacing: 8) {
             let words = commute.words(for: spot)
             row(words.name, detail(spot) ?? words.detail, symbol: spot.symbol) { choose(spot) }
-            if case .place = spot {} else { StarButton(commute: commute, spot: spot) }
+            if spot.role == nil { StarButton(commute: commute, spot: spot) }
         }
         .buttonStyle(.plain)
     }
@@ -161,11 +160,12 @@ struct SpotPicker: View {
 struct StarButton: View {
     let commute: Commute
     let spot: Spot
+    @State private var removing: Spot?
     @Environment(\.palette) private var palette
 
     var body: some View {
         let isSaved = commute.places.isSaved(spot)
-        Button { commute.places.toggleSaved(spot) } label: {
+        Button { if commute.routine.reminders(to: spot).isEmpty { commute.places.toggleSaved(spot) } else { removing = spot } } label: {
             Image(systemName: isSaved ? "star.fill" : "star")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(palette.text)
@@ -175,6 +175,7 @@ struct StarButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(isSaved ? "Remove from your destinations" : "Save as a destination")
         .accessibilityAddTraits(isSaved ? .isSelected : [])
+        .confirmsRemoval(of: $removing, from: commute)
     }
 }
 

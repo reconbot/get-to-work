@@ -33,6 +33,11 @@ struct WatchBoardView: View {
                 }
                 trains
                 VStack(spacing: 8) {
+                    if let toldAt = commute.toldAt {
+                        let isToday = Schedule.calendar.isDate(toldAt, inSameDayAs: commute.now)
+                        Text("Reminders from your iPhone \(isToday ? "at \(toldAt.time)" : "on \(toldAt.day(from: commute.now))").")
+                            .font(.caption2).foregroundStyle(palette.faint).multilineTextAlignment(.center)
+                    }
                     Text(commute.scheduleLine).font(.caption2).foregroundStyle(palette.faint).multilineTextAlignment(.center)
                     Button("Debug", systemImage: "ladybug") { showsDebug = true }.buttonStyle(.bordered)
                 }
@@ -49,6 +54,7 @@ struct WatchBoardView: View {
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
         header(start)
+        if let due = commute.due { LineRow(above: .line(start), below: .line(start)) { dueCard(due) } }
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
             LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
         }
@@ -81,6 +87,29 @@ struct WatchBoardView: View {
                 .accessibilityHint("Shows the journey")
             }
         }
+    }
+
+    /// What your Routine has next. Tapping it shows its Trains, on the iPhone too.
+    private func dueCard(_ due: RoutineJourney) -> some View {
+        let isShown = commute.destination?.isSame(as: due.destination) == true, name = isShown ? "Be there" : commute.words(for: due.destination).name
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { commute.go(to: due.destination) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(name) by \(due.by.time)").font(.system(.footnote, weight: .bold)).lineLimit(2)
+                    Text("Leave by \(due.leaveBy.time)").font(.footnote).foregroundStyle(palette.faint)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+                .accessibilityElement(children: .combine)
+            }
+            .disabled(isShown)
+            .accessibilityHint(isShown ? "" : "Shows its trains")
+            Button { withAnimation { commute.skip(due) } } label: {
+                Text("Skip").font(.system(.footnote, weight: .bold)).frame(maxWidth: .infinity, minHeight: 36).background(palette.chip, in: .capsule)
+            }
+            .accessibilityHint("Skips it and its reminder")
+        }
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder private var umbrella: some View {

@@ -32,7 +32,7 @@ final class Commute {
     private(set) var suggestedStart = Date.distantFuture
     private(set) var plannableTimes = Date.distantPast...Date.distantFuture
     private var shownPlaces = Places()
-    /// Home and work. Set on the iPhone, which sends them to the Watch.
+    /// Where you go. Set on the iPhone, which sends it to the Watch.
     var places: Places {
         get { shownPlaces }
         set { change { $0.change(newValue, at: .now) } }
@@ -103,16 +103,30 @@ final class Commute {
     private var search: CommuteState.Search?
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
+    private static let skipsKey = "skips", skippedAtKey = "skipped-at", expectationsKey = "expectations"
     private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations", notifyingKey = "notifying", backgroundKey = "background-location"
     private let link = WatchLink()
     #if os(iOS)
-    /// When the widget was last told which end you're at.
-    private var sightedAt = Date.distantPast
+    /// What the widget goes by. A change to any of it has to be worked out again.
+    private struct Expecting: Equatable {
+        let journeys: [RoutineJourney], places: Places, position: Coordinate?, picks: [Spot?], ends: TripEnds, ride: Option?, followsMoves: Bool
+    }
+    private var expecting: Expecting?
+    private var expectedAt = Date.distantPast
+    private let launchedAt = Date.now
+    /// The Trips in the widget's Schedule.
+    private var widgetTrips: [Trip] = []
     /// You've turned this app's notifications off.
     private(set) var alertsAreOff = false
     private let alerts = AlertCenter()
     #endif
     private var isCheckingSchedule = false
+    #if os(watchOS)
+    /// The iPhone may not have heard of these yet.
+    private var skips = Commute.saved([Skip].self, Commute.skipsKey) ?? []
+    /// When the iPhone last worked out where you'd be going, for this copy of it.
+    private(set) var toldAt: Date?
+    #endif
 
     init(demo: Demo? = Demo.requested) {
         Debug.launched()
@@ -129,16 +143,24 @@ final class Commute {
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
         show(state)
         guard !isDemo else {
+            #if os(watchOS)
+            if UserDefaults.standard.bool(forKey: "due"), let home = places[.home], let work = places[.work] {
+                var routine = Routine()
+                let reminder = Reminder(to: .address(home))
+                routine[reminder.id] = reminder
+                change { $0.expect(routine.journeys(in: schedule, places: places, at: work.coordinate, from: now, days: 1), at: now) }
+            }
+            #endif
             #if os(iOS)
             if demo == .board {
-                for kind in Places.Kind.allCases {
-                    var reminder = Reminder(to: .place(kind))
-                    if kind == .home { reminder.onlyAt = .place(.work) }
+                for place in [places[.home], places[.work]].compactMap(\.self) {
+                    var reminder = Reminder(to: .address(place))
+                    if place.role == .home { reminder.onlyAt = places[.work].map(Spot.address) }
                     routine[reminder.id] = reminder
                 }
                 notifying.minutesBefore = 10
                 if UserDefaults.standard.bool(forKey: "no-background") { (usesBackgroundLocation, reminderProblem) = (false, .turnedOff) }
-                whereabouts = places.work.map { Fix(coordinate: $0.coordinate, accuracy: 10, speed: 0, course: nil, time: now) }
+                whereabouts = places[.work].map { Fix(coordinate: $0.coordinate, accuracy: 10, speed: 0, course: nil, time: now) }
                 planRoutine()
             }
             #endif
@@ -146,6 +168,7 @@ final class Commute {
         }
         readSavedFeeds()
         link.choiceArrived = { [weak self] in self?.received($0) }
+        link.picksArrived = { [weak self] in self?.received($0) }
         if let choice = state.choice { link.send(choice) }
         updateAlerts()
         shareWithWidget()
@@ -154,17 +177,22 @@ final class Commute {
         if places != Places() { AppGroup.places = places }
         link.send(places)
         link.send(schedule, etag: FeedStore.scheduleETag)
-        shareScheduleWithWidget()
         if var saved = Self.saved(Routine.self, Self.routineKey) {
+            saved.adopt(places)
             saved.removePast(at: .now)
             routine = saved
         }
         if let saved = Self.saved(ReminderSettings.self, Self.notifyingKey) { notifying = saved }
+        link.skipsArrived = { [weak self] in self?.received($0) }
         mover.moved = { [weak self] in self?.moved(to: $0) }
         mover.accessChanged = { [weak self] in self?.checkReminders() }
         // iOS may have started the app only for this.
         checkReminders()
+        tellWidget()
         #else
+        // The last copy, until the iPhone's own arrives.
+        if let expectations = Self.saved(Expectations.self, Self.expectationsKey) { received(expectations) }
+        link.expectationsArrived = { [weak self] in self?.received($0) }
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
         // The last run may have crashed before it could send its own.
         sendDebugReport()
@@ -176,25 +204,24 @@ final class Commute {
     }
 
     /// The one way anything in `state` changes: shows the difference, and acts on it.
-    private func change(_ event: (inout CommuteState) -> Void) {
+    private func change(isFromOther: Bool = false, _ event: (inout CommuteState) -> Void) {
         let old = state
         event(&state)
         show(state)
         guard !isDemo else { return }
         let hasNewRide = state.ride != old.ride, hasNewPlaces = state.places.kept != old.places.kept, hasNewChoice = state.choice != old.choice
         if hasNewChoice { UserDefaults.standard.set(try? JSONEncoder().encode(state.choice), forKey: Self.choiceKey) }
-        if hasNewChoice, let choice = state.choice, let change = choice.switched {
-            Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")")
-            // The other device passes over its own back, as it's no newer.
-            link.send(choice)
+        if hasNewChoice, let choice = state.choice {
+            if let change = choice.switched { Debug.note("follow", "\(change.reason.rawValue): \(old.ride?.option.id ?? "none") to \(choice.ride?.option.id ?? "none")") }
+            if !isFromOther { link.send(choice) }
         }
+        if !isFromOther, let picks = state.picks, picks != old.picks { link.send(picks.shared(state.places)) }
         if hasNewRide { save() }
         if hasNewPlaces {
             AppGroup.places = places
             #if os(iOS)
             link.send(places)
             routine.keepOnly(savedIn: places)
-            if state.places.usualTrip != old.places.usualTrip { shareScheduleWithWidget() }
             planRoutine()
             #endif
         }
@@ -203,6 +230,9 @@ final class Commute {
         if hasNewChoice { remindOfRoutine() }
         #endif
         if hasNewRide || state.presence != old.presence { shareWithWidget() }
+        #if os(iOS)
+        tellWidget()
+        #endif
     }
 
     /// Sets only what differs, so a view redraws only for what it reads. `schedule` can't be compared, and
@@ -362,15 +392,16 @@ final class Commute {
     #if os(iOS)
     /// Swaps each guessed Walk for Apple Maps' own. It's kept, so this needs a connection only once.
     func measureWalks() async {
-        for kind in Places.Kind.allCases {
-            guard let place = places[kind], !place.walk.isMeasured, let station = schedule.station(place.station) else { continue }
+        for case .address(let place) in places.saved where !place.walk.isMeasured {
+            guard let station = schedule.station(place.station) else { continue }
             do {
-                let walk = try await AppleMaps.walk(from: place.coordinate, to: station.coordinate)
-                Debug.note("maps", "\(kind.rawValue) is a \(walk.minutes) min walk")
-                // The Place may have changed while that ran.
-                if places[kind] == place { places[kind]?.walk = walk }
+                var measured = place
+                measured.walk = try await AppleMaps.walk(from: place.coordinate, to: station.coordinate)
+                Debug.note("maps", "\(place.role?.rawValue ?? "a saved destination") is a \(measured.walk.minutes) min walk")
+                // It may have changed while that ran.
+                if places.saved.contains(.address(place)) { places.replace(.address(place), with: .address(measured)) }
             } catch {
-                if !Task.isCancelled { Debug.note("maps", "can't measure the \(kind.rawValue) walk", error) }
+                if !Task.isCancelled { Debug.note("maps", "can't measure the walk to \(place.role?.rawValue ?? "a saved destination")", error) }
             }
         }
         for place in places.picked where !place.walk.isMeasured {
@@ -394,7 +425,7 @@ final class Commute {
             Debug.note("feed", "schedule checked, to \(latest.days.upperBound)")
             replaceSchedule(with: latest)
             link.send(schedule, etag: FeedStore.scheduleETag)
-            shareScheduleWithWidget()
+            shareScheduleWithWidget(isNew: true)
             planRoutine()
         } catch {
             if !Task.isCancelled { Debug.note("feed", "schedule failed", error) }
@@ -437,7 +468,7 @@ final class Commute {
     private func remindOfRoutine() {
         guard !isDemo else { return }
         guard hasLooked || !followsMoves else { return }
-        alerts.remind(of: followsMoves ? notifying.notices(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [], hasSound: notifying.hasSound)
+        alerts.remind(of: followsMoves ? notifying.notices(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [], as: notifying)
     }
 
     /// One could come, so it's time to ask for notifications.
@@ -501,7 +532,7 @@ final class Commute {
     func skip(_ journey: RoutineJourney) {
         routineJourneys.removeAll { $0.id == journey.id }
         change { $0.skip(journey, at: isDemo ? now : .now) }
-        routine[journey.reminderID]?.skip(on: journey.by)
+        routine[journey.reminderID]?.setSkipped(true, on: journey.by)
     }
 
     /// When to leave depends on where you are. It takes a search, so not again for the same spot.
@@ -510,6 +541,8 @@ final class Commute {
         guard !isDemo, fix.accuracy <= 500 else { return nil }
         let isSame = whereabouts.map { $0.coordinate.metres(to: fix.coordinate) < 200 } ?? false, age = Date.now.timeIntervalSince(plannedAt)
         hasLooked = true
+        // Still there, which the widget goes by for a while.
+        if isSame, let old = whereabouts { whereabouts = Fix(coordinate: old.coordinate, accuracy: fix.accuracy, speed: 0, course: nil, time: fix.time) }
         // Fixes come every second, and on a Train they're all somewhere else.
         guard whereabouts == nil || (isSame ? age > 21_600 : isFirst || age > 300) else { return nil }
         whereabouts = fix
@@ -538,8 +571,6 @@ final class Commute {
     /// `isFirst` marks the first fix since the app came to the screen, which picks the Trip's direction.
     func located(at fix: Fix, isFirst: Bool) {
         #if os(iOS)
-        // Not on a Ride, where the way you're going is still the one to show past half way.
-        if ride == nil { sight(fix, isFirst: isFirst) }
         planRoutine(from: fix, isFirst: isFirst)
         #endif
         let old = state
@@ -551,22 +582,32 @@ final class Commute {
     }
 
     #if os(iOS)
-    /// Tells the widget which end of the Usual Trip you're at.
-    private func sight(_ fix: Fix, isFirst: Bool) {
-        guard isFirst || fix.time.timeIntervalSince(sightedAt) >= 60, let sighting = places.sighting(near: fix.coordinate, at: fix.time, in: schedule) else { return }
-        sightedAt = fix.time
-        let hasTurned = AppGroup.sighting?.end != sighting.end
-        AppGroup.sighting = sighting
+    /// Works out where you'd be going from now on, and has the widget draw again when that's news.
+    private func tellWidget() {
+        // A run that hasn't heard where you are knows less than what the last one worked out.
+        guard !isDemo, hasLooked || Date.now.timeIntervalSince(launchedAt) > 60 else { return }
+        // Fixes come every second, and 200 m changes no answer.
+        let here = whereabouts?.coordinate, last = expecting?.position
+        let position = here.flatMap { here in last.flatMap { $0.metres(to: here) < 200 ? $0 : nil } ?? here }
+        let latest = Expecting(journeys: state.routineJourneys, places: state.places.kept, position: position, picks: [state.destinationPick, state.startPick],
+                               ends: state.ends, ride: state.ride?.option, followsMoves: followsMoves)
+        // With the same to go by, time alone brings more of them.
+        guard latest != expecting || Date.now.timeIntervalSince(expectedAt) > 900 else { return }
+        (expecting, expectedAt) = (latest, .now)
+        var fix = whereabouts
+        // The widget shows the Ride until you arrive, so what's next is from there.
+        if let ride = state.ride, let end = ride.option.legs.last?.destination {
+            fix = Fix(coordinate: plan(ride).finish?.place.coordinate ?? end.coordinate, accuracy: 10, speed: 0, course: nil, time: .now)
+        }
+        let trips = state.expectedTrips(from: .now, at: fix, followsMoves: followsMoves)
+        link.send(Expectations(state.routineJourneys, trips, at: .now))
+        guard trips != AppGroup.expectedTrips else { return shareScheduleWithWidget() }
+        AppGroup.expectedTrips = trips
+        shareScheduleWithWidget()
         // iOS doesn't count these against the widget's daily runs while the app is on screen.
-        if isFirst || hasTurned { WidgetCenter.shared.reloadAllTimelines() }
+        WidgetCenter.shared.reloadAllTimelines()
     }
     #endif
-
-    /// Not observed: a view that reads it draws again each minute anyway.
-    var position: Coordinate? { state.position(at: .now) }
-
-    /// Moves a demo's fixed clock on.
-    func skip(to time: Date) { if isDemo { change { $0.tick(to: time) } } }
 
     /// Nil when nothing says either way.
     func presence(on ride: Ride) -> Boarding.Presence? {
@@ -614,7 +655,6 @@ final class Commute {
 
     func follow(_ option: Option) {
         change { $0.follow(option, at: .now) }
-        sendChoice()
         #if os(iOS)
         if !isDemo { Task { await keepScheduleCurrent() } }
         #endif
@@ -632,38 +672,67 @@ final class Commute {
     func preview(_ option: Option) -> Ride { Ride(following: option, nearby: nearby, realtime: realtime) }
 
     /// Both ends are set, so there's somewhere to go.
-    var knowsHomeAndWork: Bool { places.home != nil && places.work != nil && places.usualTrip != nil }
+    var knowsHomeAndWork: Bool { places[.home] != nil && places[.work] != nil && places.usualTrip != nil }
 
     func endRide() {
         change { $0.endRide(at: .now) }
-        sendChoice()
-    }
-
-    private func sendChoice() {
-        guard !isDemo, let choice = state.choice else { return }
-        link.send(choice)
     }
 
     private func received(_ choice: Choice) {
         guard choice.replaces(state.choice) else { return }
         Debug.note("link", choice.ride == nil ? "\(WatchLink.otherDevice) ended the ride" : "\(WatchLink.otherDevice) chose a ride")
-        change { $0.received(choice, at: .now) }
+        change(isFromOther: true) { $0.received(choice, at: .now) }
     }
 
+    private func received(_ picks: Picks) { change(isFromOther: true) { $0.received(picks, at: .now) } }
+
     #if os(watchOS)
-    private func received(_ latest: Places) { change { $0.received(latest, at: .now) } }
+    private func received(_ latest: Places) { change(isFromOther: true) { $0.received(latest, at: .now) } }
+
+    private func received(_ latest: Expectations) {
+        toldAt = latest.madeAt
+        UserDefaults.standard.set(try? JSONEncoder().encode(latest), forKey: Self.expectationsKey)
+        change { $0.received(latest, without: skips, at: .now) }
+    }
+
+    /// You're not going this time. The iPhone drops the reminder when it hears.
+    func skip(_ journey: RoutineJourney) {
+        change { $0.skip(journey, at: isDemo ? now : .now) }
+        guard !isDemo else { return }
+        skips = skips.adding(Skip(journey, at: .now))
+        UserDefaults.standard.set(try? JSONEncoder().encode(skips), forKey: Self.skipsKey)
+        link.send(skips)
+    }
+    #else
+    /// The Watch sends the same ones until it has others.
+    private func received(_ skips: [Skip]) {
+        let last = UserDefaults.standard.object(forKey: Self.skippedAtKey) as? Date ?? .distantPast
+        let new = skips.filter { $0.madeAt > last }
+        guard let newest = new.map(\.madeAt).max() else { return }
+        UserDefaults.standard.set(newest, forKey: Self.skippedAtKey)
+        Debug.note("link", "the Watch skipped \(new.count) journeys")
+        for skip in new {
+            if let journey = routineJourneys.first(where: { $0.id == skip.journeyID }) { self.skip(journey) }
+            routine[skip.reminderID]?.setSkipped(true, on: skip.day)
+            // The app may have been started only for this, and not know yet where you are.
+            alerts.drop(skip.journeyID)
+        }
+    }
     #endif
 
     func station(_ id: Station.ID) -> String { schedule.station(id)?.name ?? "Unknown station" }
 
     #if os(iOS)
     /// At each launch too, as it holds only the coming week.
-    private func shareScheduleWithWidget() {
-        guard let trip = places.usualTrip else { return }
+    private func shareScheduleWithWidget(isNew: Bool = false) {
+        let trips = AppGroup.expectedTrips.trips(from: .now)
+        // Those it has already are no reason to pack it again.
+        guard !trips.isEmpty, isNew || !widgetTrips.contains(trips) else { return }
+        widgetTrips = trips
         let schedule = schedule
         Task.detached(priority: .utility) {
             do {
-                try FeedStore.saveForWidget(schedule, trip)
+                try FeedStore.saveForWidget(schedule, trips)
                 WidgetCenter.shared.reloadAllTimelines()
             } catch {
                 Debug.note("feed", "can't save the widget's schedule", error)

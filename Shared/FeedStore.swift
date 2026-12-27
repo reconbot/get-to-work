@@ -152,9 +152,9 @@ extension FeedStore {
         return savedSchedule()
     }
 
-    /// The coming week of `schedule` between the two ends of the Usual Trip, which is all the widget shows.
-    static func saveForWidget(_ schedule: Schedule, _ trip: Trip) throws {
-        guard let packed = try schedule.trimmed(for: trip, from: .now, days: 7)?.packed() else { return }
+    /// The coming week of `schedule` on the Trips the app expects you to make, which is all the widget shows.
+    static func saveForWidget(_ schedule: Schedule, _ trips: [Trip]) throws {
+        guard let packed = try schedule.trimmed(for: trips, from: .now, days: 7)?.packed() else { return }
         try FileManager.default.createDirectory(at: AppGroup.support, withIntermediateDirectories: true)
         try packed.write(to: widgetFile, options: .atomic)
     }

@@ -13,16 +13,16 @@ public struct Plan: Sendable, Hashable {
     public let leaveBy: Date?
 
     public struct End: Sendable, Hashable {
-        /// Nil for an address you searched for.
-        public let kind: Places.Kind?
         public let place: Place
+        /// It's one you saved, so its name can be kept with an alert.
+        let isSaved: Bool
         /// Where you are, rather than somewhere with a name.
         public var isHere = false
 
         /// "Home", or "Bryant Park".
-        public var name: String { kind?.name ?? place.name ?? place.address }
+        public var name: String { place.name ?? place.address }
         /// The same inside a sentence, as in "Leave home".
-        public var nameInSentence: String { kind?.rawValue ?? name }
+        public var nameInSentence: String { place.shortName ?? name }
 
         /// "Leave home", or only "Leave" from where you are.
         public var leaving: String { isHere ? "Leave" : "Leave \(nameInSentence)" }
@@ -66,19 +66,17 @@ extension Places {
     fileprivate func here(for station: Station) -> Plan.End? {
         guard let here, !pickedStations.contains(station.id), here.metres(to: station.coordinate) >= Walk.shortest else { return nil }
         let place = Place(address: "", coordinate: here, station: station)
-        return place.walk.duration <= Walk.longest ? Plan.End(kind: nil, place: place, isHere: true) : nil
+        return place.walk.duration <= Walk.longest ? Plan.End(place: place, isSaved: false, isHere: true) : nil
     }
 
     /// The Place that uses the Station, or else the nearest one you could walk to it from.
     func end(at station: Station) -> Plan.End? {
         switch spot(at: station.id) {
-        case .address(let place): return Plan.End(kind: nil, place: place)
-        case .place(let kind): return self[kind].map { Plan.End(kind: kind, place: $0) }
+        case .address(let place): return Plan.End(place: place, isSaved: isSaved(.address(place)))
         case .station:
             guard !pickedStations.contains(station.id) else { return nil }
-            let known = picked.map { (kind: Kind?.none, place: $0) } + Kind.allCases.compactMap { kind in self[kind].map { (kind, $0) } }
-            return known
-                .compactMap { end in end.place.using(station).map { Plan.End(kind: end.kind, place: $0) } }
+            return (picked + usualPlaces)
+                .compactMap { place in place.using(station).map { Plan.End(place: $0, isSaved: isSaved(.address(place))) } }
                 .min { $0.place.walk.duration < $1.place.walk.duration }
         }
     }

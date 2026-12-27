@@ -41,7 +41,7 @@ import Testing
     @Test func awayFromYourPlacesTheWalkCountsFromWhereYouAre() throws {
         var state = state(at: at("2026-12-23 17:00"))
         locate(&state, nearHarlem, Self.evening, isFirst: true)
-        state.go(to: .place(.home), at: Self.evening)
+        state.go(to: .address(state.places.home!), at: Self.evening)
         // The 5:20 may go at 5:15. Take off 9 minutes to walk and 3 to spare.
         let plan = Plan(try #require(state.upcoming.first), places: state.places)
         #expect(plan.start?.isHere == true && plan.leaveBy?.clock == at("2026-12-23 17:03").clock)
@@ -51,7 +51,7 @@ import Testing
     @Test func atTheStationOrMovingThereIsNoWalkToCount() throws {
         var state = state()
         locate(&state, schedule.station("4")!.coordinate, Self.evening, isFirst: true)
-        state.go(to: .place(.home), at: Self.evening)
+        state.go(to: .address(state.places.home!), at: Self.evening)
         #expect(try leaveBy(state) == nil)
         locate(&state, nearHarlem, Self.evening + 10, speed: 12)
         #expect(try leaveBy(state) == nil)
@@ -67,7 +67,7 @@ import Testing
     @Test func walkingToTheTrainYouFollowKeepsItsLeaveByTime() throws {
         var state = state()
         locate(&state, nearHarlem, Self.evening, isFirst: true)
-        state.go(to: .place(.home), at: Self.evening)
+        state.go(to: .address(state.places.home!), at: Self.evening)
         let option = try #require(state.upcoming.first).option
         state.follow(option, at: Self.evening)
         let leaveBy = Plan(try #require(state.ride), realtime: nil, places: state.places).leaveBy
@@ -79,21 +79,40 @@ import Testing
     // MARK: Which way the Trip goes
 
     @Test func theFirstFixPicksTheDirectionAndLaterOnesDoNot() {
-        var state = state()
+        let morning = at("2026-12-23 07:00")
+        var state = state(at: morning)
         #expect(state.ends == toWork)
-        locate(&state, grandCentral, Self.evening, isFirst: true)
+        locate(&state, grandCentral, morning, isFirst: true)
         #expect(state.ends == wayHome)
-        locate(&state, whitePlains, Self.evening + 60)
+        locate(&state, whitePlains, morning + 60)
         #expect(state.ends == wayHome)
     }
 
-    @Test func aSwapStandsUntilYouComeBack() {
+    @Test func atHomeInTheEveningItAsksWhereTo() {
         var state = state()
-        state.choose(state.ends.reversed, at: Self.evening)
-        locate(&state, whitePlains, Self.evening + 10, isFirst: true)
+        locate(&state, whitePlains, Self.evening, isFirst: true)
+        #expect(state.ends == TripEnds(from: "74", to: nil) && state.upcoming.isEmpty)
+        // Tomorrow it's to work again, and back to asking after.
+        state.planTomorrow(at: Self.evening)
+        #expect(state.ends == toWork && !state.upcoming.isEmpty)
+        state.plan(from: nil, at: Self.evening + 10)
+        #expect(state.ends == TripEnds(from: "74", to: nil))
+    }
+
+    @Test func fromAnywhereElseItsHome() {
+        var state = state()
+        locate(&state, schedule.station("80")!.coordinate, Self.evening, isFirst: true)
+        #expect(state.ends == TripEnds(from: "80", to: "74"))
+    }
+
+    @Test func aSwapStandsUntilYouComeBack() {
+        let morning = at("2026-12-23 07:00")
+        var state = state(at: morning)
+        state.choose(state.ends.reversed, at: morning)
+        locate(&state, whitePlains, morning + 10, isFirst: true)
         #expect(state.ends == wayHome)
-        state.returned(at: Self.evening + 60)
-        locate(&state, whitePlains, Self.evening + 61, isFirst: true)
+        state.returned(at: morning + 60)
+        locate(&state, whitePlains, morning + 61, isFirst: true)
         #expect(state.ends == toWork)
     }
 
@@ -130,7 +149,7 @@ import Testing
         #expect(state.ends == TripEnds(from: "116", to: "4"))
         places.home = place("80")
         state.change(places, at: Self.evening)
-        #expect(state.ends == TripEnds(from: "80", to: "1"))
+        #expect(state.ends == TripEnds(from: "1", to: "80"))
     }
 
     // MARK: Nearby and the Ride

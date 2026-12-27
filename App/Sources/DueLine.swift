@@ -17,7 +17,7 @@ struct DueLine: View {
                         .accessibilityHint("Shows its trains")
                 }
                 Button { withAnimation { commute.skip(due) } } label: {
-                    Text("Not today").font(.helvetica(15)).underline().padding(.horizontal, 12).frame(minHeight: 48).contentShape(.rect)
+                    Text("Skip").font(.helvetica(15)).underline().padding(.horizontal, 12).frame(minHeight: 48).contentShape(.rect)
                 }
                 .layoutPriority(1)
                 .accessibilityHint("Skips it and its reminder")

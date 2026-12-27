@@ -170,10 +170,6 @@ extension Outlook {
     }
 }
 
-extension Places.Kind {
-    public var name: String { self == .home ? "Home" : "Work" }
-}
-
 extension Walk {
     /// "8 min walk", or "About 9 min walk" when it's only a guess.
     public var line: String { "\(isMeasured ? "" : "About ")\(minutes) min walk" }

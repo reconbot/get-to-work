@@ -19,12 +19,16 @@ The pair of Stations, origin and destination, that an answer is about.
 _Avoid_: Route, journey, commute
 
 **Usual Trip**:
-The Trip shown until you pick a Spot to go to: from home's Station to work's, or its reverse when you start nearer work. Until you set them, work is Grand Central and home is the Stand-in.
+From home's Station to work's, or its reverse. Until you set them, work is Grand Central and home is the Stand-in.
 _Avoid_: Default trip, default commute
 
-**Sighting**:
-Which end of the Usual Trip you were last nearer to, and when. The widget starts from there for two hours, then goes by the time of day.
-_Avoid_: Last location
+**Last guess**:
+Where the app takes you to be going when you've picked nothing and no Reminder is near: home from work or anywhere else, and to work from home between 4 and 10 AM. At home later in the day there's none, and the app asks. When it can't tell where you are, it's work between 4 and 10 AM and home the rest of the day.
+_Avoid_: Default destination
+
+**Expected Trip**:
+Where the app takes you to be going from some time on: what you picked, a Reminder's destination when it's near, or else the Last guess. The app works out the coming day's for the widget, which has no location of its own, and for the Watch.
+_Avoid_: Prediction, Sighting
 
 **Stand-in**:
 The Station taken for home's until you set home: the one nearest you, or the last you picked. At Grand Central the last one stays, as the way back. With none yet, the app asks for a Station.
@@ -89,7 +93,7 @@ _Avoid_: Search, future mode
 ### Door to door
 
 **Place**:
-Home, work or an address you searched for, and its own Station.
+An address you searched for or saved, and its own Station. One can be your home and one your work, whatever you call them.
 _Avoid_: Location, address
 
 **Reach**:
@@ -97,22 +101,22 @@ The Stations up to half an hour's walk from a Place, or from where you are. The 
 _Avoid_: Ways, nearby stations
 
 **Spot**:
-Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by your Routine and where you are. A star saves one. On screen it's a "destination", or "From".
+Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by your Routine, or else the Last guess. A star saves one, and you can give those you saved a name. On screen it's a "destination", or "From".
 _Avoid_: Location, stop, favorite
 
 **Walk**:
 The way on foot between a Place, or where you are, and a Station in its Reach. Measured by Apple Maps, or a guess from the distance until it is. From where you are it stays a guess.
 
 **Journey**:
-You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it, and open on it.
+You getting somewhere, until you arrive or end it. You start one yourself, or your Routine starts it. Its Ride can change; the Journey stays the same. The iPhone and the Watch share it, and open on it. They share what you pick too, and the newest wins.
 _Avoid_: Commute, trip
 
 **Routine**:
-All your Reminders. The app mentions the next Journey they call for, and takes it to be where you're going 45 minutes before you have to leave.
+All your Reminders. The app mentions the next Journey they call for, and takes it to be where you're going from two hours before you have to leave.
 _Avoid_: Schedule, scheduled journey, commute
 
 **Reminder**:
-Tells you when to leave for a Spot you saved, or home or work, to be there by a time you set: once, daily or weekly. It goes by the last Train that gets you there from where you are, never from where you might be. It can be for only when you're at one Spot. It's skipped when you're already where it would send you, and none come when the app wouldn't know that you'd moved.
+Tells you when to leave for a Spot you saved, to be there by a time you set: once, daily or weekly. It goes by the last Train that gets you there from where you are, never from where you might be. It can be for only when you're at one Spot. You can skip it for a day, and it comes again after. It's skipped when you're already where it would send you, and none come when the app wouldn't know that you'd moved.
 _Avoid_: Visit, alert
 
 **Notice**:
