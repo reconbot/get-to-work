@@ -70,6 +70,16 @@ public struct Ride: Sendable, Hashable, Codable {
         }
     }
 
+    /// How long the walk to a leg from the one before takes, or nil when there's none. The subway runs to the
+    /// second and the screen shows minutes, so a walk you have time for never looks longer than the time there.
+    public func walkMinutes(to leg: Int) -> Int? {
+        guard leg > 0, let walk = option.legs[leg].walk else { return nil }
+        let arrival = option.legs[leg - 1].arrival.addingTimeInterval(seconds(late: leg - 1))
+        let departure = option.legs[leg].departure.addingTimeInterval(seconds(late: leg))
+        let minutes = Walk.minutes(walk)
+        return arrival.addingTimeInterval(walk) <= departure ? min(minutes, max(1, departure.minutes(from: arrival))) : minutes
+    }
+
     public func progress(at now: Date) -> Progress {
         for (index, leg) in option.legs.enumerated() {
             let late = seconds(late: index)

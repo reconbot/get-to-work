@@ -16,9 +16,9 @@ struct RideBoard {
     /// When the last Train gets in.
     let arrival: String
 
-    init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, at now: Date) {
+    init(_ ride: Ride, realtime: Realtime?, places: Places, presence: Boarding.Presence?, hasSetOff: Bool = false, at now: Date) {
         let plan = Plan(ride, realtime: realtime, places: places), delay = ride.delay(at: now)
-        words = NextStepWords(ride, realtime: realtime, places: places, presence: presence, at: now)
+        words = NextStepWords(ride, realtime: realtime, places: places, presence: presence, hasSetOff: hasSetOff, at: now)
         let minutes = Int(bounded: ((delay?.seconds ?? 0) / 60).rounded()), leg = ride.option.legs[0]
         title = words.warning ?? (minutes > 1 ? "\(minutes) min late" : "\(leg.name(at: leg.departure.time))")
         isWarning = words.warning != nil || minutes > 1

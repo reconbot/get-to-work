@@ -187,6 +187,13 @@ public struct CommuteState: Sendable {
         lastFix.flatMap { time.timeIntervalSince($0.time) < Self.positionLifetime ? $0.coordinate : nil }
     }
 
+    /// You're out of the door and heading for the Ride's first Train. False when your position doesn't say.
+    public func hasSetOff(at time: Date) -> Bool {
+        guard let ride, let position = position(at: time), case .waiting = ride.progress(at: time),
+              let start = Plan(ride, realtime: realtime, places: places).start else { return false }
+        return start.isBehind(position, headingFor: ride.option.legs[0].origin, by: Plan.End.outOfTheDoor)
+    }
+
     /// The app came back to the screen: you may have reached the other end since.
     public mutating func returned(at time: Date) {
         followsLocation = true

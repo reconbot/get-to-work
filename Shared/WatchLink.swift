@@ -66,6 +66,18 @@ final class WatchLink: NSObject {
         send(places, as: Key.places)
     }
 
+    /// The last one sent, or nil until something is.
+    private var wristCall: [WristCall]?
+    var hasSentWristCall: Bool { wristCall != nil }
+
+    /// Nil withdraws it. A list, because JSON can't hold a bare nil.
+    func send(_ call: WristCall?) {
+        let latest = [call].compactMap(\.self)
+        guard latest != wristCall else { return }
+        wristCall = latest
+        send(latest, as: Key.wristCall)
+    }
+
     func send(_ expectations: Expectations) {
         // Each Journey has every stop of its Trains, and a context has a size limit.
         guard let data = Self.pack(expectations), let packed = try? (data as NSData).compressed(using: .zlib) as Data else { return }
@@ -118,6 +130,7 @@ final class WatchLink: NSObject {
     #else
     private var receiver: ((Places) -> Void)?
     var expectationsArrived: ((Expectations) -> Void)?
+    var wristCallArrived: ((WristCall?) -> Void)?
 
     func send(_ skips: [Skip]) { send(skips, as: Key.skips) }
     private var scheduleChanged: (() -> Void)?
@@ -182,7 +195,7 @@ final class WatchLink: NSObject {
 }
 
 private enum Key {
-    static let places = "places", choice = "choice", picks = "picks", expectations = "expectations", skips = "skips", report = "report", etag = "scheduleETag", checked = "scheduleChecked"
+    static let places = "places", choice = "choice", picks = "picks", expectations = "expectations", skips = "skips", wristCall = "wristCall", report = "report", etag = "scheduleETag", checked = "scheduleChecked"
     /// Kept on the iPhone: what the Watch last received, and when.
     static let sentETag = "watchScheduleETag", sentAt = "watchScheduleSent"
 }
@@ -230,7 +243,7 @@ extension WatchLink: WCSessionDelegate {
     #else
     private nonisolated func arrived(_ context: [String: Any]) {
         let data = context[Key.places] as? Data, choice = context[Key.choice] as? Data
-        let picks = context[Key.picks] as? Data, expectations = context[Key.expectations] as? Data
+        let picks = context[Key.picks] as? Data, expectations = context[Key.expectations] as? Data, wristCall = context[Key.wristCall] as? Data
         var isConfirmed = false
         if let etag = context[Key.etag] as? String, let checked = context[Key.checked] as? Date {
             isConfirmed = FeedStore.confirm(etag: etag, checked: checked)
@@ -239,6 +252,7 @@ extension WatchLink: WCSessionDelegate {
             self.received(data, expectations: expectations)
             // After your destinations: they pick a Trip, and yours should win.
             self.received(choice: choice, picks: picks)
+            if let calls = self.read([WristCall].self, wristCall) { self.wristCallArrived?(calls.first) }
             if isConfirmed { self.scheduleChanged?() }
         }
     }

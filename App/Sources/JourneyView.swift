@@ -210,9 +210,13 @@ struct JourneyView: View {
                 VStack(spacing: 0) {
                     if passed.isEmpty, let start, let leaveBy = plan.leaveBy {
                         LineRow(mark: StopMark(kind: .place(start.symbol)), above: .none, below: .walk) {
-                            entry("\(start.leaving) by", leaveBy, isMain: true)
+                            VStack(spacing: 0) {
+                                entry(start.leaving, leaveBy, isMain: true)
+                                // This and the walk add up to the train.
+                                if let lastCall = plan.lastCall, lastCall != leaveBy { entry("Last call", lastCall) }
+                            }
                         }
-                        walk(start.place.walk, to: ride.option.legs[0].origin.name, .walkToTrain)
+                        walk("\(start.place.walk.line) to \(ride.option.legs[0].origin.name)\(plan.mayLeaveEarly ? ", and the train may leave 5 min early" : "")", .walkToTrain)
                     }
                     if foldsPassed {
                         foldRow(Self.passedID, closed: "\(passed.count) stations passed", open: "Hide passed stations", above: .none, color: palette.past, isPast: true)
@@ -352,8 +356,7 @@ struct JourneyView: View {
 
     /// The MTA gives times to walk between its Stations, or it's a guess.
     private func change(to index: Int) -> some View {
-        let leg = ride.option.legs[index]
-        return walk("About \(Int(bounded: ((leg.walk ?? 0) / 60).rounded(.up))) min walk to \(leg.origin.name)", .change(to: index))
+        walk("About \(ride.walkMinutes(to: index) ?? 0) min walk to \(ride.option.legs[index].origin.name)", .change(to: index))
     }
 
     private func walk(_ walk: Walk, to destination: String, _ stretch: Stretch) -> some View { self.walk("\(walk.line) to \(destination)", stretch) }

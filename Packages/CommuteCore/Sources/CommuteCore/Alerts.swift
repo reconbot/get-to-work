@@ -6,6 +6,8 @@ public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
         /// It's the Leave-by time. A canceled Train still says so, rather than letting the time pass.
         /// `from` is nil at an address you searched for, which isn't to be saved.
         case leave(from: String?, isCanceled: Bool)
+        /// The Last call is near and you're still there.
+        case lastCall(from: String?)
         case track(String, isChange: Bool)
         /// You get off at the next Station, to change Trains or for good.
         case nextStop
@@ -21,10 +23,26 @@ public struct JourneyAlert: Sendable, Hashable, Codable, Identifiable {
     public var id: String {
         switch kind {
         case .leave: "leave"
+        case .lastCall: "last-call"
         case .track: "track-\(leg)"
         case .nextStop: "stop-\(leg)"
         case .switched: "switched"
         }
+    }
+}
+
+/// The next Last call to warn you of, in words, for the Watch to send by itself. iOS shows an alert of the
+/// iPhone's on the iPhone alone while you're using that.
+public struct WristCall: Sendable, Hashable, Codable {
+    public let at: Date
+    public let title, body: String
+
+    public init(at: Date, title: String, body: String) { (self.at, self.title, self.body) = (at, title, body) }
+
+    /// How long to wait, or nil when it's over. The iPhone knows of none further off than its week of Reminders.
+    public func wait(from now: Date) -> TimeInterval? {
+        let wait = at.timeIntervalSince(now)
+        return (1...604_800).contains(wait) ? wait : nil
     }
 }
 
@@ -50,11 +68,15 @@ public struct AlertPlan: Sendable, Hashable, Codable {
 
     public init() {}
 
+    /// The Last call that's still to go off.
+    public func lastCall(after now: Date) -> JourneyAlert? { planned["last-call"].flatMap { $0.at > now ? $0 : nil } }
+
     /// Those still to go off.
     public func ahead(of now: Date) -> [JourneyAlert] { planned.values.filter { $0.at > now } }
 
     /// `position` is where you are now, if that's known well. `switched` is set when `ride` took another's place.
-    public mutating func update(_ ride: Ride?, switched: Switch? = nil, realtime: Realtime?, places: Places, position: Coordinate?, at now: Date) -> Changes {
+    /// `lastCall` is how many minutes before the Last call to say so, or 0 for never.
+    public mutating func update(_ ride: Ride?, switched: Switch? = nil, realtime: Realtime?, places: Places, position: Coordinate?, lastCall: Int = 0, at now: Date) -> Changes {
         var changes = Changes()
         if ride?.option.id != option {
             changes.remove = planned.keys.sorted()
@@ -67,7 +89,8 @@ public struct AlertPlan: Sendable, Hashable, Codable {
         guard let ride else { return changes }
 
         let outlook = Outlook(ride.option, realtime: realtime)
-        let timed = [leave(ride, outlook, realtime: realtime, places: places, position: position, at: now)].compactMap { $0 }
+        let timed = [leave(ride, outlook, realtime: realtime, places: places, position: position, at: now),
+                     lastCall > 0 ? self.lastCall(ride, outlook, realtime: realtime, places: places, position: position, minutesBefore: lastCall, at: now) : nil].compactMap { $0 }
             + ride.option.legs.indices.filter { !outlook.legs[$0].isCanceled }.compactMap { nextStop(ride, leg: $0, at: now) }
         for alert in timed {
             if let old = planned[alert.id] {
@@ -93,6 +116,15 @@ public struct AlertPlan: Sendable, Hashable, Codable {
         guard let start = plan.start, let leaveBy = plan.leaveBy, now < plan.departure else { return nil }
         if let position, start.isBehind(position, headingFor: ride.option.legs[0].origin) { return nil }
         return JourneyAlert(kind: .leave(from: start.isSaved ? start.nameInSentence : nil, isCanceled: outlook.isCanceled), leg: 0, at: leaveBy)
+    }
+
+    /// None when it would come with the one to leave, or before.
+    private func lastCall(_ ride: Ride, _ outlook: Outlook, realtime: Realtime?, places: Places, position: Coordinate?, minutesBefore: Int, at now: Date) -> JourneyAlert? {
+        let plan = Plan(ride, realtime: realtime, places: places)
+        guard !outlook.isCanceled, let start = plan.start, let leaveBy = plan.leaveBy, let lastCall = plan.lastCall, now < lastCall else { return nil }
+        if let position, start.isBehind(position, headingFor: ride.option.legs[0].origin, by: Plan.End.outOfTheDoor) { return nil }
+        let time = lastCall.addingTimeInterval(-Double(minutesBefore) * 60)
+        return time > leaveBy ? JourneyAlert(kind: .lastCall(from: start.isSaved ? start.nameInSentence : nil), leg: 0, at: time) : nil
     }
 
     private func nextStop(_ ride: Ride, leg: Int, at now: Date) -> JourneyAlert? {

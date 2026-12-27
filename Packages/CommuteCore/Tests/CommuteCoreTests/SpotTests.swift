@@ -121,7 +121,7 @@ import Testing
         let first = try #require(state.upcoming.first), plan = Plan(first, places: state.places)
         #expect(state.trip == Trip(from: "1", to: "74") && state.destination == .address(library))
         #expect(plan.finish?.name == "Library" && plan.finish?.isSaved == false)
-        #expect(plan.arrival == plan.trainArrival + library.walk.duration)
+        #expect(plan.arrival == plan.trainArrival + Double(library.walk.minutes) * 60)
         // Going the other way, it's where you leave from.
         state.swap(at: Self.evening)
         let back = try #require(state.upcoming.first)

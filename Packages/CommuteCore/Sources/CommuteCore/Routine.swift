@@ -249,6 +249,8 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable, Codable {
     public let by: Date
     public let option: Option
     public let leaveBy: Date
+    /// Optional because copies saved before it lack it.
+    public let lastCall: Date?
     public let arrival: Date
 
     /// How long before you have to leave the app starts the Journey, if you're where it starts.
@@ -263,9 +265,10 @@ public struct RoutineJourney: Sendable, Hashable, Identifiable, Codable {
         let plan = Plan(Outlook(option, realtime: nil), places: places)
         (self.start, reminderID, destination, self.by, self.option, arrival) = (start, reminder.id, reminder.spot, by, option, plan.arrival)
         // It can go 5 minutes early, as `Plan` allows for too.
-        let onFoot = plan.departure.addingTimeInterval(-(walk ?? 0) - Double(places.minutesToSpare) * 60 - (option.legs[0].mayLeaveEarly ? 300 : 0))
+        let onFoot = plan.departure.minuteStart.addingTimeInterval(-Double(Walk.minutes(walk ?? 0) + places.minutesToSpare) * 60 - (option.legs[0].mayLeaveEarly ? 300 : 0))
         // The Plan would count the Walk from home or work if one is near the Station.
         leaveBy = walk == nil ? plan.leaveBy ?? onFoot : onFoot
+        lastCall = leaveBy.addingTimeInterval(Double(places.minutesToSpare) * 60)
     }
 
     var withoutPaths: RoutineJourney {
@@ -296,6 +299,8 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
     public var hasSound = true
     /// They come through a Focus and the scheduled summary, as long as iOS's own switch for that is on.
     public var isTimeSensitive = true
+    /// How long before the Last call to say so, if you haven't left. 0 for never.
+    public var lastCallMinutes = 2
 
     public init() {}
 
@@ -305,9 +310,12 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
         repeats = try values.decode(Bool.self, forKey: .repeats)
         hasSound = try values.decode(Bool.self, forKey: .hasSound)
         isTimeSensitive = try values.decode(Bool.self, forKey: .isTimeSensitive)
+        // Settings saved up to 0.16 lack it.
+        lastCallMinutes = min(max(try values.decodeIfPresent(Int.self, forKey: .lastCallMinutes) ?? 2, 0), 60)
     }
 
     public static let choices = [0, 5, 10, 15, 30]
+    public static let lastCallChoices = [0, 1, 2, 3, 5, 10]
 
     /// iOS keeps an app's soonest 64, and a Ride needs some.
     private static let most = 40
@@ -315,10 +323,33 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
     public func notices(of journeys: [RoutineJourney], at now: Date) -> [Notice] {
         Array(journeys.flatMap { journey -> [Notice] in
             let ahead = Notice(journey: journey, minutesBefore: minutesBefore), last = Notice(journey: journey, minutesBefore: 0)
+            // Only from one of your addresses: anywhere else you may be on your way already.
+            let lastCall = lastCallMinutes > 0 && !journey.start.isStation ? [Notice(lastCall: journey, minutesBefore: lastCallMinutes)].compactMap(\.self).filter { $0.at > now } : []
             // Too late for that one, so the last has to do.
-            guard minutesBefore > 0, ahead.at > now else { return last.at > now ? [last] : [] }
-            return repeats ? [ahead, last] : [ahead]
+            guard minutesBefore > 0, ahead.at > now else { return (last.at > now ? [last] : []) + lastCall }
+            return (repeats ? [ahead, last] : [ahead]) + lastCall
         }.sorted { $0.at < $1.at }.prefix(Self.most))
+    }
+}
+
+/// What your settings come to for one Train, to show how they fit together.
+public struct LeaveExample: Sendable, Hashable {
+    /// The 5:40, a 10 minute walk away.
+    public let train: Date
+    public static let walk = 10
+    public let lastCall, leaveBy: Date
+    /// When a Reminder's Notice comes, if that's before it's time to leave.
+    public let notice: Date?
+    /// Nil when it's off, or would come with the one to leave or before.
+    public let warning: Date?
+
+    public init(_ settings: ReminderSettings, minutesToSpare: Int) {
+        train = Schedule.calendar.date(from: DateComponents(timeZone: Schedule.timeZone, year: 2026, month: 1, day: 7, hour: 17, minute: 40))!
+        lastCall = train.addingTimeInterval(-Double(Self.walk) * 60)
+        leaveBy = lastCall.addingTimeInterval(-Double(minutesToSpare) * 60)
+        notice = settings.minutesBefore > 0 ? leaveBy.addingTimeInterval(-Double(settings.minutesBefore) * 60) : nil
+        let time = lastCall.addingTimeInterval(-Double(settings.lastCallMinutes) * 60)
+        warning = settings.lastCallMinutes > 0 && time > leaveBy ? time : nil
     }
 }
 
@@ -326,9 +357,24 @@ public struct ReminderSettings: Sendable, Hashable, Codable {
 public struct Notice: Sendable, Hashable, Identifiable {
     public let journey: RoutineJourney
     public let minutesBefore: Int
+    /// It counts down to the Last call, and not to the Leave-by time.
+    public let isLastCall: Bool
+    public let at: Date
 
-    public var at: Date { journey.leaveBy.addingTimeInterval(-Double(minutesBefore) * 60) }
-    public var id: String { minutesBefore == 0 ? journey.id : journey.id + "-ahead" }
+    init(journey: RoutineJourney, minutesBefore: Int) {
+        (self.journey, self.minutesBefore, isLastCall) = (journey, minutesBefore, false)
+        at = journey.leaveBy.addingTimeInterval(-Double(minutesBefore) * 60)
+    }
+
+    /// Nil when it would come with the one to leave, or before.
+    init?(lastCall journey: RoutineJourney, minutesBefore: Int) {
+        guard let lastCall = journey.lastCall else { return nil }
+        (self.journey, self.minutesBefore, isLastCall) = (journey, minutesBefore, true)
+        at = lastCall.addingTimeInterval(-Double(minutesBefore) * 60)
+        guard at > journey.leaveBy else { return nil }
+    }
+
+    public var id: String { isLastCall ? journey.id + "-last" : minutesBefore == 0 ? journey.id : journey.id + "-ahead" }
     /// For the system's calendar, which holds when the phone changes time zone.
     public var components: DateComponents { Schedule.calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: at) }
 }

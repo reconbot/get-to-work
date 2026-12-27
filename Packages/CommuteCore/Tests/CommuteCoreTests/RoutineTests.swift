@@ -117,7 +117,7 @@ private let line: Schedule = {
         // Anywhere else within a walk of a Station.
         let walk = Walk.estimated(from: bench, to: line.station("1")!.coordinate).duration
         #expect(next(bench).first?.start == .station("1"))
-        #expect(next(bench).first.map { abs($0.option.departure.timeIntervalSince($0.leaveBy) - walk - 180) < 1 } == true)
+        #expect(next(bench).first.map { abs($0.option.departure.timeIntervalSince($0.leaveBy) - (walk / 60).rounded(.up) * 60 - 180) < 1 } == true)
         // Too far to walk, so there's no telling when to leave.
         #expect(next(Coordinate(latitude: 40.9, longitude: -73.85)).isEmpty)
     }
@@ -199,6 +199,7 @@ private let line: Schedule = {
     @Test func remindsAheadAndAgain() {
         let next = journeys(routine, from: "2026-12-23 06:00", days: 1), leave = at("2026-12-23 07:17")
         var settings = ReminderSettings()
+        settings.lastCallMinutes = 0
         #expect(settings.notices(of: next, at: at("2026-12-23 06:00")).map(\.at) == [leave])
         settings.minutesBefore = 15
         let both = settings.notices(of: next, at: at("2026-12-23 06:00"))
@@ -207,6 +208,34 @@ private let line: Schedule = {
         settings.repeats = false
         #expect(settings.notices(of: next, at: at("2026-12-23 06:00")).map(\.at) == [at("2026-12-23 07:02")])
         #expect(settings.notices(of: next, at: at("2026-12-23 07:05")).map(\.at) == [leave])
+    }
+
+    /// Leave at 7:17 with 3 to spare, so the Last call is 7:20.
+    @Test func warnsOfTheLastCall() throws {
+        let next = journeys(routine, from: "2026-12-23 06:00", days: 1)
+        var settings = ReminderSettings()
+        let notices = settings.notices(of: next, at: at("2026-12-23 06:00"))
+        #expect(notices.map(\.at) == [at("2026-12-23 07:17"), at("2026-12-23 07:18")] && notices.map(\.isLastCall) == [false, true])
+        #expect(notices[1].id.hasPrefix(next[0].id) && notices[1].id != notices[0].id)
+        #expect(settings.notices(of: next, at: at("2026-12-23 07:17")).map(\.isLastCall) == [true])
+        // It would come with the one to leave.
+        settings.lastCallMinutes = 3
+        #expect(settings.notices(of: next, at: at("2026-12-23 06:00")).map(\.isLastCall) == [false])
+    }
+
+    /// A 5:40 a 10 minute walk away.
+    @Test func theExampleCountsBackFromTheTrain() {
+        var settings = ReminderSettings()
+        settings.minutesBefore = 15
+        let example = LeaveExample(settings, minutesToSpare: 3)
+        #expect([example.notice, example.leaveBy, example.warning, example.lastCall, example.train].map { $0?.time } == ["5:12", "5:27", "5:28", "5:30", "5:40"])
+        #expect(LeaveExample(settings, minutesToSpare: 2).warning == nil)
+    }
+
+    @Test func settingsSavedBeforeTheLastCallGetTheUsualTwoMinutes() throws {
+        let saved = Data(#"{"minutesBefore":5,"repeats":true,"hasSound":true,"isTimeSensitive":false}"#.utf8)
+        let settings = try JSONDecoder().decode(ReminderSettings.self, from: saved)
+        #expect(settings.lastCallMinutes == 2 && settings.minutesBefore == 5)
     }
 
     @Test func forgetsSomewhereYouNoLongerSave() {

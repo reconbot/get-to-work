@@ -6,31 +6,32 @@ struct CountdownWords {
     /// Minutes, "Now", or a time of day when a count would be long or could go stale.
     let big: String
     let unit: String
-    /// What the big number is: "Until you leave".
+    /// What the big number is: "Until you must leave".
     let headline: String
 
     init(_ countdown: Countdown, isByTheMinute: Bool = true) {
         let minutes = isByTheMinute ? countdown.minutes : nil
-        if case .goingNow(let left) = countdown.goal {
-            (big, unit) = ("Now", "")
-            headline = !isByTheMinute ? "Go now" : left == 0 ? "No time to spare" : "\(left) min to spare"
+        if countdown.goal == .goingNow, !isByTheMinute {
+            (big, unit, headline) = ("Now", "", "Go now")
             return
         }
-        (big, unit) = minutes.map { $0 > 0 ? ("\($0)", "min") : ("Now", "") } ?? (countdown.date.time, "")
+        // With no count, when to leave says more than the Last call.
+        let time = countdown.goal == .leaving ? countdown.entry.plan.leaveBy ?? countdown.date : countdown.date
+        (big, unit) = minutes.map { $0 > 0 ? ("\($0)", "min") : ("Now", "") } ?? (time.time, "")
         headline = if countdown.goal == .train {
             minutes.map { $0 > 0 ? "Until the train" : "Train is leaving" } ?? "Next train"
         } else {
-            (minutes ?? 0) > 0 ? "Until you leave" : "Time to leave"
+            minutes.map { $0 > 0 ? "Until you must leave" : "Last call to leave" } ?? "Time to leave"
         }
     }
 }
 
 /// The widget's words. Every theme draws the same ones.
 struct Board {
-    /// Minutes until you have to leave, "Now", or a time of day when a count would be long or could go stale.
+    /// Minutes until the Last call, "Now", or a time of day when a count would be long or could go stale.
     private(set) var big = ""
     private(set) var unit = ""
-    /// What the big number is, then the Train it's for: "Until you leave", "for the 5:40".
+    /// What the big number is, then the Train it's for: "Until you must leave", "Leave 5:29 for the 5:40".
     private(set) var headline = ""
     private(set) var detail = ""
     /// "Track 16" once it's posted, and "Planned track 16" until then.
@@ -82,14 +83,15 @@ struct Board {
 
         let leaves = train.departure.time
         departs = leaves
+        countdownIsToLeave = countdown.goal != .train
         let minutes = moment.isByTheMinute ? countdown.minutes : nil
         let words = CountdownWords(countdown, isByTheMinute: moment.isByTheMinute)
         (big, unit, headline) = (words.big, words.unit, words.headline)
         switch countdown.goal {
         case .goingNow:
             isHurry = true
-            detail = "for the \(leaves)"
-        case .leaving: detail = "for the \(leaves)"
+            detail = "Leave now for the \(leaves)"
+        case .leaving: detail = minutes == nil ? "for the \(leaves)" : "Leave \(countdown.entry.plan.leaveBy?.time ?? "now") for the \(leaves)"
         case .train: detail = minutes.map { $0 > 0 ? "leaves at \(leaves)" : "at \(leaves)" } ?? "arrives \(countdown.entry.plan.arrival.time)"
         }
         shortCaption = !unit.isEmpty ? unit : isHurry ? "go" : countdown.goal == .train ? "train" : "leave"
@@ -105,14 +107,15 @@ struct Board {
     }
 
     /// Both lines about the big number, where there's room for only one.
-    var caption: String { "\(headline) \(detail)" }
+    var caption: String { countdownIsToLeave ? "\(headline) for the \(departs ?? "")" : "\(headline) \(detail)" }
+    private var countdownIsToLeave = false
 
     /// Under the number in the smallest size: "min", or what a time of day stands for.
     private(set) var shortCaption = ""
 
     var spoken: String {
         var lines = [title]
-        if !big.isEmpty { lines.append("\(big)\(unit.isEmpty ? "" : big == "1" ? " minute" : " minutes"), \(caption)") }
+        if !big.isEmpty { lines.append("\(big)\(unit.isEmpty ? "" : big == "1" ? " minute" : " minutes"), \(headline). \(detail)") }
         if let track { lines.append(track) }
         if !later.isEmpty { lines.append("Then " + later.joined(separator: ", ")) }
         if needsUmbrella { lines.append(rain.map { "Take an umbrella, rain likely \($0)" } ?? "Take an umbrella") }

@@ -66,6 +66,7 @@ final class Commute {
             guard notifying != oldValue, !isDemo else { return }
             UserDefaults.standard.set(try? JSONEncoder().encode(notifying), forKey: Self.notifyingKey)
             remindOfRoutine()
+            updateAlerts()
         }
     }
     /// Whether the app may use your location while it's closed or off screen. What you allow in Settings limits it too.
@@ -171,7 +172,6 @@ final class Commute {
         link.choiceArrived = { [weak self] in self?.received($0) }
         link.picksArrived = { [weak self] in self?.received($0) }
         if let choice = state.choice { link.send(choice) }
-        updateAlerts()
         shareWithWidget()
         #if os(iOS)
         // They may still be only in the app's own storage, from before there was a widget.
@@ -184,6 +184,8 @@ final class Commute {
             routine = saved
         }
         if let saved = Self.saved(ReminderSettings.self, Self.notifyingKey) { notifying = saved }
+        // After those, which say whether to warn you of the Last call.
+        updateAlerts()
         link.skipsArrived = { [weak self] in self?.received($0) }
         mover.moved = { [weak self] in self?.moved(to: $0) }
         mover.accessChanged = { [weak self] in self?.checkReminders() }
@@ -195,6 +197,7 @@ final class Commute {
         // The last copy, until the iPhone's own arrives.
         if let expectations = Self.saved(Expectations.self, Self.expectationsKey) { received(expectations) }
         link.expectationsArrived = { [weak self] in self?.received($0) }
+        link.wristCallArrived = { WristAlerts.shared.schedule($0) }
         link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
         // The last run may have crashed before it could send its own.
         sendDebugReport()
@@ -227,11 +230,12 @@ final class Commute {
             planRoutine()
             #endif
         }
-        if hasNewRide || hasNewChoice || state.places != old.places { updateAlerts() }
+        let hasNewStart = state.hasSetOff(at: .now) != old.hasSetOff(at: .now)
+        if hasNewRide || hasNewChoice || hasNewStart || state.places != old.places { updateAlerts() }
         #if os(iOS)
         if hasNewChoice { remindOfRoutine() }
         #endif
-        if hasNewRide || state.presence != old.presence { shareWithWidget() }
+        if hasNewRide || hasNewStart || state.presence != old.presence { shareWithWidget() }
         #if os(iOS)
         tellWidget()
         #endif
@@ -482,6 +486,13 @@ final class Commute {
         guard !isDemo else { return }
         guard hasLooked || !followsMoves else { return }
         alerts.remind(of: followsMoves ? notifying.notices(of: routineJourneys.filter { !$0.isCovered(by: state.choice) }, at: .now) : [], as: notifying)
+        tellWrist()
+    }
+
+    /// The Watch keeps the last run's until this one knows of any.
+    private func tellWrist() {
+        guard ride != nil || hasLooked || !followsMoves || link.hasSentWristCall else { return }
+        link.send(alerts.wristCall)
     }
 
     /// One could come, so it's time to ask for notifications.
@@ -638,6 +649,9 @@ final class Commute {
     /// Not observed: a view that reads it draws again each minute anyway.
     var position: Coordinate? { state.position(at: .now) }
 
+    /// You're out of the door for this Ride, going by where you are.
+    func hasSetOff(on ride: Ride) -> Bool { ride.option == self.ride?.option && state.hasSetOff(at: isDemo ? now : .now) }
+
     /// Moves a demo's fixed clock on.
     func skip(to time: Date) { if isDemo { change { $0.tick(to: time) } } }
 
@@ -754,6 +768,7 @@ final class Commute {
             routine[skip.reminderID]?.setSkipped(true, on: skip.day)
             // The app may have been started only for this, and not know yet where you are.
             alerts.drop(skip.journeyID)
+            tellWrist()
         }
     }
     #endif
@@ -783,16 +798,18 @@ final class Commute {
     /// Tells the widget only what it would show differently, because a new delay can come every second.
     private func shareWithWidget() {
         #if os(iOS)
+        let hasSetOff = state.hasSetOff(at: .now)
         let old = AppGroup.following, minutes = { (ride: Ride) in ride.arrival.time }
-        guard old?.ride.option != ride?.option || old?.presence != presence || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
-        AppGroup.following = ride.map { Following(ride: $0, presence: presence) }
+        guard old?.ride.option != ride?.option || old?.presence != presence || old?.hasSetOff ?? false != hasSetOff || old.map({ minutes($0.ride) }) != ride.map(minutes) else { return }
+        AppGroup.following = ride.map { Following(ride: $0, presence: presence, hasSetOff: hasSetOff) }
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
 
     private func updateAlerts() {
         #if os(iOS)
-        alerts.update(ride, switched: recentSwitch, realtime: realtime, places: places, position: state.position(at: .now))
+        alerts.update(ride, switched: recentSwitch, realtime: realtime, places: places, position: state.position(at: .now), settings: notifying)
+        tellWrist()
         #endif
     }
 

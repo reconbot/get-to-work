@@ -273,7 +273,7 @@ enum Targets {
         }
         let expected = state(whole, nil, at: morning).expectedTrips(from: morning, at: nil, followsMoves: true)
         var alerts = AlertPlan()
-        _ = alerts.update(rides[0], realtime: realtime, places: places, position: nil, at: morning)
+        _ = alerts.update(rides[0], realtime: realtime, places: places, position: nil, lastCall: 2, at: morning)
         let switched = Switch(reason: .missed, departure: evening, headsign: "Wassaic", leg: 0)
         let useRide: (Ride) -> Void = { ride in
             use { state, now in state = Self.state(whole, realtime, places, ride, at: now) }
@@ -319,10 +319,11 @@ enum Targets {
                 Exercise.keep(saved)
             }),
             (JSON(ReminderSettings()), decode(ReminderSettings.self) { settings in _ = settings.notices(of: journeys, at: morning).map { ($0.id, $0.at, $0.components) } }),
+            (JSON([WristCall(at: morning, title: "Last call", body: "")]), decode([WristCall].self) { calls in for call in calls { precondition(call.wait(from: morning).map { $0 > 0 } ?? true) } }),
             (JSON(alerts), decode(AlertPlan.self) { alerts in
                 var alerts = alerts
                 _ = alerts.ahead(of: morning)
-                for alert in alerts.update(rides[0], realtime: realtime, places: places, position: nil, at: morning).add { _ = rides[0].option.legs[alert.leg] }
+                for alert in alerts.update(rides[0], realtime: realtime, places: places, position: nil, lastCall: 2, at: morning).add { _ = rides[0].option.legs[alert.leg] }
                 // `AlertCenter` hands over what iOS refused before with the Ride it's for.
                 for alert in alerts.ahead(of: morning) where rides[0].option.legs.indices.contains(alert.leg) { _ = alert.id }
             }),

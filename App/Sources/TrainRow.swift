@@ -25,7 +25,7 @@ struct TrainRow: View {
         case .goNow: ("Leave", "Now")
         case .selected(let countdown?) where plan.leaveBy != nil:
             switch countdown.goal {
-            case .leaving: ("Leave", countdown.date.time)
+            case .leaving: ("Leave", plan.leaveBy?.time ?? "Now")
             case .goingNow: ("Leave", "Now")
             // Too late to walk it.
             case .train: ("Train", outlook.departure.time)
@@ -118,7 +118,7 @@ struct TrainRow: View {
             if outlook.isCanceled {
                 Text("Canceled").font(.helvetica(16, bold: true)).foregroundStyle(palette.hurry)
             } else if case .goNow(let minutes) = role {
-                Text("\(minutes) min to spare").font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
+                Text(NextTrains.left(minutes)).font(.helvetica(14, bold: true)).foregroundStyle(palette.hurry)
             }
             RowChevron(opens: false)
         }

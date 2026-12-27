@@ -23,8 +23,31 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
         let plan = Plan(Outlook(toWork, realtime: nil), places: places)
         // An 8 minute walk and 3 to spare.
         #expect(plan.leaveBy == at("2026-12-23 06:38"))
+        #expect(plan.lastCall == at("2026-12-23 06:41"))
         #expect(plan.arrival == at("2026-12-23 07:37"))
         #expect(plan.start?.place.role == .home && plan.finish?.place.role == .work)
+    }
+
+    /// What's on screen, in whole minutes: 6:49 less a walk that says 8 min is 6:41, whatever the seconds.
+    @Test func theTimesOnScreenAddUp() {
+        let places = Places(home: place(whitePlains, minutes: 7.3), work: place(grandCentral, minutes: 11.4))
+        let call = Realtime.Call(arrivalDelay: 40, departureDelay: 40)
+        let plan = Plan(Outlook(toWork, realtime: Realtime(asOf: at("2026-12-23 06:30"), calls: [
+            Realtime.Key(train: "310", station: "74", scheduled: at("2026-12-23 06:49")): call, Realtime.Key(train: "310", station: "1", scheduled: at("2026-12-23 07:25")): call,
+        ])), places: places)
+        #expect(plan.lastCall == at("2026-12-23 06:41") && plan.leaveBy == at("2026-12-23 06:38") && plan.arrival == at("2026-12-23 07:37"))
+    }
+
+    /// Gets in at 7:25:00, and the subway leaves some seconds past the minute.
+    @Test(arguments: [(330.0, 350.0, 5), (330, 360, 6), (330, 300, 6), (20, 30, 1)])
+    func aWalkYouHaveTimeForFitsTheTimesAroundIt(walk: Double, gap: Double, minutes: Int) {
+        let first = toWork.legs[0], leaves = first.arrival + gap
+        var next = Option.Leg(train: "4", headsign: "", line: "4", isPeak: false, track: nil, mayLeaveEarly: false, calls: [
+            Option.Call(station: grandCentral, arrival: leaves, departure: leaves), Option.Call(station: whitePlains, arrival: leaves + 600, departure: leaves + 600),
+        ])
+        next.walk = walk
+        let ride = Ride(Option(legs: [first, next]))
+        #expect(ride.walkMinutes(to: 1) == minutes && ride.walkMinutes(to: 0) == nil)
     }
 
     @Test func goingHomeSwapsTheWalks() {
@@ -53,6 +76,7 @@ private let places = Places(home: place(whitePlains, minutes: 8), work: place(gr
         let harlem = Places(work: place(schedule.station("4")!, minutes: 10))
         // 5:20, but it can go at 5:15.
         #expect(Plan(Outlook(early, realtime: nil), places: harlem).leaveBy == at("2026-12-23 17:02"))
+        #expect(Plan(Outlook(early, realtime: nil), places: harlem).lastCall == at("2026-12-23 17:05"))
     }
 
     @Test func anEstimatedWalkSaysSo() {

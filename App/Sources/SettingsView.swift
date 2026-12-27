@@ -24,6 +24,24 @@ struct SettingsView: View {
             } header: { SettingsHeading("Saved destinations") }
 
             Section {
+                SettingsRow("\(commute.places.minutesToSpare) min to spare", "How long before the train leaves you want to reach the station") {
+                    step("Less time to spare", "minus", by: -1)
+                    step("More time to spare", "plus", by: 1)
+                }
+                remindingAhead
+                    .disabled(commute.reminderProblem != nil)
+                    .opacity(commute.reminderProblem == nil ? 1 : 0.4)
+                SettingsRow("Last call", "A tap if you haven't left and are about to miss your train") {
+                    Picker("Last call", selection: $commute.notifying.lastCallMinutes) {
+                        ForEach(ReminderSettings.lastCallChoices, id: \.self) { Text($0 == 0 ? "Off" : "\($0) min before").tag($0) }
+                    }
+                    .labelsHidden()
+                    .tint(palette.text)
+                }
+                LeaveExampleRow(example: LeaveExample(commute.notifying, minutesToSpare: commute.places.minutesToSpare), wantsWarning: commute.notifying.lastCallMinutes > 0)
+            } header: { SettingsHeading("When to leave") }
+
+            Section {
                 notifying
                     .disabled(commute.reminderProblem != nil)
                     .opacity(commute.reminderProblem == nil ? 1 : 0.4)
@@ -41,13 +59,6 @@ struct SettingsView: View {
                 // The switch says it itself.
                 if commute.reminderProblem != .turnedOff { ReminderProblem(commute: commute) }
             } header: { SettingsHeading("Location") }
-
-            Section {
-                SettingsRow("\(commute.places.minutesToSpare) min to spare", "How long before the train leaves you want to reach the station") {
-                    step("Less time to spare", "minus", by: -1)
-                    step("More time to spare", "plus", by: 1)
-                }
-            } header: { SettingsHeading("Trains") }
 
             Section {
                 // App Review asks for this link inside the app, as well as on the App Store (guideline 5.1.1).
@@ -119,7 +130,12 @@ struct SettingsView: View {
     @ViewBuilder private var notifying: some View {
         skip("today", commute.now)
         skip("tomorrow", Schedule.calendar.date(byAdding: .day, value: 1, to: commute.now)!)
-        SettingsRow("Notify me") {
+        SettingsRow("Sound") { Toggle("Sound", isOn: $commute.notifying.hasSound).labelsHidden() }
+        SettingsRow("Time Sensitive", "Reminders come through a Focus.") { Toggle("Time Sensitive", isOn: $commute.notifying.isTimeSensitive).labelsHidden() }
+    }
+
+    @ViewBuilder private var remindingAhead: some View {
+        SettingsRow("Notify me", "For your reminders, counted from when to leave") {
             Picker("Notify me", selection: $commute.notifying.minutesBefore) {
                 ForEach(ReminderSettings.choices, id: \.self) { Text($0 == 0 ? "When it's time" : "\($0) min before").tag($0) }
             }
@@ -129,8 +145,6 @@ struct SettingsView: View {
         if commute.notifying.minutesBefore > 0 {
             SettingsRow("Again when it's time") { Toggle("Again when it's time", isOn: $commute.notifying.repeats).labelsHidden() }
         }
-        SettingsRow("Sound") { Toggle("Sound", isOn: $commute.notifying.hasSound).labelsHidden() }
-        SettingsRow("Time Sensitive", "Reminders come through a Focus.") { Toggle("Time Sensitive", isOn: $commute.notifying.isTimeSensitive).labelsHidden() }
     }
 
     private func step(_ name: String, _ symbol: String, by minutes: Int) -> some View {
@@ -201,6 +215,37 @@ struct ReminderProblem: View {
         case .approximate: "Reminders need your precise location. Turn on Precise Location in Settings."
         case .noBackgroundRefresh: "Reminders need Background App Refresh, so iOS can wake the app when you move. Turn it on in Settings."
         }
+    }
+}
+
+/// How the settings above it fit together, for one Train.
+struct LeaveExampleRow: View {
+    let example: LeaveExample
+    let wantsWarning: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("For the \(example.train.time), a \(LeaveExample.walk) min walk away").font(.helvetica(15, bold: true))
+            if let notice = example.notice { line(notice, "Reminder") }
+            line(example.leaveBy, "Time to leave")
+            if let warning = example.warning { line(warning, "Last call, if you haven't left") }
+            line(example.lastCall, "The last minute you can leave")
+            if wantsWarning, example.warning == nil {
+                Text("No last call, because it would come no later than the time to leave. Pick more min to spare, or fewer before the last call.")
+                    .font(.helvetica(15)).foregroundStyle(palette.warning)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+    }
+
+    private func line(_ time: Date, _ words: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(time.time).font(.helvetica(15, bold: true)).monospacedDigit().frame(width: 44, alignment: .leading)
+            Text(words).font(.helvetica(15)).foregroundStyle(palette.faint)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

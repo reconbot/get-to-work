@@ -86,7 +86,7 @@ struct Provider: TimelineProvider {
         let now = Date.now, places = AppGroup.places ?? Places(), following = AppGroup.following
         let followed = following.flatMap { FollowedTimeline(from: now, following: $0, realtime: realtime, places: places) }
         let rides = followed.map { followed in
-            followed.dates.map { NextTrainsEntry(date: $0, content: .ride(RideBoard(followed.ride, realtime: realtime, places: places, presence: following?.presence, at: $0))) }
+            followed.dates.map { NextTrainsEntry(date: $0, content: .ride(RideBoard(followed.ride, realtime: realtime, places: places, presence: following?.presence, hasSetOff: following?.hasSetOff ?? false, at: $0))) }
         } ?? []
         // Then the next Trains again, in case nothing runs this once you've arrived.
         let start = followed?.end ?? now, destinations = AppGroup.destinations, isOnLockScreen = family != .systemSmall && family != .systemMedium

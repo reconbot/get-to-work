@@ -36,7 +36,7 @@ struct WatchTrainRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 if case .goNow(let minutes) = role {
-                    Text("\(minutes) min to spare").font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry)
+                    Text(NextTrains.left(minutes)).font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry)
                 }
                 ForEach(outlook.option.legs.indices, id: \.self) { train($0) }
                 if !outlook.isCanceled { warnings }

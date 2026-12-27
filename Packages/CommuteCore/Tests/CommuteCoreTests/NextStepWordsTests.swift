@@ -32,13 +32,14 @@ import Testing
         // Under 9 minutes away.
         places.here = Coordinate(latitude: whitePlains.latitude - 0.0045, longitude: whitePlains.longitude)
         let words = words(toWork, at("2026-12-23 06:30"), places: places)
-        #expect(words.title == "Leave in" && words.sentence.hasPrefix("Leave by ") && words.times.first?.name == "Leave")
+        #expect(words.title == "Must leave in" && words.sentence.hasPrefix("Leave at ") && words.times.first?.name == "Leave")
     }
 
     @Test func everyScreenSaysTheSameStep() {
         let steps: [(time: String, title: String, sentence: String, names: [String])] = [
-            ("06:30", "Leave home in", "Leave home by \(at("2026-12-23 06:38").clock), in 8 min", ["Leave home", "Work"]),
-            ("06:40", "Train leaves in", "Walk to White Plains. Leaves White Plains in 9 min", ["Train leaves", "Work"]),
+            ("06:30", "Must leave home in", "Leave home at \(at("2026-12-23 06:38").clock), by \(at("2026-12-23 06:41").clock) at the latest", ["Leave home", "Work"]),
+            ("06:40", "Must leave home in", "Leave home now, by \(at("2026-12-23 06:41").clock) at the latest", ["Leave home", "Work"]),
+            ("06:42", "Train leaves in", "Walk to White Plains. Leaves White Plains in 7 min", ["Train leaves", "Work"]),
             ("07:24", "Get off next", "Get off at the next stop, Grand Central", ["Get off next", "Work"]),
             ("07:30", "Walk to work", "12 min walk to work", ["Work"]),
             ("07:40", "Arrived at work", "Arrived", ["Work"]),
@@ -47,6 +48,24 @@ import Testing
             let words = words(toWork, at("2026-12-23 \(step.time)"))
             #expect(words.title == step.title && words.sentence == step.sentence && words.times.map(\.name) == step.names, "at \(step.time)")
         }
+    }
+
+    /// Leave at 6:38 with 3 to spare, or at 6:41 with none.
+    @Test(arguments: [("06:30", "11", "Leave at 6:38 for the 6:49", "Must leave in 11 min"), ("06:38", "3", "Leave now for the 6:49", "Must leave in 3 min"),
+                      ("06:41", "Now", "Last call for the 6:49", "Last call")])
+    func countsDownToTheLastCall(time: String, big: String, detail: String, countdown: String) {
+        let words = words(toWork, at("2026-12-23 \(time)"))
+        #expect(words.big == big && words.detail.hasPrefix(detail))
+        #expect(words.times[0].date == at("2026-12-23 06:38") && words.times[0].detail == countdown)
+    }
+
+    @Test func hoursAheadTheTimeToLeaveLeads() {
+        let words = words(toWork, at("2026-12-23 03:00"))
+        #expect(words.title == "Leave home at" && words.big == "6:38" && words.detail.hasPrefix("Last call 6:41 for the 6:49"))
+    }
+
+    @Test func onceYouHaveSetOffItCountsToTheTrain() {
+        #expect(NextStepWords(Ride(toWork), realtime: nil, places: places, presence: nil, hasSetOff: true, at: at("2026-12-23 06:39")).title == "Train leaves in")
     }
 
     @Test func countsTheStopsLeft() {

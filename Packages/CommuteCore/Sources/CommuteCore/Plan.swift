@@ -9,8 +9,12 @@ public struct Plan: Sendable, Hashable {
     public let departure: Date
     /// When the last Train gets in.
     public let trainArrival: Date
-    /// When to walk out of the door.
+    /// When to walk out of the door, with your Minutes to spare.
     public let leaveBy: Date?
+    /// The last minute you can walk out of the door and still make it, with none to spare.
+    public let lastCall: Date?
+    /// Both count on the first Train leaving 5 minutes early, as the Schedule says it may.
+    public let mayLeaveEarly: Bool
 
     public struct End: Sendable, Hashable {
         public let place: Place
@@ -30,9 +34,12 @@ public struct Plan: Sendable, Hashable {
         /// How much nearer the Station than home or work you have to be to count as on your way.
         private static let onYourWay = 250.0
 
+        /// Enough to have left the building, by a good position. Less sure than `onYourWay`.
+        static let outOfTheDoor = 100.0
+
         /// You've set off: `position` is well on the way from here to the Station.
-        func isBehind(_ position: Coordinate, headingFor station: Station) -> Bool {
-            position.metres(to: station.coordinate) < place.coordinate.metres(to: station.coordinate) - Self.onYourWay
+        func isBehind(_ position: Coordinate, headingFor station: Station, by metres: Double = onYourWay) -> Bool {
+            position.metres(to: station.coordinate) < place.coordinate.metres(to: station.coordinate) - metres
         }
     }
 
@@ -52,11 +59,14 @@ public struct Plan: Sendable, Hashable {
         departure = outlook.departure
         self.trainArrival = trainArrival
         // The Schedule's note H lets it go 5 minutes early, until the Feed says when it will.
-        let earliest = legs[0].mayLeaveEarly && !outlook.isLive ? departure.addingTimeInterval(-300) : departure
-        leaveBy = start.map { earliest.addingTimeInterval(-$0.place.walk.duration - Double(places.minutesToSpare) * 60) }
+        mayLeaveEarly = legs[0].mayLeaveEarly && !outlook.isLive
+        let earliest = mayLeaveEarly ? departure.addingTimeInterval(-300) : departure
+        lastCall = start.map { earliest.minuteStart.addingTimeInterval(-Double($0.place.walk.minutes) * 60) }
+        leaveBy = lastCall?.addingTimeInterval(-Double(places.minutesToSpare) * 60)
     }
 
-    public var arrival: Date { trainArrival.addingTimeInterval(finish?.place.walk.duration ?? 0) }
+    /// In the whole minutes that are on screen, like `lastCall`, so that they add up there.
+    public var arrival: Date { finish.map { trainArrival.minuteStart.addingTimeInterval(Double($0.place.walk.minutes) * 60) } ?? trainArrival }
 }
 
 extension Places {

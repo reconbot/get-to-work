@@ -36,7 +36,8 @@ public struct Walk: Sendable, Hashable, Codable {
     static let shortest = 100.0
 
     /// Rounded up, so it never promises a shorter walk.
-    public var minutes: Int { Int(bounded: (duration / 60).rounded(.up)) }
+    public var minutes: Int { Self.minutes(duration) }
+    static func minutes(_ duration: TimeInterval) -> Int { Int(bounded: (duration / 60).rounded(.up)) }
 }
 
 /// Somewhere you searched for or saved: an address, the Station you use for it, and the Walk between them.

@@ -120,7 +120,7 @@ Tells you when to leave for a Spot you saved, to be there by a time you set: onc
 _Avoid_: Visit, alert
 
 **Notice**:
-What a Reminder puts on your screen, when it's time to leave or some minutes before.
+What a Reminder puts on your screen, when it's time to leave, some minutes before, or near the Last call.
 _Avoid_: Notification, push
 
 **Plan**:
@@ -132,10 +132,14 @@ How long before a Train leaves you like to be at its Station. You set it once, f
 _Avoid_: Buffer, margin, slack
 
 **Leave-by time**:
-When to walk out of the door for a Train: the Walk before it leaves, and your Minutes to spare.
+When to walk out of the door for a Train: the Walk before it leaves, and your Minutes to spare. On screen it's "Leave", with the time.
+
+**Last call**:
+The last minute you can leave and still make the Train: the Walk before it leaves, with no Minutes to spare. The minutes on every screen count down to it.
+_Avoid_: Deadline, last chance
 
 **Go now**:
-A Train before the next one, which you'd catch only by leaving now and giving up Minutes to spare. The widget shows one only when it gets you there sooner, in place of the minutes until you leave.
+A Train before the next one, which you'd catch only by leaving now and giving up Minutes to spare. The widget shows one only when it gets you there sooner, in place of the next one.
 _Avoid_: Previous train, earlier train
 
 **Out of reach**:
@@ -143,7 +147,7 @@ A Train still to leave that you'd miss even by leaving now with no Minutes to sp
 _Avoid_: Missed, too late
 
 **Alert**:
-A tap on the wrist or a buzz of the phone during a Journey: leave now, a posted Track, your Station is next, or a different Ride.
+A tap on the wrist or a buzz of the phone during a Journey: leave now, the Last call if you haven't, a posted Track, your Station is next, or a different Ride.
 _Avoid_: Notification, reminder, push
 
 ### Data
