@@ -15,7 +15,7 @@ final class AlertCenter: NSObject {
     private var places = Places()
     private static let planKey = "alertPlan"
     private var notices: [Notice] = []
-    private var hasSound = true
+    private var settings = ReminderSettings()
     private var wantsReminders = false
 
     override init() {
@@ -55,9 +55,9 @@ final class AlertCenter: NSObject {
     }
 
     /// Replaces every reminder of your Routine, so one for a day or a time you've dropped goes too.
-    func remind(of latest: [Notice], hasSound: Bool) {
-        guard latest != notices || latest.isEmpty || hasSound != self.hasSound else { return }
-        (notices, self.hasSound) = (latest, hasSound)
+    func remind(of latest: [Notice], as settings: ReminderSettings) {
+        guard latest != notices || latest.isEmpty || settings != self.settings else { return }
+        (notices, self.settings) = (latest, settings)
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(RoutineJourney.idPrefix) }
             let wanted = Set(notices.map(\.id)), dropped = old.filter { !wanted.contains($0) }
@@ -67,10 +67,20 @@ final class AlertCenter: NSObject {
         }
     }
 
+    /// You skipped it on the Watch.
+    func drop(_ id: RoutineJourney.ID) {
+        notices.removeAll { $0.journey.id == id }
+        Task {
+            let dropped = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(id) }
+            center.removePendingNotificationRequests(withIdentifiers: dropped)
+        }
+    }
+
     private func schedule(_ notice: Notice) {
         let content = UNMutableNotificationContent()
         (content.title, content.body) = notice.words
-        content.sound = hasSound ? .default : nil
+        content.sound = settings.hasSound ? .default : nil
+        content.interruptionLevel = settings.isTimeSensitive ? .timeSensitive : .active
         let trigger = UNCalendarNotificationTrigger(dateMatching: notice.components, repeats: false)
         let id = notice.id
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { @Sendable error in

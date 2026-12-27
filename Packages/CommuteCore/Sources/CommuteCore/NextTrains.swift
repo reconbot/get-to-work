@@ -109,44 +109,12 @@ extension Date {
     var nextMinute: Date { Date(timeIntervalSince1970: Double(minute + 1) * 60) }
 }
 
-/// Which end of the Usual Trip you were last seen nearer to. Kept for the widget, which iOS seldom
-/// gives a position. It holds no coordinates.
-public struct Sighting: Sendable, Hashable, Codable {
-    public let end: Places.Kind
-    public let seenAt: Date
-    /// Long enough to outlast a short visit, short enough that a morning at home doesn't decide the evening.
-    static let lifetime: TimeInterval = 7_200
-
-    public init(end: Places.Kind, seenAt: Date) {
-        self.end = end
-        self.seenAt = seenAt
-    }
-
-    func isCurrent(at now: Date) -> Bool { abs(now.timeIntervalSince(seenAt)) < Self.lifetime }
-}
-
-extension Places {
-    /// Nil until there's a Usual Trip to have ends.
-    public func sighting(near location: Coordinate, at time: Date, in schedule: Schedule) -> Sighting? {
-        usualTrip.map { Sighting(end: $0.starting(near: location, in: schedule) == $0 ? .home : .work, seenAt: time) }
-    }
-
-    /// Away from where you were last seen. When that's too long ago, to work from 4 AM to noon and
-    /// home the rest of the day. Nil until there's a Usual Trip.
-    public func likelyTrip(at now: Date, sighting: Sighting? = nil) -> Trip? {
-        let isAtHome = if let sighting, sighting.isCurrent(at: now) { sighting.end == .home } else {
-            (4..<12).contains(Schedule.calendar.component(.hour, from: now))
-        }
-        return isAtHome ? usualTrip : usualTrip?.reversed
-    }
-}
-
 /// The widget's answers ahead of time. iOS decides when a widget next runs, so each run works out
 /// what to show from now on, and stays right with no connection.
 public struct NextTrainsTimeline: Sendable {
     public struct Moment: Sendable, Equatable {
         public let date: Date
-        /// Nil until there's a Usual Trip to show.
+        /// Nil when the app would ask where to.
         public let trip: Trip?
         public let trains: NextTrains
         public let freshness: Freshness
@@ -163,21 +131,25 @@ public struct NextTrainsTimeline: Sendable {
     private static let minutes = 180
     private static let length: TimeInterval = 43_200
 
-    public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, sighting: Sighting? = nil) {
-        let listing = Schedule.listing(from: now, for: places.usualTrip)
-        let trips = places.usualTrip.map { [$0, $0.reversed] } ?? []
+    public init(from now: Date, schedule: Schedule, realtime: Realtime?, places: Places, expectedTrips: [ExpectedTrip] = []) {
+        // The app hasn't run since it last worked them out.
+        let expectedTrips = expectedTrips.isEmpty ? ExpectedTrip.unseen(places, from: now) : expectedTrips
+        // Those soon enough to show before iOS runs it again.
+        let trips = expectedTrips.filter { $0.from < now.addingTimeInterval(Self.length) }.trips(from: now)
         let options = Dictionary(uniqueKeysWithValues: trips.map { ($0, schedule.options(for: $0, leaving: Schedule.listingWithLate(from: now, for: $0))) })
         let live = options.mapValues { $0.map { Outlook($0, realtime: realtime) } }
         let planned = options.mapValues { $0.map { Outlook($0, realtime: nil) } }
 
         // The last hour of what's listed has too few after it.
-        let end = min(now.addingTimeInterval(Self.length), listing.upperBound.addingTimeInterval(-3_600))
+        let listed = trips.map { Schedule.listing(from: now, for: $0).upperBound.addingTimeInterval(-3_600) }.min()
+        let end = min(now.addingTimeInterval(Self.length), listed ?? .distantFuture)
         var dates = Set((0...Self.minutes).map { now.nextMinute.addingTimeInterval(Double($0) * 60) })
         /// The last of those stays up until the answer changes.
         let detailed = dates.max() ?? now
 
         func moment(at date: Date) -> Moment {
-            let trip = places.likelyTrip(at: date, sighting: sighting)
+            let expected = expectedTrips.current(at: date), trip = expected?.trip
+            let places = places.picking([expected?.destination, expected?.start].compactMap(\.self))
             let isLive = realtime.map { date.timeIntervalSince($0.asOf) <= Realtime.lifetime } ?? false
             return Moment(date: date, trip: trip,
                           trains: NextTrains(trip.flatMap { (isLive ? live : planned)[$0] } ?? [], places: places, at: date),
@@ -185,16 +157,13 @@ public struct NextTrainsTimeline: Sendable {
         }
 
         // Past that, only when the answer changes.
-        for outlook in [live, planned].flatMap(\.values).joined() {
-            let leaveBy = Plan(outlook, places: places).leaveBy
+        for (expected, outlook) in expectedTrips.flatMap({ expected in expected.trip.map { trip in [live, planned].flatMap { ($0[trip] ?? []).map { (expected, $0) } } } ?? [] }) {
+            let leaveBy = Plan(outlook, places: places.picking([expected.destination, expected.start].compactMap(\.self))).leaveBy
             let lastCall = leaveBy?.addingTimeInterval(Double(places.minutesToSpare) * 60)
             dates.formUnion([leaveBy, lastCall, outlook.departure].compactMap { $0?.nextMinute })
         }
         if let realtime { dates.insert(realtime.asOf.addingTimeInterval(Realtime.lifetime).nextMinute) }
-        if let sighting { dates.insert(sighting.seenAt.addingTimeInterval(Sighting.lifetime).nextMinute) }
-        for hour in [4, 12] {
-            Schedule.calendar.nextDate(after: now, matching: DateComponents(hour: hour), matchingPolicy: .nextTime).map { _ = dates.insert($0) }
-        }
+        dates.formUnion(expectedTrips.map { $0.from.addingTimeInterval(-1).nextMinute })
 
         var moments = [moment(at: now)]
         for date in dates.sorted() where date > now && date <= end {

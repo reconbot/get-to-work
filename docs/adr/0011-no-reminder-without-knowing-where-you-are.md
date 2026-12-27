@@ -16,3 +16,5 @@ Consequences:
 - Background App Refresh has to be on. Apple's documentation has said iOS doesn't start the app for a move without it, and [developers disagree](https://developer.apple.com/forums/thread/652985) on whether that's still so.
 - The position is kept in memory only. iOS says where you are each time it starts the app.
 - The debug log's `location` and `routine` lines say when you moved and what was worked out.
+
+The widget goes by the app too. It used to ask for a position of its own, which iOS seldom gave. Now the app works out where you'd be going over the next day and a half, whenever it learns where you are, and the widget shows that. When the app wouldn't know that you'd moved, where it last saw you counts for two hours, and after that the time of day decides.

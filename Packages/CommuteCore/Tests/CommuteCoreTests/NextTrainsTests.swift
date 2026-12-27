@@ -83,11 +83,6 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
         let trains = NextTrains(mockups, places: places, at: at(day + "18:30"))
         #expect(trains.next == nil && trains.goNow == nil && trains.later.isEmpty)
     }
-
-    @Test(arguments: [("00:30", false), ("04:00", true), ("11:59", true), ("12:00", false), ("23:00", false)])
-    func theLikelyTripGoesToWorkInTheMorning(time: String, toWork: Bool) {
-        #expect(places.likelyTrip(at: at(day + time)) == (toWork ? usualTrip : usualTrip.reversed))
-    }
 }
 
 @Suite struct CountdownTests {
@@ -176,37 +171,6 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
     }
 }
 
-@Suite struct SightingTests {
-    @Test(arguments: [(Places.Kind.home, "00:46"), (.home, "17:00"), (.work, "09:30"), (.work, "18:00")])
-    func whereYouWereSeenBeatsTheClock(end: Places.Kind, time: String) {
-        let now = at(day + time)
-        let trip = places.likelyTrip(at: now, sighting: Sighting(end: end, seenAt: now.addingTimeInterval(-3_600)))
-        #expect(trip == (end == .home ? usualTrip : usualTrip.reversed))
-    }
-
-    @Test func anOldSightingLeavesItToTheClock() {
-        let morning = Sighting(end: .home, seenAt: at(day + "08:00"))
-        #expect(places.likelyTrip(at: at(day + "17:00"), sighting: morning) == usualTrip.reversed)
-    }
-
-    @Test func theNearerEndIsTheOneYouAreAt() {
-        let now = at(day + "12:00")
-        #expect(places.sighting(near: whitePlains.coordinate, at: now, in: schedule) == Sighting(end: .home, seenAt: now))
-        #expect(places.sighting(near: grandCentral.coordinate, at: now, in: schedule)?.end == .work)
-        #expect(Places().sighting(near: grandCentral.coordinate, at: now, in: schedule) == nil)
-    }
-
-    /// iOS may show the last entries for hours, so the turn has to be in the timeline.
-    @Test func theTimelineTurnsWhenTheSightingGetsOld() throws {
-        let start = at(day + "16:50")
-        let moments = NextTrainsTimeline(from: start, schedule: schedule, realtime: nil, places: places,
-                                         sighting: Sighting(end: .home, seenAt: start)).moments
-        #expect(moments[0].trip == usualTrip)
-        let turn = try #require(moments.first { $0.trip == usualTrip.reversed })
-        #expect(abs(turn.date.timeIntervalSince(start) - 7_200) <= 60)
-    }
-}
-
 @Suite struct NextTrainsTimelineTests {
     @Test func withNoHomeThereIsNoTripToShow() {
         let moments = NextTrainsTimeline(from: at(day + "16:50"), schedule: schedule, realtime: nil, places: Places()).moments
@@ -235,7 +199,7 @@ private extension NextTrains.Entry { var train: String { outlook.option.legs[0].
         for minute in 1...600 {
             let date = at(day + start).addingTimeInterval(Double(minute) * 60)
             let shown = try #require(moments.last { $0.date <= date })
-            let trip = places.likelyTrip(at: date)
+            let trip = places.lastGuess(from: .unknown, at: date).trip
             let options = schedule.options(for: try #require(trip), leaving: date.addingTimeInterval(-7_200)...Schedule.listing(from: date).upperBound)
             let fresh = NextTrains(options.map { Outlook($0, realtime: nil) }, places: places, at: date)
             #expect(shown.trip == trip, "\(date)")

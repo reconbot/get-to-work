@@ -1,8 +1,9 @@
 import CommuteCore
 import WatchConnectivity
 
-/// Carries the Ride you chose both ways; home or its Stand-in, work, their Walks and the Schedule
-/// from the iPhone to the Watch; and the Watch's debug report back, since a Watch can't copy text.
+/// Carries the Ride you chose and where you picked to go both ways; the places you saved, their Walks, what the
+/// iPhone expects of you and the Schedule from the iPhone to the Watch; and back, the Journeys you skip there and
+/// the Watch's debug report, since a Watch can't copy text.
 /// WatchConnectivity keeps the last of each until the other device next wakes.
 @MainActor
 final class WatchLink: NSObject {
@@ -10,26 +11,38 @@ final class WatchLink: NSObject {
     private var latest: [String: Any] = [:]
     /// Set this before sending anything: what's already here arrives as soon as they connect.
     var choiceArrived: ((Choice) -> Void)?
+    var picksArrived: ((Picks) -> Void)?
 
-    func send(_ choice: Choice) {
-        latest[Key.choice] = try? JSONEncoder().encode(choice)
+    func send(_ choice: Choice) { send(choice, as: Key.choice) }
+    func send(_ picks: Picks) { send(picks, as: Key.picks) }
+
+    private func send(_ value: some Encodable, as key: String) {
+        guard let data = Self.pack(value) else { return }
+        latest[key] = data
         deliver()
         #if os(watchOS)
-        // A context waits until the iPhone app next opens. This wakes it, to schedule the Ride's alerts.
-        guard WCSession.default.activationState == .activated, let data = latest[Key.choice] else { return }
-        WCSession.default.sendMessage([Key.choice: data], replyHandler: nil) { @Sendable error in
+        // A context waits until the iPhone app next opens. This wakes it, to schedule the Ride's alerts or drop a reminder.
+        guard WCSession.default.activationState == .activated else { return }
+        WCSession.default.sendMessage([key: data], replyHandler: nil) { @Sendable error in
             Debug.note("link", "can't wake the iPhone", error)
         }
         #endif
     }
 
-    private func received(choice data: Data?) {
-        guard let data else { return }
-        do {
-            choiceArrived?(try JSONDecoder().decode(Choice.self, from: data))
-        } catch {
-            Debug.note("link", "can't read the ride the \(Self.otherDevice) sent", error)
+    private nonisolated static func pack(_ value: some Encodable) -> Data? { try? JSONEncoder().encode(value) }
+
+    private func read<Value: Decodable>(_ type: Value.Type, _ data: Data?) -> Value? {
+        guard let data else { return nil }
+        do { return try JSONDecoder().decode(type, from: data) } catch {
+            Debug.note("link", "can't read the \(type) the \(Self.otherDevice) sent", error)
+            return nil
         }
+    }
+
+    private func received(choice: Data?, picks: Data?) {
+        // The Ride's own Trip should win over a pick, so it's last.
+        if let picks = read(Picks.self, picks) { picksArrived?(picks) }
+        if let choice = read(Choice.self, choice) { choiceArrived?(choice) }
     }
 
     #if os(iOS)
@@ -45,16 +58,18 @@ final class WatchLink: NSObject {
         return session.isReachable ? "App open" : "App installed"
     }
 
+    var skipsArrived: (([Skip]) -> Void)?
+
     func send(_ places: Places) {
         var places = places.kept
-        // Nothing on the Watch shows them yet.
-        places.saved = []
-        // The Watch draws no map, and a context has a size limit.
-        for kind in Places.Kind.allCases {
-            guard let walk = places[kind]?.walk else { continue }
-            places[kind]?.walk = Walk(duration: walk.duration, path: [], isMeasured: walk.isMeasured)
-        }
-        latest[Key.places] = try? JSONEncoder().encode(places)
+        places.saved = places.saved.map(\.withoutPath)
+        send(places, as: Key.places)
+    }
+
+    func send(_ expectations: Expectations) {
+        // Each Journey has every stop of its Trains, and a context has a size limit.
+        guard let data = Self.pack(expectations), let packed = try? (data as NSData).compressed(using: .zlib) as Data else { return }
+        latest[Key.expectations] = packed
         deliver()
     }
 
@@ -102,6 +117,9 @@ final class WatchLink: NSObject {
     }
     #else
     private var receiver: ((Places) -> Void)?
+    var expectationsArrived: ((Expectations) -> Void)?
+
+    func send(_ skips: [Skip]) { send(skips, as: Key.skips) }
     private var scheduleChanged: (() -> Void)?
 
     static let otherDevice = "iPhone"
@@ -124,14 +142,13 @@ final class WatchLink: NSObject {
         deliver()
     }
 
-    private func received(_ data: Data?) {
-        guard let data else { return }
-        do {
-            let places = try JSONDecoder().decode(Places.self, from: data)
-            Debug.note("link", "received home and work")
+    private func received(_ data: Data?, expectations: Data?) {
+        if let places = read(Places.self, data) {
+            Debug.note("link", "received your destinations")
             receiver?(places)
-        } catch {
-            Debug.note("link", "can't read what the iPhone sent", error)
+        }
+        if let expectations = read(Expectations.self, expectations.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }) {
+            expectationsArrived?(expectations)
         }
     }
     #endif
@@ -165,7 +182,7 @@ final class WatchLink: NSObject {
 }
 
 private enum Key {
-    static let places = "places", choice = "choice", report = "report", etag = "scheduleETag", checked = "scheduleChecked"
+    static let places = "places", choice = "choice", picks = "picks", expectations = "expectations", skips = "skips", report = "report", etag = "scheduleETag", checked = "scheduleChecked"
     /// Kept on the iPhone: what the Watch last received, and when.
     static let sentETag = "watchScheduleETag", sentAt = "watchScheduleSent"
 }
@@ -185,8 +202,11 @@ extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { arrived(message) }
 
     private nonisolated func arrived(_ context: [String: Any]) {
-        let choice = context[Key.choice] as? Data
-        Task { @MainActor in self.received(choice: choice) }
+        let choice = context[Key.choice] as? Data, picks = context[Key.picks] as? Data, skips = context[Key.skips] as? Data
+        Task { @MainActor in
+            self.received(choice: choice, picks: picks)
+            if let skips = self.read([Skip].self, skips) { self.skipsArrived?(skips) }
+        }
         guard let report = context[Key.report] as? Data else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         do { try report.write(to: Self.watchReport, options: .atomic) } catch { Debug.note("link", "can't save the Watch's report", error) }
@@ -210,14 +230,15 @@ extension WatchLink: WCSessionDelegate {
     #else
     private nonisolated func arrived(_ context: [String: Any]) {
         let data = context[Key.places] as? Data, choice = context[Key.choice] as? Data
+        let picks = context[Key.picks] as? Data, expectations = context[Key.expectations] as? Data
         var isConfirmed = false
         if let etag = context[Key.etag] as? String, let checked = context[Key.checked] as? Date {
             isConfirmed = FeedStore.confirm(etag: etag, checked: checked)
         }
         Task { @MainActor [isConfirmed] in
-            self.received(data)
-            // After home and work: they pick a Trip, and the Ride's own should win.
-            self.received(choice: choice)
+            self.received(data, expectations: expectations)
+            // After your destinations: they pick a Trip, and yours should win.
+            self.received(choice: choice, picks: picks)
             if isConfirmed { self.scheduleChanged?() }
         }
     }

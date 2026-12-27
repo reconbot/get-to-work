@@ -37,11 +37,11 @@ struct ReminderView: View {
 
             Section {
                 place(nil, "Wherever I am")
-                ForEach(commute.destinations.filter(isElsewhere), id: \.self) { place($0, "Only if I'm at \(commute.words(for: $0).name)") }
+                ForEach(commute.places.saved.filter { !$0.isSame(as: spot) }, id: \.self) { place($0, "Only if I'm at \(commute.words(for: $0).name)") }
             } header: {
                 SettingsHeading("Remind me")
             } footer: {
-                Text("The time to leave is worked out from where you are. Reminders are skipped when you're already at \(name), or when the app can't tell where you are.")
+                Text("The time to leave is worked out from where you are. Reminders are skipped when you're already at \(name), and none come when the app can't tell where you are.")
                     .font(.helvetica(15))
                     .foregroundStyle(palette.faint)
             }
@@ -51,8 +51,10 @@ struct ReminderView: View {
                 if commute.reminderProblem == nil {
                     Text(commute.next(reminder.wrappedValue)).font(.helvetica(16, bold: true)).frame(minHeight: 44)
                 }
-                if reminder.wrappedValue.isSkipped(on: commute.now) {
-                    Button("Don't skip today") { reminder.wrappedValue.unskip() }.buttonStyle(WideButtonStyle(kind: .second))
+                if reminder.wrappedValue.repeats != .once, let next = reminder.wrappedValue.next(after: commute.now) {
+                    let isSkipped = reminder.wrappedValue.isSkipped(on: next)
+                    Button("\(isSkipped ? "Don't skip" : "Skip") \(commute.dayInSentence(next))") { reminder.wrappedValue.setSkipped(!isSkipped, on: next) }
+                        .buttonStyle(WideButtonStyle(kind: .second))
                 }
                 Button("Delete reminder", role: .destructive) {
                     commute.routine[id] = nil
@@ -66,20 +68,15 @@ struct ReminderView: View {
     }
 
     private var by: String {
-        switch spot {
-        case .place(.home): "Be home by"
-        case .place(.work): "Be at work by"
-        default: "Be there by"
-        }
-    }
-
-    /// Being there already is when it's skipped, and home or work has to be set.
-    private func isElsewhere(_ other: Spot) -> Bool {
-        commute.isSet(other) && !other.isSame(as: spot)
+        guard case .address(let place) = spot, let name = place.shortName else { return "Be there by" }
+        return name == "home" ? "Be home by" : "Be at work by"
     }
 
     private func place(_ place: Spot?, _ words: String) -> some View {
-        let isPicked = reminder.wrappedValue.onlyAt == place
+        let isPicked = switch (reminder.wrappedValue.onlyAt, place) {
+        case (let only?, let place?): only.isSame(as: place)
+        case (let only, let place): only == nil && place == nil
+        }
         return Button { reminder.wrappedValue.onlyAt = place } label: {
             SettingsRow(words) { if isPicked { Image(systemName: "checkmark").fontWeight(.bold).accessibilityHidden(true) } }
         }
@@ -110,18 +107,27 @@ struct ReminderView: View {
 }
 
 extension Commute {
+    /// "tomorrow, Dec 24", or "Friday, Dec 25".
+    func dayInSentence(_ date: Date) -> String {
+        let day = date.day(from: now)
+        return Schedule.calendar.dateComponents([.day], from: Schedule.calendar.startOfDay(for: now), to: date).day! < 2 ? day.lowercasedFirst : day
+    }
+
     /// "Tomorrow: leave work by 4:42 for the 4:54", or why there's nothing to say.
     func next(_ reminder: Reminder) -> String {
-        if reminder.isSkipped(on: now) { return "Skipped today" }
+        if let next = reminder.next(after: now), reminder.isSkipped(on: next) { return "Skipped \(dayInSentence(next))" }
         guard let position = whereabouts?.coordinate else { return "Shows when to leave once the app knows where you are" }
         if places.isAt(reminder.spot, position, in: schedule) { return "You're there now" }
         if let only = reminder.onlyAt, !places.isAt(only, position, in: schedule) { return "You're not at \(words(for: only).name) now" }
         guard let next = routineJourneys.first(where: { $0.reminderID == reminder.id }) else { return "No train from here gets you there in time this week" }
         let train = next.option.legs[0], day = next.leaveBy.day(from: now)
         return switch next.start {
-        case .place(let kind): "\(day): leave \(kind.rawValue) by \(next.leaveBy.time) for the \(train.departure.time)"
         case .station: "\(day): leave by \(next.leaveBy.time) for the \(train.departure.time) from \(train.origin.name)"
-        case .address: "\(day): leave \(words(for: next.start).name) by \(next.leaveBy.time) for the \(train.departure.time)"
+        case .address(let place): "\(day): leave \(place.shortName ?? words(for: next.start).name) by \(next.leaveBy.time) for the \(train.departure.time)"
         }
     }
+}
+
+private extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

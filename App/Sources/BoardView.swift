@@ -62,7 +62,7 @@ struct BoardView: View {
                 commute.routine[reminder.id] = reminder
                 commute.planRoutine()
                 commute.go(to: .address(theater))
-                if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: .place(.work)) }
+                if UserDefaults.standard.bool(forKey: "leaves-work") { commute.start(from: commute.places[.work].map(Spot.address)) }
             }
             if let station = UserDefaults.standard.string(forKey: "leaving") { commute.start(from: .station(station)) }
             let place = UserDefaults.standard.integer(forKey: "select")
@@ -206,7 +206,7 @@ struct BoardView: View {
             .accessibilityLabel(words.map { "To \($0.name), \($0.detail)" } ?? "Where to?")
             .accessibilityHint("Searches for a destination")
             if commute.destinationPick != nil, let spot = commute.destination {
-                if case .place = spot {} else { StarButton(commute: commute, spot: spot) }
+                if spot.role == nil { StarButton(commute: commute, spot: spot) }
                 clear("Go back to the usual destination") { commute.go(to: nil) }
             }
         }
@@ -322,8 +322,8 @@ struct BoardView: View {
             LineRow(above: color, below: color) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(missing.hint).font(.helvetica(16)).foregroundStyle(palette.faint).padding(.bottom, 8)
-                    Button("Pick a station") { picking = commute.ends.origin == nil ? .origin : .destination }.buttonStyle(WideButtonStyle())
-                    Button("Set home and work") { showsPlaces = true }.buttonStyle(WideButtonStyle(kind: .second))
+                    Button(commute.ends.origin == nil ? "Pick a station" : "Pick a destination") { picking = commute.ends.origin == nil ? .origin : .destination }.buttonStyle(WideButtonStyle())
+                    if !commute.knowsHomeAndWork { Button("Set home and work") { showsPlaces = true }.buttonStyle(WideButtonStyle(kind: .second)) }
                 }
                 .padding(.bottom, 16)
             }

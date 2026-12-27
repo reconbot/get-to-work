@@ -110,9 +110,9 @@ private extension DateFormatter {
     @Test func theWidgetKeepsOnlyTheLinesYouUse() throws {
         let merged = try Schedule(merging: [schedule, SystemTests().subway])
         let start = at("2026-12-23 06:00"), window = start...at("2026-12-23 09:00"), trip = Trip(from: "74", to: "subway:418")
-        let across = try #require(merged.trimmed(for: trip, from: start, days: 1))
+        let across = try #require(merged.trimmed(for: [trip], from: start, days: 1))
         #expect(across.options(for: trip, leaving: window) == merged.options(for: trip, leaving: window))
-        let along = try #require(merged.trimmed(for: usualTrip, from: start, days: 1))
+        let along = try #require(merged.trimmed(for: [usualTrip], from: start, days: 1))
         #expect(along.options(for: usualTrip, leaving: window) == merged.options(for: usualTrip, leaving: window))
         #expect(along.options(for: trip, leaving: window).isEmpty)
     }

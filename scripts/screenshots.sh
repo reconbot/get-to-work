@@ -112,6 +112,7 @@ boot "$watch"
 xcrun simctl install "$watch" "$app"/Watch/*.app
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-out-of-reach -demo board -later 3
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-due -demo board -due YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-start -demo start
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-nearby -demo nearby
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding -demo riding
