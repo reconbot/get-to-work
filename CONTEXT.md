@@ -34,6 +34,10 @@ _Avoid_: Prediction, Sighting
 The Station taken for home's until you set home: the one nearest you, or the last you picked. At Grand Central the last one stays, as the way back. With none yet, the app asks for a Station.
 _Avoid_: Default station, guessed home
 
+**Pocket Schedule**:
+What the Watch has in place of the Schedule: the Trains the iPhone gives it for the Trip on screen and the usual ones, over the next hours. Named after the folded timetable you'd carry.
+_Avoid_: Cache, snapshot, slice
+
 **Train**:
 One scheduled run that serves a Trip, by rail or by bus. On screen one by bus is a "bus". GTFS calls this a "trip"; we don't.
 _Avoid_: Trip, service, departure

@@ -6,12 +6,11 @@ struct WatchSpotPicker: View {
     let commute: Commute
     let isStart: Bool
     @State private var query = ""
-    @State private var lines: [Station.ID: [String]] = [:]
+    @State private var found: [FoundStation]?
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let stations = query.isEmpty ? commute.nearestStations : commute.schedule.stations(named: query)
         List {
             if query.isEmpty {
                 Section {
@@ -24,21 +23,32 @@ struct WatchSpotPicker: View {
                 }
             }
             Section(query.isEmpty ? "Stations near you" : "Stations") {
-                // A Watch takes a while to draw all 600.
-                ForEach(stations.prefix(30)) { spot(.station($0.id)) }
-                if stations.isEmpty { Text(query.isEmpty ? "Search for one by name." : "No station with that name").foregroundStyle(palette.faint) }
+                ForEach(found ?? []) { found in
+                    row(found.station.name, found.station.detail(lines: [found.id: found.lines]), symbol: Spot.station(found.id).symbol) { choose(.station(found.id)) }
+                }
+                if found?.isEmpty != false { Text(problem).foregroundStyle(palette.faint) }
             }
         }
         .searchable(text: $query, prompt: "Station")
         .navigationTitle(isStart ? "From" : "Where to?")
-        .task { lines = commute.schedule.linesByStation() }
+        .task(id: query) {
+            // The iPhone finds them, so not at every letter.
+            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            let latest = await commute.find(query)
+            if !Task.isCancelled { found = latest }
+        }
+    }
+
+    private var problem: String {
+        if found == nil { return "Asking your iPhone" }
+        if commute.isOutOfReach { return "Your iPhone finds stations when it's nearby." }
+        return query.isEmpty ? "Search for one by name." : "No station with that name"
     }
 
     private func spot(_ spot: Spot) -> some View {
         let words = commute.words(for: spot)
-        var detail = words.detail
-        if case .station(let id) = spot, let station = commute.schedule.station(id) { detail = station.detail(lines: lines) }
-        return row(words.name, detail, symbol: spot.symbol) { choose(spot) }
+        return row(words.name, words.detail, symbol: spot.symbol) { choose(spot) }
     }
 
     private func row(_ name: String, _ detail: String, symbol: String, action: @escaping () -> Void) -> some View {

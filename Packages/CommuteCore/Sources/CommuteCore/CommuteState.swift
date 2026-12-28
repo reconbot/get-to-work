@@ -71,6 +71,9 @@ public struct CommuteState: Sendable {
     /// On the Watch, where the iPhone expects you to be going. It stands in while the Watch can't tell where you are.
     var told: [ExpectedTrip] = []
     private var shownTold: TripEnds?
+    /// The Watch has only the Trains the iPhone gave it, which say nothing about the Stations around you. So the iPhone
+    /// decides where you're going from, and the Watch takes its answer.
+    let asksIPhone: Bool
 
     private var tooLate: [Outlook] = []
     /// The last Options to have gone or be out of reach, then those you can still catch.
@@ -112,8 +115,9 @@ public struct CommuteState: Sendable {
 
     /// `ends` are the usual ones unless given.
     public init(schedule: Schedule, realtime: Realtime? = nil, places: Places = Places(), ends: TripEnds? = nil, ride: Ride? = nil,
-                presence: Boarding.Presence? = nil, choice: Choice? = nil, nearby: Ride? = nil, at now: Date) {
+                presence: Boarding.Presence? = nil, choice: Choice? = nil, nearby: Ride? = nil, asksIPhone: Bool = false, at now: Date) {
         self.schedule = schedule
+        self.asksIPhone = asksIPhone
         self.realtime = realtime
         self.places = places
         self.ends = ends ?? places.lastGuess(from: .unknown, at: now)
@@ -171,7 +175,7 @@ public struct CommuteState: Sendable {
     /// From the iPhone, whose Stand-in may be older than where the Watch is now.
     public mutating func received(_ latest: Places, at time: Date) {
         var latest = latest
-        if let position = position(at: time) { latest.standIn(near: position, in: schedule, at: time) }
+        if !asksIPhone, let position = position(at: time) { latest.standIn(near: position, in: schedule, at: time) }
         change(latest, at: time)
     }
 
@@ -262,6 +266,7 @@ public struct CommuteState: Sendable {
     }
 
     private mutating func start(near location: Coordinate, at time: Date) {
+        guard !asksIPhone else { return }
         expected = expectedJourney(at: time)
         if hasPicks || expected != nil { return showPicks(at: time) }
         if let trip, time.timeIntervalSince(pickedAt) < Self.pickLifetime {
@@ -358,7 +363,7 @@ public struct CommuteState: Sendable {
     /// What your Routine still has today, or else home or work.
     private func guess(at time: Date) -> TripEnds {
         // With a position both devices come to the same answer.
-        if position(at: time) == nil, let told = told.current(at: time)?.ends { return told }
+        if asksIPhone || position(at: time) == nil, let told = told.current(at: time)?.ends { return told }
         return guess(at: time, expecting: expected, from: position(at: time)) { startingStation(to: $0, at: time) }
     }
 
@@ -519,6 +524,17 @@ public struct CommuteState: Sendable {
         refresh(at: time)
     }
 
+    /// The Trip the iPhone shows. The list is drawn again by what brought it.
+    mutating func adopt(_ ends: TripEnds) {
+        guard ends != self.ends else { return }
+        self.ends = ends
+        nearby = nil
+    }
+
+    func search(_ trip: Trip, _ reach: Reaches, from start: Date, to end: Date) -> Search {
+        Search(trip: trip, reach: reach, window: start...end, edition: edition)
+    }
+
     private mutating func refresh(at time: Date) {
         if let start = plannedStart, start <= now { (plannedStart, tripBeforeTomorrow) = (nil, nil) }
         running = nil
@@ -560,7 +576,7 @@ public struct CommuteState: Sendable {
         guard trip.needsConnections || reach.hasChoice else { return own }
         let window = (plannedStart ?? now.addingTimeInterval(-1_800))...(plannedStart ?? now).addingTimeInterval(Schedule.searchedAhead)
         // It covers an hour more than the list, so it's repeated hourly rather than every minute.
-        let wanted = Search(trip: trip, reach: reach, window: window.lowerBound...window.upperBound.addingTimeInterval(3_600), edition: edition)
+        let wanted = search(trip, reach, from: window.lowerBound, to: window.upperBound.addingTimeInterval(3_600))
         let last = searched?.search
         if last?.isLike(wanted) != true || last?.window.contains(window.lowerBound) != true || last?.window.contains(window.upperBound) != true { search = wanted }
         guard let searched, searched.search.trip == trip, searched.search.reach.ends == reach.ends else { return own }

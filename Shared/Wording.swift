@@ -30,7 +30,13 @@ extension Commute {
 
     private var freshness: Freshness { Freshness(asOf: isPlannedOnly ? nil : realtime?.asOf, now: now) }
     /// For a debug report, which says so when it's live too.
-    var freshnessLine: String { schedule.covers(now) ? freshness.label : "Schedule out of date" }
+    var freshnessLine: String {
+        #if os(iOS)
+        return schedule.covers(now) ? freshness.label : "Schedule out of date"
+        #else
+        return schedule.covers(now) ? freshness.label : "No trains from your iPhone yet"
+        #endif
+    }
     var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
@@ -49,7 +55,12 @@ extension Commute {
 
     /// Set once the Schedule is old enough to be missing service changes.
     var scheduleWarning: String? {
+        #if os(watchOS)
+        // The few Trains it has say nothing about when the rest end.
+        if let missing = isDemo ? missingBuses : pocket?.warning { return missing }
+        #else
         if let missing = missingBuses { return missing }
+        #endif
         guard schedule.covers(now), let days = schedule.daysOld(at: now) else { return nil }
         #if os(iOS)
         return "Schedule is \(days) days old and may miss recent changes. It updates when you're online."
@@ -59,7 +70,7 @@ extension Commute {
     }
 
     /// A bus company's times can end before the railroads', and lists without them would look whole.
-    private var missingBuses: String? {
+    var missingBuses: String? {
         let day = Schedule.day(of: plannedStart ?? now)
         let ended = System.allCases.compactMap { system -> String? in
             guard system.isBus, let last = schedule.lastDay(of: system), last < day, schedule.days.contains(day) else { return nil }
@@ -79,12 +90,30 @@ extension Commute {
     }
 
     var scheduleLine: String {
+        #if os(watchOS)
+        if !isDemo {
+            let from = pocket.map { "Times from your iPhone \(Schedule.calendar.isDate($0.madeAt, inSameDayAs: now) ? "at \($0.madeAt.time)" : "on \($0.madeAt.day(from: now))"). " } ?? ""
+            return from + "Train and city bus data from the MTA, Bee-Line data from Westchester County. Forecast from the National Weather Service."
+        }
+        #endif
         let day = name(ofDay: schedule.days.upperBound)
         return schedule.covers(now)
             ? "Train and city bus data from the MTA, Bee-Line data from Westchester County. Schedule runs to \(day). Forecast from the National Weather Service."
             : "This schedule ended \(day). Install a newer build."
     }
 }
+
+#if os(watchOS)
+extension Commute {
+    /// Why the list has no Trains, or runs out of them.
+    var pocketNotice: String? {
+        guard !isDemo, trip != nil || pocket == nil else { return nil }
+        guard let pocket, isAnswered else { return isOutOfReach ? "Your iPhone has the times for this trip. They show up when it's nearby." : "Asking your iPhone for times" }
+        guard upcoming.isEmpty, !isSearching else { return nil }
+        return isOutOfReach ? "That's all your iPhone sent at \(pocket.madeAt.time). More show up when it's nearby." : "Nothing leaves in the next few hours."
+    }
+}
+#endif
 
 extension Commute {
     /// "Forecast from 3:10 PM", once it's old enough to matter: it's reissued about hourly.

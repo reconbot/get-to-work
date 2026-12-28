@@ -37,7 +37,11 @@ private struct Live: ViewModifier {
     @Environment(\.scenePhase) private var phase
 
     private struct Following: Equatable { var isActive, isRiding: Bool }
-    private struct Forecasting: Equatable { var isActive: Bool; var ends: TripEnds }
+    /// On the Watch, the Stations' whereabouts can come after their names.
+    private struct Forecasting: Equatable { var isActive: Bool; var ends: TripEnds; var isKnown: Bool }
+    #if os(watchOS)
+    private struct Asking: Equatable { var isActive: Bool; var ends: TripEnds; var destination, start: Spot?; var ride: Option? }
+    #endif
     private struct Measuring: Equatable { var isActive: Bool; var places: Places }
     private struct Riding: Equatable { var phase: ScenePhase; var option: Option?; var mayFollow = true }
     #if os(iOS)
@@ -54,11 +58,16 @@ private struct Live: ViewModifier {
                 guard phase == .active else { return }
                 await commute.keepLive()
             }
-            .task(id: Forecasting(isActive: phase == .active, ends: commute.ends)) {
+            .task(id: Forecasting(isActive: phase == .active, ends: commute.ends, isKnown: commute.trip.map { commute.schedule.station($0.origin) != nil } ?? false)) {
                 guard phase == .active else { return }
                 await commute.keepForecast()
             }
-            #if os(iOS)
+            #if os(watchOS)
+            .task(id: Asking(isActive: phase == .active, ends: commute.ends, destination: commute.destinationPick, start: commute.startPick, ride: commute.ride?.option)) {
+                guard phase == .active else { return }
+                await commute.keepPocket()
+            }
+            #else
             .task(id: phase) {
                 guard phase == .active else { return }
                 await commute.keepScheduleCurrent()

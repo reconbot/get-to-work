@@ -169,8 +169,11 @@ enum Targets {
     }
 
     static func use(_ schedule: Schedule) {
-        _ = (schedule.linesByStation(), schedule.stations(named: "a"), schedule.trimmed(from: morning, days: 7), schedule.trimmed(for: trips, from: morning, days: 7), try? schedule.packed())
-        _ = schedule.replaced(by: schedule, at: morning)
+        for trip in [trips[1], trips[6]] {
+            let state = CommuteState(schedule: schedule, places: places, ends: TripEnds(trip), at: evening)
+            _ = try? state.pocketSchedule(with: state.usualTrains([], at: evening), warning: nil, at: evening)?.schedule()
+        }
+        _ = (schedule.linesByStation(), schedule.stations(named: "a"), schedule.trimmed(for: trips, from: morning, days: 7), try? schedule.packed())
         guard let realtime = try? Realtime(feed: feed) else { return }
         use(realtime, in: schedule)
         for system in [System.lirr, .subway, .beeLine] { _ = try? Realtime(feed: feed, of: system, in: schedule) }
@@ -272,6 +275,7 @@ enum Targets {
                 Exercise.all(state)
             }
         }
+        let pocket = try! CommuteState(schedule: whole, places: places, ends: TripEnds(trips[1]), at: evening).pocketSchedule(with: .empty, warning: "", at: evening)!
         let expected = state(whole, nil, at: morning).expectedTrips(from: morning, at: nil, followsMoves: true)
         var alerts = AlertPlan()
         _ = alerts.update(rides[0], realtime: realtime, places: places, position: nil, lastCall: 2, at: morning)
@@ -307,6 +311,22 @@ enum Targets {
                 for now in [morning, evening] { Exercise.widget(whole, realtime, places, told.trips, at: now) }
                 for journey in told.journeys { for settings in [ReminderSettings()] { _ = settings.notices(of: [journey], at: morning).map(\.components) } }
             }),
+            (JSON(pocket), decode(PocketSchedule.self) { pocket in
+                guard let trains = try? pocket.schedule() else { return }
+                use { state, now in
+                    state = CommuteState(schedule: .empty, places: places, ride: rides[0], asksIPhone: true, at: now)
+                    state.received(pocket, trains, at: now)
+                    state.met([Station(id: "74", name: "", coordinate: places[.home]!.coordinate)], at: now)
+                }
+            }),
+            (JSON(PocketRequest(picks: Picks(destination: places.saved[0], start: nil, ends: nil, madeAt: morning), fix: Fix(coordinate: places[.home]!.coordinate, accuracy: 10, speed: 1, course: 2, time: morning))), decode(PocketRequest.self) { request in
+                use { state, now in
+                    if let picks = request.picks { state.received(picks, at: now) }
+                    if let fix = request.fix { state.located(at: fix, isFirst: true, at: now) }
+                }
+            }),
+            (JSON(StationRequest(words: "a", near: places[.home]!.coordinate)), decode(StationRequest.self) { _ = whole.answer($0, lines: [:]) }),
+            (JSON(whole.answer(StationRequest(words: "a", near: nil), lines: whole.linesByStation())), decode([FoundStation].self) { found in use { $0.met(found.map(\.station), at: $1) } }),
             (JSON([Skip(journeys[0], at: morning)]), decode([Skip].self) { skips in
                 var routine = routine
                 for skip in skips { routine[skip.reminderID]?.setSkipped(true, on: skip.day) }

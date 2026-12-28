@@ -4,11 +4,11 @@ iPhone and Watch app in Swift/SwiftUI, with the Metro-North, LIRR, subway, Bee-L
 
 - `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
 - `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
-- `scripts/schedule.sh` packs the live Schedules into `Shared/Resources/schedule.packed`, and one without the city's buses for the Watch and the widget. Run it before `xcodegen generate`.
+- `scripts/schedule.sh` packs the live Schedules into `Shared/Resources/schedule.packed`, and one without the city's buses for the widget and the Watch's screenshots. Run it before `xcodegen generate`.
 - `scripts/fuzz.sh [target] [seconds]`: damaged data for every way into CommuteCore, on Linux. Run it after changing how something is read, and give a new way in a target in `Packages/CommuteCore/Fuzz`.
 - `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
-Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an address of the MTA's or the county's.
+Offline first (ADR 0004): draw from local data, then refresh. The Watch has no Schedule and asks the iPhone (ADR 0015). Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an address of the MTA's or the county's.
 
 Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`

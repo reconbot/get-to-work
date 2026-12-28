@@ -116,7 +116,7 @@ extension FeedStore {
     private static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
 
     /// The latest Schedule, asked for every six hours at most, or nil when it isn't time or this build has
-    /// no Mirror to ask. iPhone only: it sends the Watch a smaller one.
+    /// no Mirror to ask. iPhone only: the Watch asks it for Trains.
     func newSchedule(replacing current: Schedule) async throws -> Schedule? {
         let defaults = AppGroup.defaults
         let isFromThisBuild = defaults.string(forKey: Key.build) == Self.build
@@ -173,22 +173,23 @@ extension FeedStore {
         try packed.write(to: widgetFile, options: .atomic)
     }
     #else
-    /// The build's own, or a newer one the iPhone sent.
-    static func savedSchedule() -> Schedule { bundledSchedule().replaced(by: downloaded().map(checked), at: .now) }
+    private static let pocketFile = AppGroup.support.appending(path: "pocket.json")
 
-    /// Keeps what the iPhone sent, once it's known to be readable.
-    static func receive(_ packed: Data, etag: String) throws {
-        let schedule = try Schedule(packed: packed)
-        try save(packed)
-        AppGroup.defaults.set(etag, forKey: Key.etag)
-        AppGroup.defaults.set(schedule.asOf, forKey: Key.checked)
+    /// CI's screenshots show a fixed moment with no iPhone to ask, so a Debug build has a Schedule of its own (project.yml).
+    static func demoSchedule() -> Schedule { bundledSchedule() }
+
+    /// The last the iPhone gave.
+    static func savedPocket() -> PocketSchedule? {
+        // Up to 0.18 the Watch kept a whole Schedule here.
+        try? FileManager.default.removeItem(at: scheduleFile)
+        return (try? Data(contentsOf: pocketFile)).flatMap { try? SavedJSON.read(PocketSchedule.self, from: $0) }
     }
 
-    /// The iPhone found the Schedule with this ETag unchanged. False when the Watch has another.
-    static func confirm(etag: String, checked: Date) -> Bool {
-        guard AppGroup.defaults.string(forKey: Key.etag) == etag else { return false }
-        AppGroup.defaults.set(checked, forKey: Key.checked)
-        return true
+    static func save(_ pocket: PocketSchedule) {
+        do {
+            try FileManager.default.createDirectory(at: AppGroup.support, withIntermediateDirectories: true)
+            try JSONEncoder().encode(pocket).write(to: pocketFile, options: .atomic)
+        } catch { Debug.note("feed", "can't save the iPhone's trains", error) }
     }
     #endif
 }
