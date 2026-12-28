@@ -51,11 +51,7 @@ struct ReminderView: View {
                 if commute.reminderProblem == nil {
                     Text(commute.next(reminder.wrappedValue)).font(.helvetica(16, bold: true)).frame(minHeight: 44)
                 }
-                if reminder.wrappedValue.repeats != .once, let next = reminder.wrappedValue.next(after: commute.now) {
-                    let isSkipped = reminder.wrappedValue.isSkipped(on: next)
-                    Button("\(isSkipped ? "Don't skip" : "Skip") \(commute.dayInSentence(next))") { reminder.wrappedValue.setSkipped(!isSkipped, on: next) }
-                        .buttonStyle(WideButtonStyle(kind: .second))
-                }
+                ReminderSkips(commute: commute, id: id)
                 Button("Delete reminder", role: .destructive) {
                     commute.routine[id] = nil
                     dismiss()
@@ -106,6 +102,40 @@ struct ReminderView: View {
     }
 }
 
+/// The days you skip a Reminder, each by its date and with a way to take it back, and a button for the next day it comes.
+struct ReminderSkips: View {
+    let commute: Commute
+    let id: Reminder.ID
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let reminder = commute.routine[id] {
+            VStack(alignment: .leading, spacing: 0) {
+                // You'd delete one that comes once, or turn it off.
+                if reminder.repeats != .once, let next = reminder.next(after: commute.now) {
+                    let day = commute.dayInSentence(next)
+                    button("Skip \(day)") { set(true, on: next) }.accessibilityHint("It comes again after")
+                }
+                ForEach(reminder.skips(after: commute.now), id: \.self) { day in
+                    let words = commute.dayInSentence(day)
+                    HStack(spacing: 13) {
+                        Text("Skipped \(words)").font(.helvetica(15)).foregroundStyle(palette.faint).frame(maxWidth: .infinity, alignment: .leading)
+                        button("Don't skip") { set(false, on: day) }.accessibilityLabel("Don't skip \(words)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func button(_ words: String, action: @escaping () -> Void) -> some View {
+        Button { withAnimation { action() } } label: {
+            Text(words).font(.helvetica(15, bold: true)).underline().frame(minHeight: 44).contentShape(.rect)
+        }
+    }
+
+    private func set(_ isSkipped: Bool, on day: Date) { commute.routine[id]?.setSkipped(isSkipped, on: day) }
+}
+
 extension Commute {
     /// "tomorrow, Dec 24", or "Friday, Dec 25".
     func dayInSentence(_ date: Date) -> String {
@@ -115,11 +145,12 @@ extension Commute {
 
     /// "Tomorrow: leave work by 4:42 for the 4:54", or why there's nothing to say.
     func next(_ reminder: Reminder) -> String {
-        if let next = reminder.next(after: now), reminder.isSkipped(on: next) { return "Skipped \(dayInSentence(next))" }
         guard let position = whereabouts?.coordinate else { return "Shows when to leave once the app knows where you are" }
         if places.isAt(reminder.spot, position, in: schedule) { return "You're there now" }
         if let only = reminder.onlyAt, !places.isAt(only, position, in: schedule) { return "You're not at \(words(for: only).name) now" }
-        guard let next = routineJourneys.first(where: { $0.reminderID == reminder.id }) else { return "No train from here gets you there in time this week" }
+        guard let next = routineJourneys.first(where: { $0.reminderID == reminder.id }) else {
+            return reminder.next(after: now) == nil ? "Nothing else this week" : "No train from here gets you there in time this week"
+        }
         let train = next.option.legs[0], day = next.leaveBy.day(from: now)
         return switch next.start {
         case .station: "\(day): leave by \(next.leaveBy.time) for the \(train.departure.time) from \(train.origin.name)"

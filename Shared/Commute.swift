@@ -186,6 +186,7 @@ final class Commute {
                 for place in [places[.home], places[.work]].compactMap(\.self) {
                     var reminder = Reminder(to: .address(place))
                     if place.role == .home { reminder.onlyAt = places[.work].map(Spot.address) }
+                    if place.role == .work { reminder.setSkipped(true, on: now.addingTimeInterval(86_400)) }
                     routine[reminder.id] = reminder
                 }
                 notifying.minutesBefore = 10

@@ -92,9 +92,12 @@ struct DestinationView: View {
             ReminderProblem(commute: commute)
             Group {
                 ForEach(reminders) { reminder in
-                    HStack(spacing: 13) {
-                        Button { opened = reminder.id } label: { row(reminder) }
-                        Toggle(reminder.when, isOn: isOn(reminder)).labelsHidden()
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 13) {
+                            Button { opened = reminder.id } label: { row(reminder) }
+                            Toggle(reminder.when, isOn: isOn(reminder)).labelsHidden()
+                        }
+                        ReminderSkips(commute: commute, id: reminder.id)
                     }
                 }
                 .onDelete { for index in $0 { commute.routine[reminders[index].id] = nil } }

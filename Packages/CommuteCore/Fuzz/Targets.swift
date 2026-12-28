@@ -340,11 +340,11 @@ enum Targets {
                 for reminder in saved.reminders {
                     // `Reminder.when` looks these up among the names of the week's days.
                     _ = reminder.days.map { Schedule.calendar.shortStandaloneWeekdaySymbols[$0 - 1] }
-                    _ = (reminder.time.clock, reminder.next(after: morning)?.day(from: morning))
+                    _ = (reminder.time.clock, reminder.next(after: morning)?.day(from: morning), reminder.skips(after: morning))
                 }
                 let journeys = saved.journeys(in: whole, places: places, at: places[.home]!.coordinate, from: morning, days: 2)
                 use { $0.expect(journeys, at: $1) }
-                _ = (saved.reminders(on: morning, after: morning), saved.keepOnly(savedIn: places))
+                saved.keepOnly(savedIn: places)
                 Exercise.keep(saved)
             }),
             (JSON(ReminderSettings()), decode(ReminderSettings.self) { settings in _ = settings.notices(of: journeys, at: morning).map { ($0.id, $0.at, $0.components) } }),
@@ -441,7 +441,7 @@ enum Targets {
                 var reminder = routine.reminders[0]
                 reminder.time = later()
                 reminder.date = later()
-                _ = (reminder.next(after: now), reminder.time)
+                _ = (reminder.next(after: now), reminder.skips(after: now), reminder.time)
             }
         }
         Exercise.all(state, textSize: bytes.byte() % 8 == 0 ? bytes.number() : 13)
