@@ -108,6 +108,10 @@ _Avoid_: Ways, nearby stations
 Anywhere you can pick to go to or start from: a Station or a Place. Until you pick, the app goes by your Routine, or else the Last guess. A star saves one, and you can give those you saved a name. On screen it's a "destination", or "From".
 _Avoid_: Location, stop, favorite
 
+**Recent**:
+A Spot you picked lately and haven't saved. A Place is kept only as Apple's Place ID, and looked up again when it's shown.
+_Avoid_: History
+
 **Walk**:
 The way on foot between a Place, or where you are, and a Station in its Reach. Measured by Apple Maps, or a guess from the distance until it is. From where you are it stays a guess.
 

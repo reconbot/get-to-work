@@ -44,8 +44,7 @@ final class Commute {
     private(set) var startPick: Spot?
     /// What your Routine has next, while it's near enough to mention.
     private(set) var due: RoutineJourney?
-    /// The last few you picked, newest first.
-    private(set) var recentStations = UserDefaults.standard.stringArray(forKey: "recent-stations") ?? []
+    private(set) var recents = Recents()
     #if os(iOS)
     var routine = Routine() {
         didSet {
@@ -106,7 +105,7 @@ final class Commute {
     /// The list has nothing to show yet, for want of a Search.
     private(set) var isSearching = false
     private static let skipsKey = "skips", skippedAtKey = "skipped-at", expectationsKey = "expectations"
-    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentKey = "recent-stations", notifyingKey = "notifying", backgroundKey = "background-location"
+    private static let rideKey = "ride", choiceKey = "choice", routineKey = "routine", recentsKey = "recents", oldRecentsKey = "recent-stations", notifyingKey = "notifying", backgroundKey = "background-location"
     private let link = WatchLink()
     #if os(iOS)
     /// What the widget goes by. A change to any of it has to be worked out again.
@@ -144,6 +143,9 @@ final class Commute {
             Debug.note("feed", "schedule read and trains listed in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
         }
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
+        // Up to 0.18, only Stations.
+        recents = demo?.recents(in: state.schedule) ?? Self.saved(Recents.self, Self.recentsKey)
+            ?? Recents((UserDefaults.standard.stringArray(forKey: Self.oldRecentsKey) ?? []).map(Recents.Item.station))
         show(state)
         guard !isDemo else {
             #if os(watchOS)
@@ -692,11 +694,25 @@ final class Commute {
         remember(spot)
     }
 
-    /// Only Stations: Apple's terms don't let an app keep the addresses it finds in passing.
+    /// An address needs what only the search for it knows, so `SpotPicker` remembers those.
     private func remember(_ spot: Spot?) {
-        guard !isDemo, case .station(let id) = spot else { return }
-        recentStations = Array(([id] + recentStations.filter { $0 != id }).prefix(3))
-        UserDefaults.standard.set(recentStations, forKey: Self.recentKey)
+        if case .station(let id) = spot { remember(.station(id)) }
+    }
+
+    func remember(_ item: Recents.Item) {
+        recents.add(item)
+        saveRecents()
+    }
+
+    func forgetRecents() {
+        recents = Recents()
+        saveRecents()
+    }
+
+    private func saveRecents() {
+        guard !isDemo else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(recents), forKey: Self.recentsKey)
+        UserDefaults.standard.removeObject(forKey: Self.oldRecentsKey)
     }
 
     /// What the Trip on screen is to and from.

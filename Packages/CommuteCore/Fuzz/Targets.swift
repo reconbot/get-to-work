@@ -297,6 +297,10 @@ enum Targets {
             }),
             (JSON(Picks(destination: places.saved[0], start: places.saved[2], ends: nil, madeAt: morning)), decode(Picks.self) { picks in use { $0.received(picks, at: $1) } }),
             (JSON(Picks(destination: nil, start: nil, ends: TripEnds(trips[2]), madeAt: morning)), decode(Picks.self) { picks in use { $0.received(picks, at: $1) } }),
+            (JSON(Recents([.station("1"), .place("I1")])), decode(Recents.self) { recents in
+                var recents = recents
+                recents.add(.station("1"))
+            }),
             (JSON(Expectations(journeys, expected, at: morning)), decode(Expectations.self) { told in
                 use { $0.received(told, without: [Skip(journeys[0], at: morning)], at: $1) }
                 for now in [morning, evening] { Exercise.widget(whole, realtime, places, told.trips, at: now) }

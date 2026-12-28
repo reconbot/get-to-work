@@ -6,12 +6,16 @@ import SwiftUI
 struct SpotPicker: View {
     let commute: Commute
     let isStart: Bool
+    /// Whether an address you pick is one of your recent ones from then on.
+    var remembers = true
     /// Nil is where you are, for a start.
     let pick: (Spot?) -> Void
     /// `-query <words>`: what CI photographs.
     @State private var query = UserDefaults.standard.string(forKey: "query") ?? ""
     @State private var isSearching = true
-    @State private var found: [Place] = []
+    @State private var found: [Found] = []
+    /// The recent places, by Place ID. Nil is one that Apple Maps couldn't find.
+    @State private var recalled: [String: Found?] = [:]
     @State private var finder = AddressFinder()
     @State private var problem: String?
     @State private var lines: [Station.ID: [String]] = [:]
@@ -20,6 +24,17 @@ struct SpotPicker: View {
 
     /// More than this pushes the places and addresses off the screen.
     private static let mostStations = 5
+
+    private struct Found: Hashable {
+        let place: Place, placeID: String?
+
+        init(_ place: Place, placeID: String? = nil) { (self.place, self.placeID) = (place, placeID) }
+
+        @MainActor init?(_ address: AppleMaps.Address, in schedule: Schedule) {
+            guard let place = schedule.place(name: address.name, address: address.shortDetail, at: address.coordinate) else { return nil }
+            self.init(place, placeID: address.placeID)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,6 +53,7 @@ struct SpotPicker: View {
         }
         .task { lines = commute.schedule.linesByStation() }
         .task(id: query) { await search() }
+        .task { await recall() }
     }
 
     // MARK: Before you type
@@ -50,11 +66,62 @@ struct SpotPicker: View {
         if !mine.isEmpty {
             Section { ForEach(mine, id: \.self) { spot($0) } } header: { heading("Your destinations") }
         }
-        let recent = commute.recentStations.map(Spot.station).filter { !mine.contains($0) }
+        let recent = commute.recents.items.filter { isShown($0) }
         if !recent.isEmpty {
-            Section { ForEach(recent, id: \.self) { spot($0) } } header: { heading("Recent") }
+            Section { ForEach(recent, id: \.self) { self.recent($0) } } header: {
+                HStack {
+                    heading("Recent")
+                    Spacer()
+                    Button("Clear") { withAnimation { commute.forgetRecents() } }
+                        .font(.helvetica(14, bold: true)).foregroundStyle(palette.text).buttonStyle(.plain)
+                        .accessibilityLabel("Clear recent")
+                }
+            } footer: {
+                if recent.contains(where: { if case .station = $0 { false } else { true } }) { AppleMapsCredit() }
+            }
         }
         Section { ForEach(commute.schedule.stations(named: "")) { spot(.station($0.id)) } } header: { heading("Stations") }
+    }
+
+    /// Not what's under "Your destinations" already, or can't be found any more.
+    private func isShown(_ item: Recents.Item) -> Bool {
+        switch item {
+        case .station(let id): commute.schedule.station(id) != nil && !commute.places.isSaved(.station(id))
+        case .passing(let place): !commute.places.isSaved(.address(place))
+        case .place(let id):
+            switch recalled[id] {
+            case .some(let found?): !commute.places.isSaved(.address(found.place))
+            case .some(nil): false
+            case nil: true
+            }
+        }
+    }
+
+    @ViewBuilder private func recent(_ item: Recents.Item) -> some View {
+        switch item {
+        case .station(let id): spot(.station(id))
+        case .passing(let place): address(Found(place))
+        case .place(let id):
+            if let found = recalled[id] ?? nil {
+                address(found)
+            } else {
+                // Its room, so that nothing moves under your finger when it comes.
+                ProgressView().frame(maxWidth: .infinity, minHeight: MiniMap.size.height).accessibilityLabel("Finding a recent place")
+            }
+        }
+    }
+
+    /// Looks the recent places up again, newest first.
+    private func recall() async {
+        for case .place(let id) in commute.recents.items where recalled[id] == nil {
+            do {
+                recalled[id] = .some(try await AppleMaps.address(withID: id).flatMap { Found($0, in: commute.schedule) })
+            } catch {
+                guard !Task.isCancelled else { return }
+                Debug.note("maps", "can't look up a recent place", error)
+                recalled[id] = .some(nil)
+            }
+        }
     }
 
     // MARK: What you typed
@@ -74,9 +141,13 @@ struct SpotPicker: View {
 
     /// Apple's terms (Attachment 6, 2.4) ask for its map wherever its answers are shown:
     /// https://developer.apple.com/support/terms/apple-developer-program-license-agreement/
-    private func address(_ place: Place) -> some View {
-        HStack(spacing: 8) {
-            Button { choose(.address(place)) } label: {
+    private func address(_ found: Found) -> some View {
+        let place = found.place
+        return HStack(spacing: 8) {
+            Button {
+                if remembers { commute.remember(found.placeID.map(Recents.Item.place) ?? .passing(place)) }
+                choose(.address(place))
+            } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(place.name ?? place.address).font(.helvetica(19, bold: true))
@@ -143,7 +214,7 @@ struct SpotPicker: View {
         do {
             let answers = try await finder.addresses(for: query)
             guard !Task.isCancelled else { return }
-            found = answers.compactMap { commute.schedule.place(name: $0.name, address: $0.shortDetail, at: $0.coordinate) }
+            found = answers.compactMap { Found($0, in: commute.schedule) }
             Debug.note("maps", "destination search found \(answers.count), \(found.count) near a station")
         } catch {
             guard !Task.isCancelled else { return }
@@ -194,7 +265,7 @@ struct MiniMap: View {
     @Environment(\.palette) private var palette
 
     private struct Wanted: Equatable { let coordinate: Coordinate, isDark: Bool }
-    private static let size = CGSize(width: 96, height: 80)
+    static let size = CGSize(width: 96, height: 80)
 
     var body: some View {
         ZStack {
