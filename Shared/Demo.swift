@@ -35,6 +35,13 @@ enum Demo: String {
                               .address(place(.work, "Bryant Park", 40.7536, -73.9832, toWork.destination, minutes: 9))] + others)
     }
 
+    /// A public place, and stations nobody lives at.
+    func recents(in schedule: Schedule) -> Recents {
+        let theater = Coordinate(latitude: 40.7805, longitude: -73.9812)
+        let place = schedule.place(name: "Beacon Theatre", address: "2124 Broadway, New York", at: theater)
+        return Recents([place.map(Recents.Item.passing), .station("74"), .station("subway:229")].compactMap(\.self))
+    }
+
     /// Rain from 4 to 7 PM every day, except on a dry one for `change` and none known at a first launch.
     func forecasts(from now: Date) -> Forecasts {
         guard self != .start else { return [:] }

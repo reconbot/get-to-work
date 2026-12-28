@@ -9,6 +9,8 @@ enum AppleMaps {
         let name: String
         let detail: String
         let coordinate: Coordinate
+        /// Apple's Place ID, the one thing its terms let an app keep. Not every address has one.
+        var placeID: String?
         var id: Self { self }
         /// `detail` without the name it often starts with, or the country.
         var shortDetail: String {
@@ -40,10 +42,22 @@ enum AppleMaps {
         try await withCheckedThrowingContinuation { continuation in
             MKLocalSearch(request: request).start { response, error in
                 guard let response else { return continuation.resume(throwing: error ?? URLError(.unknown)) }
-                continuation.resume(returning: response.mapItems.compactMap { item in
-                    let coordinate = Coordinate(item.placemark.coordinate)
-                    return coordinate.isSound ? Address(name: item.name ?? name, detail: item.placemark.title ?? "", coordinate: coordinate) : nil
-                })
+                continuation.resume(returning: response.mapItems.compactMap { Address($0, named: name) })
+            }
+        }
+    }
+
+    /// What a Place ID stands for now.
+    @MainActor static func address(withID placeID: String) async throws -> Address? {
+        guard let identifier = MKMapItem.Identifier(rawValue: placeID) else { return nil }
+        let request = MKMapItemRequest(mapItemIdentifier: identifier)
+        return try await withCheckedThrowingContinuation { continuation in
+            request.getMapItem { item, error in
+                guard let item else { return continuation.resume(throwing: error ?? URLError(.unknown)) }
+                var address = Address(item, named: "")
+                // Apple may answer with a newer ID, and it's this one that was kept.
+                address?.placeID = placeID
+                continuation.resume(returning: address)
             }
         }
     }
@@ -85,6 +99,14 @@ enum AppleMaps {
                 continuation.resume(returning: Walk(duration: route.expectedTravelTime, path: points.map(Coordinate.init)))
             }
         }
+    }
+}
+
+private extension AppleMaps.Address {
+    init?(_ item: MKMapItem, named name: String) {
+        let coordinate = Coordinate(item.placemark.coordinate)
+        guard coordinate.isSound else { return nil }
+        self.init(name: item.name ?? name, detail: item.placemark.title ?? "", coordinate: coordinate, placeID: item.identifier?.rawValue)
     }
 }
 

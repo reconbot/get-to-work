@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 27, 2026.
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 28, 2026.
 
 Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
 
@@ -10,7 +10,7 @@ Get to Work has no accounts, ads, analytics or tracking. Your addresses, your lo
 
 The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
 
-- **Your destinations**: home, work, and the stations, places and addresses you save, with what you call each, where it is, its station, and the walk between them. Also the last three stations you picked. An address you go to without saving it isn't kept.
+- **Your destinations**: home, work, and the stations, places and addresses you save, with what you call each, where it is, its station, and the walk between them. Also the last five stations, places and addresses you picked. For a place or address you didn't save, that's only Apple Maps' ID for it, which says which place it is; one without an ID is forgotten when the app closes.
 - **Your trips**: the train you're following, the one it replaced and when you saw that, whether you seem to be on your way to it or on it, when to warn you to leave, the station the app takes for home until you set one, the destinations the widget offers and the one you last picked on it, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
 - **Your trip as a Live Activity**: the app gives iOS your next step, when to leave, your train and what you call the place you're going, up to a week ahead for a reminder. iOS shows it on the Lock Screen, in the Dynamic Island and on your Watch, and may show it on a Mac or in a car that you've connected to your iPhone. Anyone who can see those screens can read it. To stop it, turn off **Live Activities** for the app in iOS Settings.
 - **Your reminders to leave**: where each is to, how often and on which days it comes, when you want to be there by, where you have to be for it to come, the days you skip, and how they notify you.
@@ -34,7 +34,7 @@ Any service on the internet sees the internet (IP) address a request comes from,
 | Service | What it's sent | Why |
 | --- | --- | --- |
 | **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad, for each group of subway lines and for the Bee-Line buses, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
-| **Apple Maps** | What you type when you search for an address or destination, or the address you pick from Contacts; your position, when you tap "Use where I am now"; the positions of the addresses you save, go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
+| **Apple Maps** | What you type when you search for an address or destination, or the address you pick from Contacts; your position, when you tap "Use where I am now"; the IDs of the places and addresses you picked lately, when you open the search; the positions of the addresses you save, go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
 | **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
 
 A copy of the app built from the public source code may get train data straight from the MTA, and bus data from Westchester County's supplier, instead of from our server. They're sent nothing more than our server would be.
@@ -55,6 +55,7 @@ We use these only to fix and improve the app.
 
 - **Location**: turn it off under **Settings → Privacy & Security → Location Services**. You can still pick stations and search for addresses by hand. To stop the app from following where you are when it's closed, turn off **Background location** in the app's settings, or change location to **While Using the App**.
 - **Saved destinations**: remove any of them, home and work included, in the app's settings. Its reminders go with it. With no address saved, Apple Maps is asked for a walk only when you pick one.
+- **Recent stations, places and addresses**: tap **Clear** beside **Recent** when you search.
 - **Logs and crash reports**: clear them under **Settings → Debug → Clear logs** in the app.
 - **Everything**: delete the app from your iPhone and Watch, and what it saved there goes too. Backups keep their copy until they're replaced or deleted.
 

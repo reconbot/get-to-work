@@ -79,7 +79,7 @@ struct SettingsView: View {
         }
         .sheet(item: $adding) { role in AddressPicker(title: role.name) { opened = commute.set($0, as: role).map(Spot.address) } }
         .sheet(isPresented: $isAdding) {
-            SpotPicker(commute: commute, isStart: false) { spot in
+            SpotPicker(commute: commute, isStart: false, remembers: false) { spot in
                 guard let spot else { return }
                 if !commute.places.isSaved(spot) { commute.places.toggleSaved(spot) }
                 opened = spot
