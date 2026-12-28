@@ -182,18 +182,39 @@ private let line: Schedule = {
     @Test func aDayYouSkipIsOnlyThatDay() throws {
         var routine = routine
         let bedtime = at("2026-12-22 23:00"), tomorrow = at("2026-12-23 23:00")
-        #expect(routine.reminders(on: tomorrow, after: bedtime).map(\.arriveBy) == [510, 1_080] && routine.reminders(on: bedtime, after: bedtime).isEmpty)
-        #expect(routine.reminders[1].next(after: bedtime) == at("2026-12-23 08:30"))
-        routine.setSkipped(true, on: tomorrow)
+        func skip(_ isSkipped: Bool) { for reminder in routine.reminders { routine[reminder.id]?.setSkipped(isSkipped, on: tomorrow) } }
+        skip(true)
         // Also once the app has worked them out again somewhere else.
         #expect(Set(days(journeys(routine, from: "2026-12-22 23:00", days: 3))) == ["work-20261224"])
         #expect(!days(journeys(routine, at: atWork, from: "2026-12-23 08:00", days: 2)).contains("home-20261223"))
         #expect(try JSONDecoder().decode(Routine.self, from: JSONEncoder().encode(routine)) == routine)
-        routine.setSkipped(false, on: tomorrow)
+        skip(false)
         #expect(days(journeys(routine, from: "2026-12-22 23:00", days: 3)).contains("work-20261223"))
-        routine.setSkipped(true, on: tomorrow)
+        skip(true)
         routine.removePast(at: at("2026-12-24 01:00"))
         #expect(!routine.reminders[0].isSkipped(on: tomorrow))
+    }
+
+    @Test func theDaysYouSkipAreListedUntilTheyreOver() {
+        var reminder = Reminder(to: .address(places.work!))
+        let bedtime = at("2026-12-22 23:00"), wednesday = at("2026-12-23 08:30"), thursday = at("2026-12-24 08:30")
+        #expect(reminder.next(after: bedtime) == wednesday && reminder.skips(after: bedtime).isEmpty)
+        reminder.setSkipped(true, on: wednesday)
+        #expect(reminder.next(after: bedtime) == thursday && reminder.skips(after: bedtime) == [wednesday])
+        reminder.setSkipped(true, on: thursday)
+        #expect(reminder.next(after: bedtime) == at("2026-12-25 08:30") && reminder.skips(after: bedtime) == [wednesday, thursday])
+        // The same day once it's today, and gone once it's over.
+        #expect(reminder.skips(after: at("2026-12-23 08:00")) == [wednesday, thursday] && reminder.skips(after: wednesday) == [thursday])
+        reminder.setSkipped(false, on: thursday)
+        #expect(reminder.next(after: bedtime) == thursday)
+        // Not one of its days any more.
+        reminder.days = [5]
+        #expect(reminder.skips(after: bedtime).isEmpty)
+        // Nothing left to skip in the week.
+        reminder.setSkipped(true, on: thursday)
+        #expect(reminder.next(after: bedtime) == nil && reminder.skips(after: bedtime) == [thursday])
+        reminder.isOn = false
+        #expect(reminder.skips(after: bedtime).isEmpty)
     }
 
     @Test func remindsAheadAndAgain() {

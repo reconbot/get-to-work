@@ -91,17 +91,20 @@ struct SettingsView: View {
         if commute.routine.reminders(to: spot).isEmpty { commute.remove(spot) } else { removing = spot }
     }
 
-    private func row(_ spot: Spot) -> some View { Button { opened = spot } label: { destination(spot) } }
-
-    private func destination(_ spot: Spot) -> some View {
-        let words = commute.words(for: spot), reminders = commute.routine.reminders(to: spot).filter(\.isOn)
-        return SettingsRow(words.name, detail(spot), symbol: spot.symbol) {
-            SettingsChevron()
-        } more: {
+    /// One row, so that a swipe deletes the destination and not a Reminder or a skip.
+    private func row(_ spot: Spot) -> some View {
+        let words = commute.words(for: spot), reminders = commute.routine.reminders(to: spot).filter(\.isOn), isOff = commute.reminderProblem != nil
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { opened = spot } label: { SettingsRow(words.name, detail(spot), symbol: spot.symbol) { SettingsChevron() } }
             ForEach(reminders) { reminder in
-                Label(commute.sentence(reminder), systemImage: commute.reminderProblem == nil ? "bell.fill" : "bell.slash.fill")
-                    .font(.helvetica(15))
-                    .foregroundStyle(commute.reminderProblem == nil ? palette.text : palette.faint)
+                VStack(alignment: .leading, spacing: 0) {
+                    Label(commute.sentence(reminder), systemImage: isOff ? "bell.slash.fill" : "bell.fill")
+                        .font(.helvetica(15, bold: true))
+                        .foregroundStyle(isOff ? palette.faint : palette.text)
+                    if !isOff { ReminderSkips(commute: commute, id: reminder.id) }
+                }
+                // Under the name, past the symbol.
+                .padding(.leading, 51)
             }
         }
     }
@@ -114,22 +117,7 @@ struct SettingsView: View {
         }
     }
 
-    /// For the night before: "Skip tomorrow", with the Reminders that would.
-    private func skip(_ name: String, _ day: Date) -> some View {
-        let reminders = commute.routine.reminders(on: day, after: commute.now)
-        return Group {
-            if !reminders.isEmpty {
-                let each = reminders.map { "\(commute.words(for: $0.spot).name) by \($0.time.clock)" }.formatted(.list(type: .and))
-                SettingsRow("Skip \(name)", each) {
-                    Toggle("Skip \(name)", isOn: Binding { reminders.allSatisfy { $0.isSkipped(on: day) } } set: { commute.routine.setSkipped($0, on: day) }).labelsHidden()
-                }
-            }
-        }
-    }
-
     @ViewBuilder private var notifying: some View {
-        skip("today", commute.now)
-        skip("tomorrow", Schedule.calendar.date(byAdding: .day, value: 1, to: commute.now)!)
         SettingsRow("Sound") { Toggle("Sound", isOn: $commute.notifying.hasSound).labelsHidden() }
         SettingsRow("Time Sensitive", "Reminders come through a Focus.") { Toggle("Time Sensitive", isOn: $commute.notifying.isTimeSensitive).labelsHidden() }
     }

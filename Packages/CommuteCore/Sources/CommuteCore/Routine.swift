@@ -44,11 +44,15 @@ public struct Reminder: Sendable, Hashable, Codable, Identifiable {
 
     public func isSkipped(on day: Date) -> Bool { skipped.contains(Schedule.dayNumber(day)) }
 
-    /// When it next has you there by, whether or not you skip that one. Nil when it's off, or once it's over.
-    public func next(after now: Date) -> Date? {
-        guard isOn else { return nil }
+    /// When it next has you there by, past the days you skip. Nil when it's off, once it's over, or when you skip the whole week.
+    public func next(after now: Date) -> Date? { isOn ? arrivals(after: now).first { !isSkipped(on: $0) } : nil }
+
+    /// When it would have had you there by on the days you skip, for the coming week.
+    public func skips(after now: Date) -> [Date] { isOn ? arrivals(after: now).filter(isSkipped) : [] }
+
+    private func arrivals(after now: Date) -> [Date] {
         let days = repeats == .once ? [date] : (0...7).map { Schedule.calendar.date(byAdding: .day, value: $0, to: now)! }
-        return days.lazy.compactMap(arrival).first { $0 > now }
+        return days.compactMap(arrival).filter { $0 > now }
     }
 
     fileprivate mutating func forgetSkips(before now: Date) { skipped = skipped.filter { $0 >= Schedule.dayNumber(now) } }
@@ -127,18 +131,6 @@ public struct Routine: Sendable, Hashable, Codable {
     public mutating func removePast(at now: Date) {
         reminders.removeAll { $0.isPast(at: now) }
         for index in reminders.indices { reminders[index].forgetSkips(before: now) }
-    }
-
-    /// Those still to come on `day`, soonest first.
-    public func reminders(on day: Date, after now: Date) -> [Reminder] {
-        reminders.compactMap { reminder in reminder.isOn ? reminder.arrival(on: day).flatMap { $0 > now ? (reminder, $0) : nil } : nil }
-            .sorted { $0.1 < $1.1 }
-            .map(\.0)
-    }
-
-    /// You're going nowhere that day, or are after all. The Reminders come again after.
-    public mutating func setSkipped(_ isSkipped: Bool, on day: Date) {
-        for index in reminders.indices where reminders[index].isOn && reminders[index].arrival(on: day) != nil { reminders[index].setSkipped(isSkipped, on: day) }
     }
 
     private enum CodingKeys: String, CodingKey { case reminders }
