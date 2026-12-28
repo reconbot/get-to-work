@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.19.0](https://github.com/reconbot/get-to-work/compare/v0.18.0...v0.19.0) (2026-12-28)
+
+
+### Features
+
+* add the city's MTA buses, with scheduled times ([#72](https://github.com/reconbot/get-to-work/issues/72)) ([d62fc2f](https://github.com/reconbot/get-to-work/commit/d62fc2f5a5a61407ec7f096dd5886f2e1a3986b5))
+* add Westchester's Bee-Line buses ([#69](https://github.com/reconbot/get-to-work/issues/69)) ([3be159e](https://github.com/reconbot/get-to-work/commit/3be159ef066b383b40600f5111d0e7ef866f72d3))
+* have the Watch ask the iPhone for its trains and buses ([#73](https://github.com/reconbot/get-to-work/issues/73)) ([ebbe985](https://github.com/reconbot/get-to-work/commit/ebbe9855ad815120c01fe74d41896a444409e174))
+* list the places and addresses you picked lately before a search ([#71](https://github.com/reconbot/get-to-work/issues/71)) ([a0d7b1d](https://github.com/reconbot/get-to-work/commit/a0d7b1de38f00cd05c8d121d82e60d91bceeda06))
+
 ## [0.18.0](https://github.com/reconbot/get-to-work/compare/v0.17.0...v0.18.0) (2026-12-27)
 
 
