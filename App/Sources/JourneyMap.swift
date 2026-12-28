@@ -143,7 +143,7 @@ private struct MovingMap: View {
             stations(metresPerPoint: metresPerPoint, train: train).annotationTitles(.hidden)
             if let train {
                 Annotation("The train", coordinate: CLLocationCoordinate2D(train.coordinate)) {
-                    TrainMarker(train: train, color: palette.line(currentLine), ring: palette.ring)
+                    TrainMarker(train: train, symbol: currentLeg.symbol, color: palette.line(currentLeg.line), ring: palette.ring)
                 }
                 .annotationTitles(.hidden)
             }
@@ -245,10 +245,10 @@ private struct MovingMap: View {
         }
     }
 
-    private var currentLine: String {
+    private var currentLeg: Option.Leg {
         switch ride.progress(at: commute.now) {
-        case .riding(let leg, _, _), .changing(_, let leg): ride.option.legs[leg].line
-        case .waiting, .arrived: ride.option.legs[0].line
+        case .riding(let leg, _, _), .changing(_, let leg): ride.option.legs[leg]
+        case .waiting, .arrived: ride.option.legs[0]
         }
     }
 }
@@ -284,6 +284,7 @@ private struct StationDot: View {
 /// when that's worked out from the Schedule.
 private struct TrainMarker: View {
     let train: TrainPosition
+    let symbol: String
     let color, ring: Color
 
     var body: some View {
@@ -295,7 +296,7 @@ private struct TrainMarker: View {
                     .frame(width: 44, height: 44, alignment: .top)
                     .rotationEffect(.degrees(bearing))
             }
-            Image(systemName: "tram.fill")
+            Image(systemName: symbol)
                 .font(.system(size: 13))
                 .foregroundStyle(train.isLive ? .white : color)
                 .frame(width: 26, height: 26)

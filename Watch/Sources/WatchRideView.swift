@@ -12,7 +12,8 @@ struct WatchRideView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var isFollowing: Bool { commute.ride?.option == ride.option }
-    private var line: String { ride.option.legs[currentLeg].line }
+    private var train: Option.Leg { ride.option.legs[currentLeg] }
+    private var line: String { train.line }
 
     private var currentLeg: Int {
         switch ride.progress(at: commute.now) {
@@ -55,6 +56,10 @@ struct WatchRideView: View {
     private var nextStep: some View {
         let words = commute.nextStep(ride)
         return VStack(alignment: .leading, spacing: 0) {
+            // Once you're off the last one, there's nothing to look out for.
+            if ride.progress(at: commute.now) != .arrived {
+                TrainTag(leg: train, font: .system(.footnote, weight: .bold)).padding(.bottom, 2)
+            }
             Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(words.big).font(.system(size: 70, weight: .bold)).monospacedDigit()
@@ -79,7 +84,7 @@ struct WatchRideView: View {
             if !isFollowing {
                 Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Follow this train")
+                    .accessibilityLabel("Follow this \(train.noun)")
                     .padding(.top, 6)
             }
         }
@@ -104,7 +109,7 @@ struct WatchRideView: View {
                 Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
             if case .riding = ride.progress(at: commute.now) {
-                LineRow(mark: StopMark(kind: .train, line: line), above: .line(palette.past), below: .line(palette.line(line))) {
+                LineRow(mark: StopMark(kind: .train(train)), above: .line(palette.past), below: .line(palette.line(line))) {
                     Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).padding(.vertical, 8)
                 }
             }

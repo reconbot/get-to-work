@@ -8,6 +8,7 @@ struct WatchBoardView: View {
     /// The Train you're looking at without following it.
     @State private var viewing: Option?
     @State private var picking = UserDefaults.standard.bool(forKey: "search") ? Picking.destination : nil
+    @State private var isHeaderShown = true
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
 
@@ -50,6 +51,11 @@ struct WatchBoardView: View {
                 .padding(.vertical, 12)
             }
         }
+        // For CI's screenshots, which can't turn the crown.
+        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "end") ? .bottom : .top)
+        // Further down, nothing else says where these go.
+        .navigationTitle(isHeaderShown ? "" : destinationName)
+        .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
         .foregroundStyle(palette.text)
         .sheet(item: $picking) { which in NavigationStack { WatchSpotPicker(commute: commute, isStart: which == .start) } }
@@ -60,7 +66,7 @@ struct WatchBoardView: View {
         let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
-        header(start)
+        header(start).onScrollVisibilityChange(threshold: 0.3) { isHeaderShown = $0 }
         if let due = commute.due { LineRow(above: .line(start), below: .line(start)) { dueCard(due) } }
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
             LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
