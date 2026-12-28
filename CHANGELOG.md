@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/reconbot/get-to-work/compare/v0.20.0...v0.21.0) (2026-12-28)
+
+
+### Features
+
+* list the days you skip under each reminder ([#77](https://github.com/reconbot/get-to-work/issues/77)) ([8dec72b](https://github.com/reconbot/get-to-work/commit/8dec72b9c89dd0dc7cc038702bbecfca86a08fe7))
+* say "Go" instead of "Follow" ([#76](https://github.com/reconbot/get-to-work/issues/76)) ([be99c92](https://github.com/reconbot/get-to-work/commit/be99c92d899a9b537f1c8f63cbe7005a8f6ff560))
+
 ## [0.20.0](https://github.com/reconbot/get-to-work/compare/v0.19.0...v0.20.0) (2026-12-28)
 
 
