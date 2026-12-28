@@ -120,7 +120,7 @@ targets:
       - Widget/Views/Palette.swift
       - path: Shared
         excludes: [Resources]
-      # Made by scripts/schedule.sh too, without the city's buses.
+      # For CI's screenshots, which have no iPhone to ask. Release builds leave it out, below.
       - path: Shared/Resources/Small/schedule.packed
         buildPhase: resources
     dependencies:
@@ -143,6 +143,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.rbrtr.gettowork.watchkitapp
         TARGETED_DEVICE_FAMILY: "4"
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: schedule.packed
 schemes:
   # Builds the Watch app too, which the iPhone app embeds.
   GetToWork:

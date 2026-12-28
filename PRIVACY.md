@@ -14,12 +14,14 @@ The app saves these on your iPhone, and sends your Watch what it needs, using Ap
 - **Your trips**: the train you're following, the one it replaced and when you saw that, whether you seem to be on your way to it or on it, when to warn you to leave, the station the app takes for home until you set one, the destinations the widget offers and the one you last picked on it, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
 - **Your trip as a Live Activity**: the app gives iOS your next step, when to leave, your train and what you call the place you're going, up to a week ahead for a reminder. iOS shows it on the Lock Screen, in the Dynamic Island and on your Watch, and may show it on a Mac or in a car that you've connected to your iPhone. Anyone who can see those screens can read it. To stop it, turn off **Live Activities** for the app in iOS Settings.
 - **Your reminders to leave**: where each is to, how often and on which days it comes, when you want to be there by, where you have to be for it to come, the days you skip, and how they notify you.
-- **Train times and forecasts**: the last ones downloaded, so the app works with no connection.
+- **Train times and forecasts**: the last ones downloaded, so the app works with no connection. Your Watch keeps the times of the trains and buses for the trip you picked and the ones you usually take, which your iPhone gives it.
 - **A debug log and crash reports**: what the app and its widget did, including when the app used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 
 **Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch, and time your alerts and reminders to leave. It goes on with the screen off while you follow a train, and iOS shows that it's in use. **Background location** in the app's settings turns that off.
 
 If you have a reminder to leave, background location is on, and you allow location "Always", iOS also tells the app when you've moved about 500 meters or more, even with the app closed, so a reminder is timed from where you are. That position stays on your iPhone, and isn't saved or sent anywhere. Without "Always", the app sends no reminders to leave.
+
+When you open the app on your Watch, it tells your iPhone where the Watch is, so the iPhone can find the trains and stations near you. That isn't saved, and goes nowhere else.
 
 The app doesn't save a history of where you've been. It saves your position only if you set home or work with "Use where I am now".
 

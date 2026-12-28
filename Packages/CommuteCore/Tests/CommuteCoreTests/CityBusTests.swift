@@ -78,12 +78,9 @@ import Testing
         #expect(throws: Schedule.PackError.self) { try Schedule(packed: data) }
     }
 
-    @Test func theWatchGoesWithoutThem() throws {
-        let merged = try Schedule(merging: [schedule, buses])
-        for small in [try #require(merged.withoutCityBuses()), try #require(merged.trimmed(from: at("2026-12-23 12:00"), days: 2))] {
-            #expect(small.stations == schedule.stations && small.lastDay(of: .cityBus) == nil)
-        }
-        #expect(merged.withoutCityBuses()?.days == schedule.days)
+    @Test func theWidgetsOwnGoesWithoutThem() throws {
+        let small = try #require(Schedule(merging: [schedule, buses]).withoutCityBuses())
+        #expect(small.stations == schedule.stations && small.lastDay(of: .cityBus) == nil && small.days == schedule.days)
     }
 
     @Test func theWidgetKeepsOnlyTheLinesAtYourStops() throws {

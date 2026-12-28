@@ -2,7 +2,7 @@ import Foundation
 
 /// Where the phone is and how it's moving. `speed` is in metres a second, and `course` in degrees
 /// clockwise from north; each is nil when the phone can't tell.
-public struct Fix: Sendable, Hashable {
+public struct Fix: Sendable, Hashable, Codable {
     public let coordinate: Coordinate
     public let accuracy: Double
     public let speed: Double?

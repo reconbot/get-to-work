@@ -96,7 +96,9 @@ extension Commute {
         }
         if places[.home] == nil { facts.append(DebugFact(name: "Stand-in for home", value: places.standIn.map { station($0) } ?? "None yet")) }
         facts.append(DebugFact(name: WatchLink.otherDevice, value: WatchLink.state))
-        #if os(iOS)
+        #if os(watchOS)
+        facts.append(DebugFact(name: "Trains from it", value: pocket.map { "\($0.trips.count) trips at \($0.madeAt.formatted(.iso8601))" } ?? "None yet"))
+        #else
         facts.append(DebugFact(name: "Widget", value: AppGroup.isShared ? "Shares this app's data, \(AppGroup.expectedTrips.count) expected trips" : "No App Group in this build"))
         #endif
         return facts

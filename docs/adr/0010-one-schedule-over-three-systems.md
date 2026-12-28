@@ -25,7 +25,7 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 - They bring 9,653 Stations and 230,000 Trains, and end weeks before the railroads' Schedules do.
 - Their trip IDs are left out: they'd take more room than all the rest, and only a Realtime Feed needs them. A bus goes by its line and when it sets out.
 - Patterns that call at the same Stations in the same order share that order in the packed file, and times are steps from call to call. The whole file is 12 MB, or 2.9 MB compressed, where every call in full would make it 26 MB.
-- The Watch and the widget go without them, since they double the memory the Schedule takes. The widget still gets the lines at your own stops. A long search between two Stations picked at random took 0.3 seconds on average on a Linux server, and up to 1. It tries each minute once, and only the Trains that could still take you.
+- The widget goes without them, since they double the memory the Schedule takes. It still gets the lines at your own stops. A long search between two Stations picked at random took 0.3 seconds on average on a Linux server, and up to 1. It tries each minute once, and only the Trains that could still take you.
 
 **Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart, with none of the city's rivers between them, get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
 
@@ -41,7 +41,7 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **One long search covers every Station in Reach of both ends.** Searching pair by pair took up to 3.4 seconds on a Linux server, and all of them at once up to 1.5. Within one railroad the Trip's own Trains are listed at once, for two days, and the search only adds a Train from another Station that saves 10 minutes or more door to door.
 
-**The widget has a Schedule of its own**: the coming week, and only the lines on the Trips the app expects you to make. iOS is reported to end a widget at about 30 MB, and reading the whole file takes about 12 MB and briefly 19. The Watch is sent 30 days, compressed, at most once a day.
+**The widget has a Schedule of its own**: the coming week, and only the lines on the Trips the app expects you to make. iOS is reported to end a widget at about 30 MB, and reading the whole file takes about 12 MB and briefly 19. The Watch has [no Schedule at all](0015-the-watch-asks-the-iphone.md).
 
 Consequences:
 

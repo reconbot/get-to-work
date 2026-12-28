@@ -319,17 +319,9 @@ extension Schedule {
         return trimmed
     }
 
-    /// The Watch's: from the day before `date`, whose last Trains run past midnight, and without the city's buses.
-    public func trimmed(from date: Date, days: Int) -> Schedule? {
-        let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
-        return withoutCityBuses(on: day(-1)...day(days), keepingPaths: false)
-    }
-
-    /// They take as much memory as everything else, which is more than a widget or a Watch may have.
-    public func withoutCityBuses() -> Schedule? { withoutCityBuses(on: days, keepingPaths: true) }
-
-    private func withoutCityBuses(on days: ClosedRange<Int>, keepingPaths: Bool) -> Schedule? {
-        trimmed(to: days, keepingPaths: keepingPaths, stops: { $0.system != .cityBus }) { system(of: $0) != .cityBus }
+    /// They take as much memory as everything else, which is more than a widget may have.
+    public func withoutCityBuses() -> Schedule? {
+        trimmed(to: days, keepingPaths: true, stops: { $0.system != .cityBus }) { system(of: $0) != .cityBus }
     }
 
     func system(of train: Int) -> System { stations[Int(patterns.station[calls(of: train).lowerBound])].system }
@@ -367,14 +359,6 @@ extension Schedule {
             let system = system(of: train)
             return system.isRailroad && systems.contains(system) || used.contains(lines[Int(trains.line[train])])
         }
-    }
-
-    /// The Watch's choice between its build's Schedule and the last the iPhone sent, which holds
-    /// fewer days: the newer, as long as it reaches past tomorrow.
-    public func replaced(by other: Schedule?, at now: Date) -> Schedule {
-        guard let other, other.covers(now), other.asOf ?? .distantPast > asOf ?? .distantPast else { return self }
-        let soon = now.addingTimeInterval(2 * 86_400)
-        return other.covers(soon) || !covers(soon) ? other : self
     }
 
     /// The MTA adds service changes only about 7 to 10 days ahead (https://www.mta.info/developers),

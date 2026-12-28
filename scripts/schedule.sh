@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Downloads the Schedules of the railroads, the subway and the buses, and packs them into Shared/Resources/schedule.packed,
-# which the iPhone app bundles. Small/schedule.packed leaves out the city's buses, for the Watch and the widget.
+# which the iPhone app bundles. Small/schedule.packed leaves out the city's buses, for the widget and the Watch's screenshots.
 # Run it before `xcodegen generate`; each run picks up schedule changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."

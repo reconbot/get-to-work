@@ -2,9 +2,9 @@ import CommuteCore
 import WatchConnectivity
 
 /// Carries the Ride you chose and where you picked to go both ways; the places you saved, their Walks, what the
-/// iPhone expects of you and the Schedule from the iPhone to the Watch; and back, the Journeys you skip there and
-/// the Watch's debug report, since a Watch can't copy text.
-/// WatchConnectivity keeps the last of each until the other device next wakes.
+/// iPhone expects of you and the Watch's Pocket Schedule from the iPhone to the Watch; and back, the Journeys you skip
+/// there and the Watch's debug report, since a Watch can't copy text.
+/// WatchConnectivity keeps the last of each until the other device next wakes. What the Watch asks for comes at once.
 @MainActor
 final class WatchLink: NSObject {
     /// The last of everything to send. Sending replaces the whole context, never one key.
@@ -30,6 +30,9 @@ final class WatchLink: NSObject {
     }
 
     private nonisolated static func pack(_ value: some Encodable) -> Data? { try? JSONEncoder().encode(value) }
+
+    /// What's sent has a size limit: 64 KB for a message.
+    private nonisolated static func packTightly(_ value: some Encodable) -> Data? { pack(value).flatMap { try? ($0 as NSData).compressed(using: .zlib) as Data } }
 
     private func read<Value: Decodable>(_ type: Value.Type, _ data: Data?) -> Value? {
         guard let data else { return nil }
@@ -80,52 +83,36 @@ final class WatchLink: NSObject {
 
     func send(_ expectations: Expectations) {
         // Each Journey has every stop of its Trains, and a context has a size limit.
-        guard let data = Self.pack(expectations), let packed = try? (data as NSData).compressed(using: .zlib) as Data else { return }
+        guard let packed = Self.packTightly(expectations) else { return }
         latest[Key.expectations] = packed
         deliver()
     }
 
-    // MARK: The Schedule
+    // MARK: What the Watch asks for
 
-    private var schedule: (schedule: Schedule, etag: String)?
-    private var isPackingSchedule = false
-    /// The Watch's copy is a month long, and this replaces it weekly even when the MTA's hasn't changed.
-    /// The subway's changes most days, and once a day is often enough for a Watch's battery.
-    private nonisolated static let daysSent = 30, resendAfter: TimeInterval = 7 * 86_400, changedAfter: TimeInterval = 86_400
+    /// Set these before sending anything too: iOS may have started the app only for the Watch's question.
+    var pocketWanted: (@MainActor (PocketRequest) async -> PocketSchedule?)?
+    var stationsWanted: (@MainActor (StationRequest) async -> [FoundStation])?
 
-    /// `etag` is nil for the build's own, which the Watch has too.
-    func send(_ schedule: Schedule, etag: String?) {
-        guard let etag else { return }
-        self.schedule = (schedule, etag)
-        latest[Key.etag] = etag
-        latest[Key.checked] = schedule.asOf
+    /// One nobody asked for, so the Watch has it before you leave the iPhone behind.
+    func send(_ pocket: PocketSchedule) {
+        guard let packed = Self.packTightly(pocket) else { return }
+        latest[Key.pocket] = packed
         deliver()
     }
 
-    private func deliverSchedule(over session: WCSession) {
-        guard let (schedule, etag) = self.schedule, !isPackingSchedule else { return }
-        let defaults = UserDefaults.standard
-        if let last = defaults.string(forKey: Key.sentETag), let sent = defaults.object(forKey: Key.sentAt) as? Date,
-           abs(sent.timeIntervalSinceNow) < (last == etag ? Self.resendAfter : Self.changedAfter) { return }
-        guard !session.outstandingFileTransfers.contains(where: { $0.file.metadata?[Key.etag] as? String == etag }) else { return }
+    var hasWatch: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled }
 
-        isPackingSchedule = true
-        Task {
-            defer { isPackingSchedule = false }
-            do {
-                let file = try await Task.detached(priority: .utility) {
-                    guard let packed = try schedule.trimmed(from: .now, days: Self.daysSent)?.packed() else { throw CocoaError(.fileNoSuchFile) }
-                    let file = URL.temporaryDirectory.appending(path: "watch-\(UUID().uuidString).packed")
-                    // A sixth of the size, over Bluetooth.
-                    try ((packed as NSData).compressed(using: .zlib) as Data).write(to: file)
-                    return file
-                }.value
-                WCSession.default.transferFile(file, metadata: [Key.etag: etag])
-                Debug.note("link", "sending the schedule")
-            } catch {
-                Debug.note("link", "can't pack the schedule", error)
-            }
+    private func answer(_ question: Question) async -> [String: Any] {
+        if let request = read(PocketRequest.self, question.pocket) {
+            Debug.note("link", "the Watch asked for trains")
+            let packed = await pocketWanted?(request).flatMap(Self.packTightly)
+            return packed.map { [Key.pocket: $0] } ?? [:]
         }
+        if let request = read(StationRequest.self, question.stations) {
+            return Self.pack(await stationsWanted?(request) ?? []).map { [Key.stations: $0] } ?? [:]
+        }
+        return [:]
     }
     #else
     private var receiver: ((Places) -> Void)?
@@ -133,7 +120,9 @@ final class WatchLink: NSObject {
     var wristCallArrived: ((WristCall?) -> Void)?
 
     func send(_ skips: [Skip]) { send(skips, as: Key.skips) }
-    private var scheduleChanged: (() -> Void)?
+    var pocketArrived: ((PocketSchedule) -> Void)?
+    /// The iPhone came into reach.
+    var reached: (() -> Void)?
 
     static let otherDevice = "iPhone"
 
@@ -144,25 +133,47 @@ final class WatchLink: NSObject {
         return session.isReachable ? "In reach" : "Out of reach"
     }
 
-    func receive(_ receiver: @escaping (Places) -> Void, schedule changed: @escaping () -> Void) {
+    func receive(_ receiver: @escaping (Places) -> Void) {
         self.receiver = receiver
-        scheduleChanged = changed
         activate(.default)
     }
+
+    // MARK: What the Watch asks for
+
+    /// Wakes the iPhone app if it isn't running. Throws when the iPhone is out of reach, and gives nil when it has no answer.
+    func ask(_ request: PocketRequest) async throws -> PocketSchedule? {
+        read(PocketSchedule.self, Self.unpacked(try await ask(request, as: Key.askPocket, answer: Key.pocket)))
+    }
+
+    func ask(_ request: StationRequest) async throws -> [FoundStation] {
+        read([FoundStation].self, try await ask(request, as: Key.askStations, answer: Key.stations)) ?? []
+    }
+
+    private func ask(_ request: some Encodable, as key: String, answer: String) async throws -> Data? {
+        guard WCSession.default.activationState == .activated, let data = Self.pack(request) else { throw WCError(.sessionNotActivated) }
+        return try await withCheckedThrowingContinuation { continuation in
+            // Both run off the main thread, and only one of them does.
+            WCSession.default.sendMessage([key: data]) { @Sendable reply in continuation.resume(returning: reply[answer] as? Data) }
+                errorHandler: { @Sendable error in continuation.resume(throwing: error) }
+        }
+    }
+
+    private nonisolated static func unpacked(_ data: Data?) -> Data? { data.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data } }
 
     func send(report: String) {
         latest[Key.report] = Data(report.utf8)
         deliver()
     }
 
-    private func received(_ data: Data?, expectations: Data?) {
+    private func received(_ data: Data?, expectations: Data?, pocket: Data?) {
         if let places = read(Places.self, data) {
             Debug.note("link", "received your destinations")
             receiver?(places)
         }
-        if let expectations = read(Expectations.self, expectations.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }) {
+        if let expectations = read(Expectations.self, Self.unpacked(expectations)) {
             expectationsArrived?(expectations)
         }
+        if let pocket = read(PocketSchedule.self, Self.unpacked(pocket)) { pocketArrived?(pocket) }
     }
     #endif
 
@@ -172,12 +183,7 @@ final class WatchLink: NSObject {
         guard session.activationState == .activated else { return activate(session) }
         guard !latest.isEmpty else { return }
         #if os(iOS)
-        guard session.isPaired, session.isWatchAppInstalled else {
-            // The next Watch app to be installed starts with its build's own.
-            UserDefaults.standard.removeObject(forKey: Key.sentETag)
-            return Debug.note("link", "nothing sent: \(Self.state)")
-        }
-        deliverSchedule(over: session)
+        guard session.isPaired, session.isWatchAppInstalled else { return Debug.note("link", "nothing sent: \(Self.state)") }
         #endif
         let names = latest.keys.sorted().joined(separator: ", ")
         do {
@@ -185,6 +191,8 @@ final class WatchLink: NSObject {
             Debug.note("link", "sent \(names)")
         } catch {
             Debug.note("link", "can't send \(names)", error)
+            // The largest by far. The Watch can still ask for it, and the rest has to get there.
+            if latest.removeValue(forKey: Key.pocket) != nil { deliver() }
         }
     }
 
@@ -195,10 +203,16 @@ final class WatchLink: NSObject {
 }
 
 private enum Key {
-    static let places = "places", choice = "choice", picks = "picks", expectations = "expectations", skips = "skips", wristCall = "wristCall", report = "report", etag = "scheduleETag", checked = "scheduleChecked"
-    /// Kept on the iPhone: what the Watch last received, and when.
-    static let sentETag = "watchScheduleETag", sentAt = "watchScheduleSent"
+    static let places = "places", choice = "choice", picks = "picks", expectations = "expectations", skips = "skips", wristCall = "wristCall", report = "report", pocket = "pocket", stations = "stations"
+    static let askPocket = "askPocket", askStations = "askStations"
 }
+
+#if os(iOS)
+private struct Question: Sendable { let pocket, stations: Data? }
+
+/// WatchConnectivity hands over a closure that isn't marked as safe to call from another thread, though it is.
+private struct Reply: @unchecked Sendable { let send: ([String: Any]) -> Void }
+#endif
 
 // WatchConnectivity calls these off the main thread.
 extension WatchLink: WCSessionDelegate {
@@ -214,6 +228,11 @@ extension WatchLink: WCSessionDelegate {
     #if os(iOS)
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { arrived(message) }
 
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        let question = Question(pocket: message[Key.askPocket] as? Data, stations: message[Key.askStations] as? Data), reply = Reply(send: replyHandler)
+        Task { @MainActor in reply.send(await self.answer(question)) }
+    }
+
     private nonisolated func arrived(_ context: [String: Any]) {
         let choice = context[Key.choice] as? Data, picks = context[Key.picks] as? Data, skips = context[Key.skips] as? Data
         Task { @MainActor in
@@ -223,14 +242,6 @@ extension WatchLink: WCSessionDelegate {
         guard let report = context[Key.report] as? Data else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         do { try report.write(to: Self.watchReport, options: .atomic) } catch { Debug.note("link", "can't save the Watch's report", error) }
-    }
-
-    nonisolated func session(_ session: WCSession, didFinish transfer: WCSessionFileTransfer, error: Error?) {
-        try? FileManager.default.removeItem(at: transfer.file.fileURL)
-        if let error { return Debug.note("link", "the Watch didn't get the schedule", error) }
-        Debug.note("link", "the Watch has the schedule")
-        UserDefaults.standard.set(transfer.file.metadata?[Key.etag] as? String, forKey: Key.sentETag)
-        UserDefaults.standard.set(Date.now, forKey: Key.sentAt)
     }
 
     /// The Watch app was just installed, or another Watch was paired.
@@ -244,29 +255,18 @@ extension WatchLink: WCSessionDelegate {
     private nonisolated func arrived(_ context: [String: Any]) {
         let data = context[Key.places] as? Data, choice = context[Key.choice] as? Data
         let picks = context[Key.picks] as? Data, expectations = context[Key.expectations] as? Data, wristCall = context[Key.wristCall] as? Data
-        var isConfirmed = false
-        if let etag = context[Key.etag] as? String, let checked = context[Key.checked] as? Date {
-            isConfirmed = FeedStore.confirm(etag: etag, checked: checked)
-        }
-        Task { @MainActor [isConfirmed] in
-            self.received(data, expectations: expectations)
+        let pocket = context[Key.pocket] as? Data
+        Task { @MainActor in
+            self.received(data, expectations: expectations, pocket: pocket)
             // After your destinations: they pick a Trip, and yours should win.
             self.received(choice: choice, picks: picks)
             if let calls = self.read([WristCall].self, wristCall) { self.wristCallArrived?(calls.first) }
-            if isConfirmed { self.scheduleChanged?() }
         }
     }
 
-    /// The file is gone once this returns, so it's read here.
-    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
-        do {
-            let packed = try (Data(contentsOf: file.fileURL) as NSData).decompressed(using: .zlib) as Data
-            try FeedStore.receive(packed, etag: file.metadata?[Key.etag] as? String ?? "")
-            Debug.note("link", "received a schedule")
-            Task { @MainActor in self.scheduleChanged?() }
-        } catch {
-            Debug.note("link", "can't read the schedule the iPhone sent", error)
-        }
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable else { return }
+        Task { @MainActor in self.reached?() }
     }
     #endif
 }

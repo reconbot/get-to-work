@@ -119,6 +119,12 @@ final class Commute {
     private var widgetTrips: [Trip] = []
     /// You've turned this app's notifications off.
     private(set) var alertsAreOff = false
+    /// The Watch keeps these besides the Trip on screen.
+    private var usualTrains = CommuteState.UsualTrains.empty
+    private var usualTrainsAt = Date.distantPast
+    private var watchAskedAt = Date.distantPast
+    private var usualSearch: Task<Void, Never>?
+    private var linesByStation: [Station.ID: [String]]?
     private let alerts = AlertCenter()
     private let liveActivities = LiveActivities()
     #endif
@@ -128,18 +134,36 @@ final class Commute {
     private var skips = Commute.saved([Skip].self, Commute.skipsKey) ?? []
     /// When the iPhone last worked out where you'd be going, for this copy of it.
     private(set) var toldAt: Date?
+    /// The Trains the iPhone gave, which `schedule` is made from.
+    private(set) var pocket: PocketSchedule?
+    /// The last question got no answer.
+    private(set) var isOutOfReach = false
+    private var isAsking = false
+    private var lastFix: Fix?
     #endif
 
     init(demo: Demo? = Demo.requested) {
         Debug.launched()
         isDemo = demo != nil
         if let demo {
-            (state, forecasts, feedCheck) = demo.opening(in: FeedStore.savedSchedule())
+            #if os(iOS)
+            let schedule = FeedStore.savedSchedule()
+            #else
+            let schedule = FeedStore.demoSchedule()
+            #endif
+            (state, forecasts, feedCheck) = demo.opening(in: schedule)
         } else {
             forecasts = ForecastStore.saved()
             let started = ContinuousClock.now
-            state = CommuteState(schedule: FeedStore.savedSchedule(), places: AppGroup.places ?? Places(),
-                                 ride: Self.saved(Ride.self, Self.rideKey), choice: Self.saved(Choice.self, Self.choiceKey), at: .now)
+            #if os(iOS)
+            let schedule = FeedStore.savedSchedule(), asksIPhone = false
+            #else
+            let saved = FeedStore.savedPocket(), kept = saved.flatMap { try? $0.schedule() }
+            if kept != nil { pocket = saved }
+            let schedule = kept ?? Schedule.empty, asksIPhone = true
+            #endif
+            state = CommuteState(schedule: schedule, places: AppGroup.places ?? Places(),
+                                 ride: Self.saved(Ride.self, Self.rideKey), choice: Self.saved(Choice.self, Self.choiceKey), asksIPhone: asksIPhone, at: .now)
             Debug.note("feed", "schedule read and trains listed in \(Int((ContinuousClock.now - started) / .milliseconds(1))) ms")
         }
         (self.schedule, ends, now) = (state.schedule, state.ends, state.now)
@@ -181,7 +205,8 @@ final class Commute {
         // They may still be only in the app's own storage, from before there was a widget.
         if places != Places() { AppGroup.places = places }
         link.send(places)
-        link.send(schedule, etag: FeedStore.scheduleETag)
+        link.pocketWanted = { [weak self] in await self?.pocket(for: $0) }
+        link.stationsWanted = { [weak self] in await self?.stations(for: $0) ?? [] }
         if var saved = Self.saved(Routine.self, Self.routineKey) {
             saved.adopt(places)
             saved.removePast(at: .now)
@@ -202,7 +227,9 @@ final class Commute {
         if let expectations = Self.saved(Expectations.self, Self.expectationsKey) { received(expectations) }
         link.expectationsArrived = { [weak self] in self?.received($0) }
         link.wristCallArrived = { WristAlerts.shared.schedule($0) }
-        link.receive { [weak self] in self?.received($0) } schedule: { [weak self] in self?.reloadSchedule() }
+        link.pocketArrived = { [weak self] in self?.received($0) }
+        link.reached = { [weak self] in Task { await self?.cameInReach() } }
+        link.receive { [weak self] in self?.received($0) }
         // The last run may have crashed before it could send its own.
         sendDebugReport()
         #endif
@@ -291,10 +318,13 @@ final class Commute {
         }
     }
 
+    #if os(iOS)
     private func replaceSchedule(with latest: Schedule) {
         schedule = latest
+        linesByStation = nil
         change { $0.received(latest, at: .now) }
     }
+    #endif
 
     /// Runs while the app is on screen.
     func keepTime() async {
@@ -392,8 +422,67 @@ final class Commute {
     }
 
     #if os(watchOS)
-    /// Takes one the iPhone sent, or goes back to the build's own when that runs out.
-    private func reloadSchedule() { replaceSchedule(with: FeedStore.savedSchedule()) }
+    // MARK: Asking the iPhone
+
+    /// Older than this, the iPhone may know better.
+    private static let pocketLifetime: TimeInterval = 300
+
+    /// Runs while the app is on screen, and again when what you're after changes.
+    func keepPocket() async {
+        while !Task.isCancelled {
+            if needsPocket { await askForTrains() }
+            try? await Task.sleep(for: .seconds(needsPocket ? 20 : 60))
+        }
+    }
+
+    private var needsPocket: Bool {
+        guard let pocket, abs(pocket.madeAt.timeIntervalSinceNow) < Self.pocketLifetime else { return true }
+        // It has the Trains that could take the place of the Ride's.
+        return !state.isAnswered(by: pocket) || state.choice.map { $0.ride != nil && $0.madeAt > pocket.madeAt } ?? false
+    }
+
+    /// The Trains on hand are for what's on screen, however old they are.
+    var isAnswered: Bool { pocket.map { pocket in trip.map(pocket.trips.contains) ?? true } ?? false }
+
+    private func cameInReach() async { if isOutOfReach || needsPocket { await askForTrains() } }
+
+    private func askForTrains() async {
+        guard !isDemo, !isAsking else { return }
+        isAsking = true
+        defer { isAsking = false }
+        do {
+            let answer = try await link.ask(PocketRequest(picks: state.picks?.shared(places), fix: lastFix))
+            if isOutOfReach { isOutOfReach = false }
+            if let answer { received(answer) } else { Debug.note("link", "the iPhone has no trains to give") }
+        } catch {
+            if !isOutOfReach { Debug.note("link", "can't ask the iPhone", error) }
+            isOutOfReach = true
+        }
+    }
+
+    private func received(_ latest: PocketSchedule) {
+        guard latest.madeAt > pocket?.madeAt ?? .distantPast else { return }
+        do {
+            let trains = try latest.schedule()
+            (pocket, schedule) = (latest, trains)
+            change(isFromOther: true) { $0.received(latest, trains, at: .now) }
+            FeedStore.save(latest)
+            // Live times are matched to the Trains it had.
+            readSavedFeeds()
+            Debug.note("link", "the iPhone gave trains for \(latest.trips.count) trips")
+        } catch {
+            Debug.note("link", "can't read the iPhone's trains", error)
+        }
+    }
+
+    /// By name, or the nearest without any. Out of the iPhone's reach, only those of the Trains it gave.
+    func find(_ words: String) async -> [FoundStation] {
+        let request = StationRequest(words: words, near: position)
+        guard !isDemo, let found = try? await link.ask(request) else { return schedule.answer(request, lines: schedule.linesByStation()) }
+        change(isFromOther: true) { $0.met(found.map(\.station), at: .now) }
+        schedule = state.schedule
+        return found
+    }
 
     func sendDebugReport() {
         guard !isDemo else { return }
@@ -431,6 +520,63 @@ final class Commute {
         }
     }
 
+    // MARK: The Watch's questions
+
+    /// What the list shows, as the Watch shares the Trip on it, and where you usually go.
+    private func pocket(for request: PocketRequest) async -> PocketSchedule? {
+        let time = UIApplication.shared.beginBackgroundTask(withName: "trains for the Watch")
+        defer { UIApplication.shared.endBackgroundTask(time) }
+        // With the app off screen, looking at the Watch is what coming back to it is here.
+        let isBack = UIApplication.shared.applicationState != .active && watchAskedAt.timeIntervalSinceNow < -600
+        watchAskedAt = .now
+        takeWidgetPick()
+        change(isFromOther: true) { state in
+            if isBack { state.returned(at: .now) }
+            if let picks = request.picks { state.received(picks, at: .now) }
+            state.tick(to: .now)
+        }
+        if let fix = request.fix, state.position(at: .now) == nil { located(at: fix, isFirst: isBack) }
+        let pocket = await makePocket()
+        if usualTrainsAt.timeIntervalSinceNow < -900 { findUsualTrains() }
+        return pocket
+    }
+
+    private func makePocket() async -> PocketSchedule? {
+        let state = state, usual = usualTrains, warning = missingBuses
+        return await Task.detached(priority: .userInitiated) {
+            do { return try state.pocketSchedule(with: usual, warning: warning, at: .now) } catch {
+                Debug.note("link", "can't pack the Watch's trains", error)
+                return nil
+            }
+        }.value
+    }
+
+    /// Sends them too, for when the iPhone is out of reach.
+    private func findUsualTrains() {
+        guard link.hasWatch else { return }
+        usualTrainsAt = .now
+        usualSearch?.cancel()
+        let state = state, expected = AppGroup.expectedTrips
+        usualSearch = Task {
+            let time = UIApplication.shared.beginBackgroundTask(withName: "usual trains for the Watch")
+            defer { UIApplication.shared.endBackgroundTask(time) }
+            let found = await Task.detached(priority: .utility) { state.usualTrains(expected, at: .now) }.value
+            guard !Task.isCancelled else { return }
+            usualTrains = found
+            if let pocket = await makePocket(), !Task.isCancelled { link.send(pocket) }
+        }
+    }
+
+    private func stations(for request: StationRequest) async -> [FoundStation] {
+        let schedule = schedule, request = StationRequest(words: request.words, near: request.position ?? position), known = linesByStation
+        let (lines, found) = await Task.detached(priority: .userInitiated) {
+            let lines = known ?? schedule.linesByStation()
+            return (lines, schedule.answer(request, lines: lines))
+        }.value
+        linesByStation = lines
+        return found
+    }
+
     func keepScheduleCurrent() async {
         guard !isCheckingSchedule else { return }
         isCheckingSchedule = true
@@ -439,7 +585,6 @@ final class Commute {
             guard let latest = try await store.newSchedule(replacing: schedule) else { return }
             Debug.note("feed", "schedule checked, to \(latest.days.upperBound)")
             replaceSchedule(with: latest)
-            link.send(schedule, etag: FeedStore.scheduleETag)
             shareScheduleWithWidget(isNew: true)
             planRoutine()
         } catch {
@@ -584,9 +729,7 @@ final class Commute {
 
     /// The app came back to the screen: you may have reached the other end since.
     func returned() {
-        #if os(watchOS)
-        if !schedule.covers(.now.addingTimeInterval(86_400)) { reloadSchedule() }
-        #else
+        #if os(iOS)
         takeWidgetPick()
         checkReminders()
         // Nothing has said since whether you've moved.
@@ -604,6 +747,8 @@ final class Commute {
     func located(at fix: Fix, isFirst: Bool) {
         #if os(iOS)
         planRoutine(from: fix, isFirst: isFirst)
+        #else
+        lastFix = fix
         #endif
         let old = state
         change { $0.located(at: fix, isFirst: isFirst, at: .now) }
@@ -643,10 +788,14 @@ final class Commute {
         let trips = state.expectedTrips(from: .now, at: fix, followsMoves: followsMoves)
         link.send(Expectations(state.routineJourneys, trips, at: .now))
         let destinations = state.destinations(from: fix?.coordinate)
-        guard trips != AppGroup.expectedTrips || destinations != AppGroup.destinations else { return shareScheduleWithWidget() }
+        guard trips != AppGroup.expectedTrips || destinations != AppGroup.destinations else {
+            if usualTrainsAt.timeIntervalSinceNow < -3_600 { findUsualTrains() }
+            return shareScheduleWithWidget()
+        }
         AppGroup.expectedTrips = trips
         AppGroup.destinations = destinations
         shareScheduleWithWidget()
+        findUsualTrains()
         // iOS doesn't count these against the widget's daily runs while the app is on screen.
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -758,12 +907,6 @@ final class Commute {
     private func received(_ picks: Picks) { change(isFromOther: true) { $0.received(picks, at: .now) } }
 
     #if os(watchOS)
-    /// None until the Watch knows where it is.
-    var nearestStations: [Station] {
-        guard let position else { return [] }
-        return Array(schedule.stations.sorted { $0.coordinate.metres(to: position) < $1.coordinate.metres(to: position) }.prefix(10))
-    }
-
     private func received(_ latest: Places) { change(isFromOther: true) { $0.received(latest, at: .now) } }
 
     private func received(_ latest: Expectations) {
