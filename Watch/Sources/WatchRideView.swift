@@ -77,7 +77,8 @@ struct WatchRideView: View {
             Text(words.warning ?? words.delay)
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
-                .lineLimit(2)
+                // A second line would push the title up under the back button.
+                .lineLimit(isFollowing ? 2 : 1)
             // The other warnings are about the Train, and stand in for this.
             if words.warning != nil, commute.presence(on: ride) == .elsewhere {
                 Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)

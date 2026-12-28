@@ -31,7 +31,7 @@ struct WatchBoardView: View {
     private var board: some View {
         ScrollViewReader { scroll in
             // For CI's screenshots, which can't turn the crown.
-            list.task { if UserDefaults.standard.bool(forKey: "rows"), let next = commute.upcoming.first { scroll.scrollTo(next.id, anchor: .top) } }
+            list.task(id: commute.upcoming.first?.id) { if UserDefaults.standard.bool(forKey: "rows"), let next = commute.upcoming.first { scroll.scrollTo(next.id, anchor: .top) } }
         }
     }
 
