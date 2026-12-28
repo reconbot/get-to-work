@@ -16,7 +16,7 @@ struct NextTrainsWidget: Widget {
             NextTrainsView(content: entry.content)
         }
         .configurationDisplayName("Next trains")
-        .description("How long until you have to leave for your next train, and the trains after it. While you follow a train, how long until you get there.")
+        .description("How long until you have to leave for your next train, and the trains after it. On a journey, how long until you get there.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
         // The line runs to the widget's edges.
         .contentMarginsDisabled()

@@ -246,7 +246,7 @@ struct WatchBoardView: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .accessibilityHint("Follows this train")
+        .accessibilityHint("Goes with this train")
         .padding(.bottom, 8)
     }
 }

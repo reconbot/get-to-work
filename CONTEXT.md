@@ -63,7 +63,7 @@ An Option as it's expected to run: the Schedule, corrected by the Realtime Feed.
 _Avoid_: Prediction, estimate
 
 **Follow**:
-To choose an Option as your Journey's Ride, which starts a Journey if you're not on one. It doesn't say you're on the Train: that's Aboard.
+To choose an Option as your Journey's Ride, which starts a Journey if you're not on one. It doesn't say you're on the Train: that's Aboard. On screen the button is "Go".
 _Avoid_: Board, take, start
 
 **Ride**:

@@ -103,7 +103,7 @@ struct JourneyView: View {
             // Outside the summary too, for a tap of its own.
             if isFollowing, let change = commute.recentSwitch { news(change) }
             if !isFollowing, commute.ride != nil {
-                Text("Following this one replaces the train you're following now.")
+                Text("This replaces the train you're taking now.")
                     .font(.helvetica(13))
                     .foregroundStyle(palette.faint)
                     .padding(.horizontal, 20)
@@ -116,14 +116,14 @@ struct JourneyView: View {
 
     private static let buttonFont = Font.helvetica(17, bold: true)
 
-    /// Follow and End take turns in one spot.
+    /// Go and End take turns in one spot.
     @ViewBuilder private var mainButton: some View {
         if isFollowing {
             EndJourneyButton(font: Self.buttonFont) { commute.endRide() }
         } else {
             Button { commute.follow(ride.option) } label: { JourneyButtonLabel(kind: .follow, font: Self.buttonFont) }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Follow this \(currentLeg.noun)")
+                .accessibilityLabel("Go with this \(currentLeg.noun)")
         }
     }
 
@@ -162,7 +162,7 @@ struct JourneyView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if isElsewhere { note("You're not on this \(currentLeg.noun), just following it.") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
+                if isElsewhere { note("You don't seem to be on this \(currentLeg.noun).") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
             .multilineTextAlignment(.leading)

@@ -51,7 +51,7 @@ struct SettingsView: View {
             } header: { SettingsHeading("Reminders to leave") }
 
             Section {
-                SettingsRow("Background location", "For reminders, and to follow your train with the screen off. Where you are stays on your iPhone.") {
+                SettingsRow("Background location", "For reminders, and to keep track of your train with the screen off. Where you are stays on your iPhone.") {
                     Toggle("Background location", isOn: $commute.usesBackgroundLocation)
                         .labelsHidden()
                         .onChange(of: commute.usesBackgroundLocation) { _, isOn in if isOn { _ = commute.allowReminders() } }
