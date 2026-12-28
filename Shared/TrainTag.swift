@@ -7,13 +7,15 @@ struct TrainTag: View {
     let leg: Option.Leg
     let font: Font
     var isCanceled = false
+    /// Without the words, where others say it.
+    var isPicture = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         let color = isCanceled ? palette.past : palette.line(leg.line)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: leg.symbol).imageScale(.small).accessibilityHidden(true)
-            Text(leg.kind)
+            if !isPicture { Text(leg.kind) }
         }
         .font(font)
         .lineLimit(1)

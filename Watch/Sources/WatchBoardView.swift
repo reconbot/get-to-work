@@ -8,7 +8,6 @@ struct WatchBoardView: View {
     /// The Train you're looking at without following it.
     @State private var viewing: Option?
     @State private var picking = UserDefaults.standard.bool(forKey: "search") ? Picking.destination : nil
-    @State private var isHeaderShown = true
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
 
@@ -30,6 +29,13 @@ struct WatchBoardView: View {
     }
 
     private var board: some View {
+        ScrollViewReader { scroll in
+            // For CI's screenshots, which can't turn the crown.
+            list.task { if UserDefaults.standard.bool(forKey: "rows"), let next = commute.upcoming.first { scroll.scrollTo(next.id, anchor: .top) } }
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach([commute.feedWarning, commute.scheduleWarning].compactMap(\.self), id: \.self) { warning in
@@ -51,11 +57,6 @@ struct WatchBoardView: View {
                 .padding(.vertical, 12)
             }
         }
-        // For CI's screenshots, which can't turn the crown.
-        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "end") ? .bottom : .top)
-        // Further down, nothing else says where these go.
-        .navigationTitle(isHeaderShown ? "" : destinationName)
-        .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
         .foregroundStyle(palette.text)
         .sheet(item: $picking) { which in NavigationStack { WatchSpotPicker(commute: commute, isStart: which == .start) } }
@@ -66,7 +67,7 @@ struct WatchBoardView: View {
         let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
-        header(start).onScrollVisibilityChange(threshold: 0.3) { isHeaderShown = $0 }
+        header(start)
         if let due = commute.due { LineRow(above: .line(start), below: .line(start)) { dueCard(due) } }
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
             LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
@@ -79,6 +80,7 @@ struct WatchBoardView: View {
         } else if commute.isSearching, commute.upcoming.isEmpty {
             LineRow(above: .line(color), below: .line(color)) { Text("Looking for trains").font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8) }
         }
+        let destination = commute.destination.map { commute.words(for: $0).name }
         ForEach(Array(commute.upcoming.prefix(12)).byDay) { day in
             // Today goes without saying.
             if day.start > commute.now {
@@ -88,8 +90,9 @@ struct WatchBoardView: View {
             }
             ForEach(day.outlooks) { outlook in
                 Button { viewing = outlook.option } label: {
-                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next), namesStart: commute.hasOtherStarts)
+                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next), destination: destination, namesStart: commute.hasOtherStarts)
                 }
+                .id(outlook.id)
                 .accessibilityHint("Shows the journey")
             }
         }

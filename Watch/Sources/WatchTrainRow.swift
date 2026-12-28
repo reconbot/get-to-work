@@ -8,6 +8,8 @@ struct WatchTrainRow: View {
     let outlook: Outlook
     let plan: Plan
     let role: Role
+    /// Beside the time you're there, because the top of the list scrolls away.
+    let destination: String?
     /// The list has Trains from several Stations.
     let namesStart: Bool
     @Environment(\.palette) private var palette
@@ -20,7 +22,7 @@ struct WatchTrainRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     column(plan.leaveBy == nil ? outlook.option.legs[0].kind : "Leave", leaves).besideStop()
-                    column(plan.finish?.name ?? "Arrive", plan.arrival.time)
+                    column(plan.finish?.name ?? destination ?? "Arrive", plan.arrival.time)
                 }
                 if outlook.isCanceled { Text("Canceled").font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry) }
                 if case .goNow(let minutes) = role {

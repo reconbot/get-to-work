@@ -56,11 +56,12 @@ struct WatchRideView: View {
     private var nextStep: some View {
         let words = commute.nextStep(ride)
         return VStack(alignment: .leading, spacing: 0) {
-            // Once you're off the last one, there's nothing to look out for.
-            if ride.progress(at: commute.now) != .arrived {
-                TrainTag(leg: train, font: .system(.footnote, weight: .bold)).padding(.bottom, 2)
+            HStack(spacing: 5) {
+                // Once you're off the last one, there's nothing to look out for. The words below name it, and a
+                // line of its own would push all this up under the back button.
+                if ride.progress(at: commute.now) != .arrived { TrainTag(leg: train, font: .system(.footnote, weight: .bold), isPicture: true) }
+                Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
             }
-            Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(words.big).font(.system(size: 70, weight: .bold)).monospacedDigit()
                 if !words.unit.isEmpty { Text(words.unit).font(.system(.title3, weight: .bold)) }
