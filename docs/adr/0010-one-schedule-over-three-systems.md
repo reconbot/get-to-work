@@ -25,9 +25,9 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 - They bring 9,653 Stations and 230,000 Trains, and end weeks before the railroads' Schedules do.
 - Their trip IDs are left out: they'd take more room than all the rest, and only a Realtime Feed needs them. A bus goes by its line and when it sets out.
 - Patterns that call at the same Stations in the same order share that order in the packed file, and times are steps from call to call. The whole file is 12 MB, or 2.9 MB compressed, where every call in full would make it 26 MB.
-- The Watch and the widget go without them, since they double the memory the Schedule takes. The widget still gets the lines at your own stops. A long search takes up to twice as long, 0.7 seconds on a Linux server.
+- The Watch and the widget go without them, since they double the memory the Schedule takes. The widget still gets the lines at your own stops. A long search between two Stations picked at random took 0.3 seconds on average on a Linux server, and up to 1. It tries each minute once, and only the Trains that could still take you.
 
-**Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
+**Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart, with none of the city's rivers between them, get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
 
 **A Station you pick stands for those you could change to from it**, on a Trip that needs the long search. Otherwise a Trip from Metro-North's Grand Central to the East Side rode to 125 St for the 4, which stops downstairs.
 

@@ -8,7 +8,7 @@ extension Schedule {
     /// More than three changes is never the way to work.
     private static let mostLegs = 4
     /// An extra change has to save this many seconds.
-    private static let worthAChange = 180
+    fileprivate static let worthAChange = 180
     /// A departure this long after the window may still make one inside it pointless.
     private static let beyond = 1_800
 
@@ -120,6 +120,9 @@ private struct ConnectionSearch {
         let calendar = Schedule.calendar, stations = schedule.stations.count
 
         var runs = [[Run]](repeating: [], count: schedule.patterns.count)
+        // Most of a day's buses are over before you set out, or leave long after the last wait and ride could end.
+        let soonest = Int(bounded: window.lowerBound.timeIntervalSince1970), latest = Int(bounded: window.upperBound.timeIntervalSince1970) + 12 * 3_600
+        let lengths = (0..<schedule.patterns.count).map { Int(schedule.patterns.arrival[schedule.patterns.calls(of: $0).upperBound - 1]) }
         // Trains after midnight belong to the day before.
         var noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: window.lowerBound.addingTimeInterval(-86_400))!
         while noon.addingTimeInterval(-43_200) <= window.upperBound {
@@ -127,7 +130,8 @@ private struct ConnectionSearch {
             let dayStart = Int(noon.timeIntervalSince1970) - 43_200
             if let running = schedule.services[Schedule.day(of: noon)] {
                 for train in 0..<schedule.trains.count where running.contains(schedule.trains.service[train]) {
-                    runs[Int(schedule.trains.pattern[train])].append(Run(start: dayStart + Int(schedule.trains.start[train]), train: train, dayStart: dayStart))
+                    let pattern = Int(schedule.trains.pattern[train]), start = dayStart + Int(schedule.trains.start[train])
+                    if start <= latest, start + lengths[pattern] >= soonest { runs[pattern].append(Run(start: start, train: train, dayStart: dayStart)) }
                 }
             }
             noon = calendar.date(byAdding: .day, value: 1, to: noon)!
@@ -185,15 +189,19 @@ private struct ConnectionSearch {
 
     /// Whether being at `station` by `time` can still beat what's known.
     private func isUseful(_ station: Int, at time: Int, round: Int) -> Bool {
-        least[station] < .max && time + least[station] < there[round].time
+        guard least[station] < .max else { return false }
+        let best = there[legs].time, arrival = time + least[station]
+        // With fewer changes it may get there later, but no later than `connections` would keep. One Train all the way always counts.
+        return arrival < there[round].time && (round == 1 || best == .max || arrival <= best + (legs - round) * Schedule.worthAChange)
     }
 
     mutating func run(leaving window: ClosedRange<Int>) -> [Found] {
+        // One for each minute with a departure in it: the buses outside Grand Central leave at almost every second.
         var departures: Set<Int> = []
         for origin in origins {
             for (pattern, call) in callsAt[origin.station] where schedule.patterns.flags[call] & Schedule.Flag.noBoarding == 0 {
                 let offset = Int(schedule.patterns.departure[call]) - origin.walk
-                for run in runs[pattern] where window.contains(run.start + offset) { departures.insert(run.start + offset) }
+                for run in runs[pattern] where window.contains(run.start + offset) { departures.insert(max(window.lowerBound, (run.start + offset) / 60 * 60)) }
             }
         }
         var found: [Found] = []
@@ -201,8 +209,8 @@ private struct ConnectionSearch {
             let before = there.map(\.time)
             search(from: departure)
             for round in 1...legs where there[round].time < before[round] && arrivals[round][there[round].station].round == round {
-                if let (legs, walk) = path(round), let first = legs.first, first.dayStart + first.ride.departure == departure + walk {
-                    found.append(Found(departure: departure, arrival: there[round].time, legs: legs))
+                if let (legs, walk) = path(round), let first = legs.first {
+                    found.append(Found(departure: first.dayStart + first.ride.departure - walk, arrival: there[round].time, legs: legs))
                 }
             }
         }

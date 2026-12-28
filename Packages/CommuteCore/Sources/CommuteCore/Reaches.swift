@@ -54,8 +54,8 @@ extension Schedule {
     /// The Stations you could walk to from `coordinate`, nearest first.
     func stations(around coordinate: Coordinate) -> [Reach] {
         let near = stations
-            .map { (system: $0.system, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
-            .filter { $0.reach.walk <= Walk.longest }
+            .map { (system: $0.system, place: $0.coordinate, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
+            .filter { $0.reach.walk <= Walk.longest && !Water.isBetween(coordinate, $0.place) }
             .sorted { ($0.reach.walk, $0.reach.station) < ($1.reach.walk, $1.reach.station) }
         // The nearest five bus stops are often five of one line, so a stop counts only for a line that no nearer one has.
         var lines: Set<UInt16> = []

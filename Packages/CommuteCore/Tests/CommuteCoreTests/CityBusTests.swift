@@ -47,6 +47,15 @@ import Testing
         #expect(late.map(\.departure) == [at("2026-12-23 17:15")])
     }
 
+    @Test func nobodyWalksAcrossARiver() {
+        let island = Coordinate(latitude: 40.7591, longitude: -73.9533), york = Coordinate(latitude: 40.7615, longitude: -73.9576)
+        let marbleHill = Coordinate(latitude: 40.8746, longitude: -73.9098), itsRailroad = Coordinate(latitude: 40.8743, longitude: -73.9109)
+        #expect(Water.isBetween(island, york) && Water.isBetween(york, island) && !Water.isBetween(marbleHill, itsRailroad))
+        func station(_ id: String, _ place: Coordinate) -> Station { Station(id: id, name: id, coordinate: place) }
+        #expect(Schedule.walk(between: station("subway:B06", island), and: station("city-bus:402330", york)) == nil)
+        #expect(Schedule.walk(between: station("subway:106", marbleHill), and: station("11", itsRailroad)) != nil)
+    }
+
     @Test func packingKeepsEveryCall() throws {
         for whole in [try Schedule(merging: [schedule, buses]), schedule, buses] {
             let read = try Schedule(packed: whole.packed())
