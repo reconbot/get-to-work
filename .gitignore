@@ -21,4 +21,4 @@ vendor/bundle/
 .bundle/
 build/
 # Packed at build time (scripts/schedule.sh)
-Shared/Resources/schedule.packed
+Shared/Resources/**/schedule.packed

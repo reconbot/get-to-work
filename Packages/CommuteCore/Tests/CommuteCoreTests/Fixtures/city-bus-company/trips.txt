@@ -1,0 +1,2 @@
+route_id,service_id,trip_id,trip_headsign,direction_id,block_id,shape_id
+QM21,BP_D6-Weekday,47343855-BP_D6-Weekday,"JAMAICA via LEXINGTON AV",0,9,QM210060

@@ -133,6 +133,8 @@ settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -pre
 shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
 shoot "$phone" net.rbrtr.gettowork bus-light -demo bus
 settle=9 shoot "$phone" net.rbrtr.gettowork bus-steps-light -demo bus -preview YES -steps YES
+shoot "$phone" net.rbrtr.gettowork city-bus-light -demo city-bus
+settle=9 shoot "$phone" net.rbrtr.gettowork city-bus-steps-light -demo city-bus -preview YES -steps YES
 settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
 # Station 46 is Beacon, and 116 is where `-demo change` goes.
 shoot "$phone" net.rbrtr.gettowork picked-light -demo board -pick 46

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Downloads the Schedules of the railroads, the subway and the Bee-Line, and packs them into Shared/Resources/schedule.packed,
-# which both apps bundle. Run it before `xcodegen generate`; each run picks up schedule changes.
+# Downloads the Schedules of the railroads, the subway and the buses, and packs them into Shared/Resources/schedule.packed,
+# which the iPhone app bundles. Small/schedule.packed leaves out the city's buses, for the Watch and the widget.
+# Run it before `xcodegen generate`; each run picks up schedule changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,11 +12,16 @@ systems=()
 mta=https://rrgtfsfeeds.s3.amazonaws.com
 # Westchester County's terms: https://planning.westchestercountyny.gov/transportation-planning/gfts-developers-transit-api/transit-api-service-terms-of-service
 bee_line=https://westchester-win.gmv.com:8443/repository/gtfs-public/GTFS_GMV_WCDOT.zip
-for source in "metro-north=$mta/gtfsmnr.zip" "lirr=$mta/gtfslirr.zip" "subway=$mta/gtfs_supplemented.zip" "bee-line=$bee_line"; do
-  system=${source%%=*}
-  curl -fsS --retry 3 -o "$work/$system.zip" "${source#*=}"
-  unzip -q "$work/$system.zip" -d "$work/$system"
-  systems+=("$system=$work/$system")
+sources=("metro-north=$mta/gtfsmnr.zip" "lirr=$mta/gtfslirr.zip" "subway=$mta/gtfs_supplemented.zip" "bee-line=$bee_line")
+# The city's buses are one System in six parts: the boroughs, and the MTA Bus Company.
+for part in bx b m q si busco; do sources+=("city-bus=$mta/gtfs_$part.zip"); done
+for source in "${sources[@]}"; do
+  part=$work/$(basename "$source" .zip)
+  curl -fsS --retry 3 -o "$part.zip" "${source#*=}"
+  unzip -q "$part.zip" -d "$part"
+  rm "$part.zip"
+  systems+=("${source%%=*}=$part")
 done
-mkdir -p Shared/Resources
-swift run -c release --package-path Packages/CommuteCore pack-schedule "$PWD/Shared/Resources/schedule.packed" "${systems[@]}"
+mkdir -p Shared/Resources/Small
+swift run -c release --package-path Packages/CommuteCore pack-schedule --small "$PWD/Shared/Resources/Small/schedule.packed" \
+  "$PWD/Shared/Resources/schedule.packed" "${systems[@]}"

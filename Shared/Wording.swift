@@ -34,7 +34,11 @@ extension Commute {
     var freshnessNotice: String? { schedule.covers(now) ? freshness.notice : freshnessLine }
 
     /// The Realtime Feed says nothing about most of a later day, so "Live" would mislead.
-    private var isPlannedOnly: Bool { plannedStart != nil && !(upcoming + departures.flatMap(\.ways).flatMap(\.outlooks)).contains(where: \.isLive) }
+    /// It says nothing at all about the city's buses.
+    private var isPlannedOnly: Bool {
+        let shown = upcoming + departures.flatMap(\.ways).flatMap(\.outlooks)
+        return plannedStart != nil && !shown.contains(where: \.isLive) || !shown.isEmpty && !shown.contains(where: \.option.hasRealtime)
+    }
 
     /// Set while you're online and the live data is old, which a dead spot doesn't explain.
     var feedWarning: String? {
@@ -61,7 +65,7 @@ extension Commute {
             guard system.isBus, let last = schedule.lastDay(of: system), last < day, schedule.days.contains(day) else { return nil }
             let near = [trip?.origin, trip?.destination].compactMap { $0.flatMap(schedule.station) }
             guard near.contains(where: { schedule.hasStop(of: system, near: $0.coordinate) }) else { return nil }
-            return "\(system.name) times end \(name(ofDay: last)), so its buses aren't listed."
+            return "\(system.name) times end \(name(ofDay: last)), so those buses aren't listed."
         }
         return ended.first
     }
@@ -77,7 +81,7 @@ extension Commute {
     var scheduleLine: String {
         let day = name(ofDay: schedule.days.upperBound)
         return schedule.covers(now)
-            ? "Train data from the MTA, bus data from Westchester County. Schedule runs to \(day). Forecast from the National Weather Service."
+            ? "Train and city bus data from the MTA, Bee-Line data from Westchester County. Schedule runs to \(day). Forecast from the National Weather Service."
             : "This schedule ended \(day). Install a newer build."
     }
 }
@@ -270,7 +274,7 @@ extension Commute {
 func lineName(_ line: String, system: System, change: Station?) -> String {
     let name = switch system {
     case .metroNorth: "\(line) line"
-    case .lirr, .beeLine: line
+    case .lirr, .beeLine, .cityBus: line
     case .subway: "\(line) train"
     }
     return name + (change.map { ", change at \($0.name)" } ?? "")

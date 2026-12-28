@@ -1,0 +1,3 @@
+stop_id,stop_name,stop_desc,stop_lat,stop_lon
+1001,"E 42 ST/MADISON AV","E 42 ST & MADISON AV",  40.752900, -73.978700
+2001,"JAMAICA AV/168 ST","JAMAICA AV & 168 ST",  40.705300, -73.790900

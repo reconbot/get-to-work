@@ -1,0 +1,3 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_color,route_text_color
+QM21,MTABC,QM21,Rochdale - Midtown,via Lexington Av,3,006CB7,FFFFFF
+M42,MTA NYCT,M42,Hells Kitchen - East Side,via 42nd St,3,00AEEF,FFFFFF

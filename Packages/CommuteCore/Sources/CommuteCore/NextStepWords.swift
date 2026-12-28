@@ -175,8 +175,9 @@ extension Outlook {
         return ([train] + statusWords(leg: index)).joined(separator: ", ")
     }
 
-    /// "4 min late" and "track 16", or "canceled".
+    /// "4 min late" and "track 16", or "canceled". A bus without live times says so, as the Train beside it may have them.
     public func statusWords(leg index: Int) -> [String] {
+        guard option.legs[index].system.hasRealtime else { return ["scheduled"] }
         if legs[index].isCanceled { return ["canceled"] }
         let late = minutesLate(leg: index)
         return [late == 0 ? nil : late > 0 ? "\(late) min late" : "\(-late) min early", trackWords(leg: index)].compactMap(\.self)

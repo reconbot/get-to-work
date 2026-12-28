@@ -30,7 +30,7 @@ public struct Feeds: Sendable, Equatable {
     /// Mirror: the MTA's own files unpack to 134 MB for the subway alone.
     public func schedule(unless etag: String?) -> URLRequest? {
         guard let host else { return nil }
-        var request = request(host.appendingPathComponent("packed/2/schedule"))
+        var request = request(host.appendingPathComponent("packed/3/schedule"))
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         return request
     }
@@ -86,6 +86,7 @@ public enum LiveFeed: String, Sendable, CaseIterable {
         case .metroNorth: [.metroNorth]
         case .lirr: [.lirr]
         case .beeLine: [.beeLine]
+        case .cityBus: []
         case .subway:
             switch leg.line {
             case "A", "C", "E": [.ace]

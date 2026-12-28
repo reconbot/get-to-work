@@ -2,9 +2,12 @@ import Foundation
 
 /// A railroad, the subway or a bus company, with its own Schedule and Realtime Feed.
 public enum System: String, Sendable, CaseIterable {
-    case metroNorth = "metro-north", lirr, subway, beeLine = "bee-line"
+    case metroNorth = "metro-north", lirr, subway, beeLine = "bee-line", cityBus = "city-bus"
 
-    public var isBus: Bool { self == .beeLine }
+    public var isBus: Bool { self == .beeLine || self == .cityBus }
+
+    /// The city's buses have a Realtime Feed, but the MTA wants a key for it: https://bustime.mta.info/wiki/Developers/Index
+    public var hasRealtime: Bool { self != .cityBus }
 
     /// Its Trains have times worth knowing days ahead, and one change is enough on it.
     public var isRailroad: Bool { self == .metroNorth || self == .lirr }
@@ -14,7 +17,7 @@ public enum System: String, Sendable, CaseIterable {
     func stationID(_ id: String) -> Station.ID { self == .metroNorth ? id : "\(rawValue):\(id)" }
 
     public init(of station: Station.ID) {
-        self = station.split(separator: ":").first.flatMap { System(rawValue: String($0)) } ?? .metroNorth
+        self = station.firstIndex(of: ":").flatMap { System(rawValue: String(station[..<$0])) } ?? .metroNorth
     }
 
     /// The GTFS columns its Schedule does without.
@@ -24,6 +27,7 @@ public enum System: String, Sendable, CaseIterable {
         case .lirr: ["parent_station", "route_short_name", "track", "note_id"]
         case .subway: ["track", "pickup_type", "drop_off_type", "note_id", "trip_short_name", "peak_offpeak", "from_trip_id", "to_trip_id"]
         case .beeLine: ["track", "note_id", "trip_short_name", "peak_offpeak"]
+        case .cityBus: ["parent_station", "track", "note_id", "trip_short_name", "peak_offpeak"]
         }
     }
 }
@@ -36,6 +40,7 @@ extension System {
         case .lirr: "LIRR"
         case .subway: "Subway"
         case .beeLine: "Bee-Line"
+        case .cityBus: "MTA bus"
         }
     }
 }

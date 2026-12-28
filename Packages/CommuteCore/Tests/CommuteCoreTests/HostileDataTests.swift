@@ -81,7 +81,7 @@ import Testing
         var packed = try PropertyListDecoder().decode(Schedule.Packed.self, from: schedule.packed())
         switch damage {
         case "number": packed.trainColumns[1].replaceSubrange(0..<2, with: [255, 255])
-        case "station": packed.callColumns[0].replaceSubrange(0..<2, with: [255, 255])
+        case "station": packed.stopColumns[0].replaceSubrange(0..<2, with: [255, 255])
         case "starts": packed.starts.removeLast(4)
         case "day": packed.services[0].append(0)
         default: packed.stations.append(packed.stations[0])

@@ -84,10 +84,15 @@ extension CommuteState {
 }
 
 extension Schedule {
-    /// A Station you picked is the only one. Around a Place, or where you are, it's every one in reach.
+    /// A Station you picked is the only one, with those you could change to from it. Around a Place, or where you are, it's every one in reach.
     func reach(of trip: Trip, places: Places, position: Coordinate? = nil, isStartPicked: Bool, isEndPicked: Bool) -> Reaches {
-        let start = reach(around: trip.origin, places: places, position: position, isPicked: isStartPicked)
-        let end = reach(around: trip.destination, places: places, position: nil, isPicked: isEndPicked)
+        var start = reach(around: trip.origin, places: places, position: position, isPicked: isStartPicked)
+        var end = reach(around: trip.destination, places: places, position: nil, isPicked: isEndPicked)
+        // Within a railroad, the Trip's own Trains are the answer.
+        if trip.needsConnections {
+            if start.reaches.count == 1 { start.reaches = reachOnFoot(from: trip.origin) }
+            if end.reaches.count == 1 { end.reaches = reachOnFoot(from: trip.destination) }
+        }
         // From somewhere that's also near where you're going, you'd walk.
         let ends = Set(end.reaches.map(\.station))
         let starts = start.reaches.filter { $0.station == trip.origin || !ends.contains($0.station) }

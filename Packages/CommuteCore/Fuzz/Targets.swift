@@ -18,9 +18,9 @@ enum Targets {
 
     private static let fixtures = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FUZZ_FIXTURES"]!)
     private static func read(_ folder: String, _ system: System) -> Schedule { try! Schedule(gtfs: fixtures.appendingPathComponent(folder), of: system) }
-    static let railroad = read("gtfs", .metroNorth), subway = read("subway", .subway), lirr = read("lirr", .lirr), beeLine = read("bee-line", .beeLine)
+    static let railroad = read("gtfs", .metroNorth), subway = read("subway", .subway), lirr = read("lirr", .lirr), beeLine = read("bee-line", .beeLine), cityBus = read("city-bus", .cityBus)
     static let whole: Schedule = {
-        var whole = try! Schedule(merging: [railroad, lirr, subway, beeLine])
+        var whole = try! Schedule(merging: [railroad, lirr, subway, beeLine, cityBus])
         whole.asOf = morning
         return whole
     }()
@@ -39,7 +39,7 @@ enum Targets {
         places.rename(.station("116"), to: "The shore")
         return places
     }()
-    private static let trips = [Trip(from: "74", to: "1"), Trip(from: "1", to: "116"), Trip(from: "74", to: "116"), Trip(from: "subway:418", to: "subway:631"), Trip(from: "subway:418", to: "74"), Trip(from: "bee-line:39", to: "bee-line:2")]
+    private static let trips = [Trip(from: "74", to: "1"), Trip(from: "1", to: "116"), Trip(from: "74", to: "116"), Trip(from: "subway:418", to: "subway:631"), Trip(from: "subway:418", to: "74"), Trip(from: "bee-line:39", to: "bee-line:2"), Trip(from: "city-bus:1001", to: "city-bus:1005")]
     private static let options = trips.flatMap { trip in [morning, evening].flatMap { whole.options(for: trip, leaving: $0.addingTimeInterval(-3_600)...$0.addingTimeInterval(7_200)).prefix(2) } }
 
     private static func state(_ schedule: Schedule, _ realtime: Realtime?, _ places: Places = places, _ ride: Ride? = nil, at now: Date) -> CommuteState {
@@ -160,8 +160,9 @@ enum Targets {
             packed.services[bytes.index(packed.services.count)].append(day)
         case 8, 9: column(&packed.trainColumns[bytes.index(packed.trainColumns.count)])
         case 10: column(&packed.starts)
-        case 11: column(&packed.firstCall)
-        case 12, 13: column(&packed.callColumns[bytes.index(packed.callColumns.count)])
+        case 11: if bytes.byte() % 2 == 0 { column(&packed.firstStop) } else { column(&packed.orders) }
+        case 12: column(&packed.stopColumns[bytes.index(packed.stopColumns.count)])
+        case 13: column(&packed.times)
         case 14: if bytes.byte() % 2 == 0 { column(&packed.heldConnections) } else { column(&packed.changes) }
         default: if bytes.byte() % 2 == 0 { packed.aliases[bytes.string()] = bytes.string() } else { packed.asOf = Date(timeIntervalSince1970: bytes.number()) }
         }
@@ -185,7 +186,7 @@ enum Targets {
     /// A line or a value changed in one of the Schedules' own files, which only `pack-schedule` reads.
     static func gtfs(_ bytes: [UInt8]) {
         var bytes = Bytes(bytes)
-        let system = bytes.pick([System.metroNorth, .lirr, .subway, .beeLine])
+        let system = bytes.pick([System.metroNorth, .lirr, .subway, .beeLine, .cityBus])
         let folder = fixtures.appendingPathComponent(system == .metroNorth ? "gtfs" : system.rawValue)
         var files = Dictionary(uniqueKeysWithValues: try! FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).map { ($0.lastPathComponent, try! String(contentsOf: $0, encoding: .utf8)) })
         for _ in 0...(bytes.byte() % 4) {

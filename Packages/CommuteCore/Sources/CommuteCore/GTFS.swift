@@ -1,24 +1,31 @@
 import Foundation
 
 extension Schedule {
-    public enum GTFSError: Error { case missingColumn(String), badTime(String), tooManyValues }
+    public enum GTFSError: Error { case missingColumn(String), badTime(String), badCoordinate(String), tooManyValues }
 
     /// Reads one System's unzipped Schedule: https://gtfs.org/documentation/schedule/reference/
-    public init(gtfs folder: URL, of system: System = .metroNorth) throws {
-        try self.init(system) { try Data(contentsOf: folder.appendingPathComponent($0)) }
+    public init(gtfs folder: URL, of system: System = .metroNorth) throws { try self.init(gtfs: [folder], of: system) }
+
+    /// The city's buses come in six parts, one for each borough and one for the MTA Bus Company.
+    public init(gtfs folders: [URL], of system: System) throws {
+        try self.init(system, parts: folders.map { folder in { try Data(contentsOf: folder.appendingPathComponent($0)) } })
     }
 
-    init(_ system: System, files: (String) throws -> Data) throws {
-        func table(_ name: String) throws -> Table { try Table(files(name + ".txt"), absent: system.absentColumns) }
+    init(_ system: System, files: @escaping (String) throws -> Data) throws { try self.init(system, parts: [files]) }
+
+    private init(_ system: System, parts: [(String) throws -> Data]) throws {
+        func table(_ name: String) throws -> Tables { try Tables(parts: parts.map { try Table($0(name + ".txt"), absent: system.absentColumns) }) }
 
         var stations: [Station] = []
         var stationIndex: [String: UInt16] = [:]
         var platforms: [(id: String, station: String)] = []
         try table("stops").forEach(["stop_id", "stop_name", "stop_lat", "stop_lon", "parent_station"]) { row in
             guard row[4].isEmpty else { return platforms.append((row[0], row[4])) }
+            // Boroughs share the stops where their buses meet.
+            guard stationIndex[row[0]] == nil else { return }
             stationIndex[row[0]] = try Self.index(stations.count)
-            stations.append(Station(id: system.stationID(row[0]), name: system.isBus ? Self.unshouted(row[1]) : row[1],
-                                    coordinate: Coordinate(latitude: Double(row[2]) ?? 0, longitude: Double(row[3]) ?? 0)))
+            stations.append(Station(id: system.stationID(row[0]), name: system.isBus ? Self.unshouted(row[1].replacingOccurrences(of: " / ", with: "/")) : row[1],
+                                    coordinate: Coordinate(latitude: try degrees(row[2]), longitude: try degrees(row[3]))))
         }
         for platform in platforms { stationIndex[platform.id] = stationIndex[platform.station] }
 
@@ -41,6 +48,7 @@ extension Schedule {
         var lines: [String] = []
         var lineIndex: [String: UInt16] = [:]
         try table("routes").forEach(["route_id", "route_short_name", "route_long_name"]) { row in
+            guard lineIndex[row[0]] == nil else { return }
             lineIndex[row[0]] = try Self.index(lines.count)
             // The subway's long names are shared: the 2 and the 3 are both "7 Avenue Express".
             let name = row[1].isEmpty ? row[2] : row[1]
@@ -119,8 +127,8 @@ extension Schedule {
             }
             trainIndex[row[0]] = trains.count
             trains.service.append(try services.index(of: row[1]))
-            trains.number.append(try numbers.index(of: system.isBus ? row[0] : row[2].isEmpty ? Self.liveID(ofTrip: row[0]) : row[2]))
-            trains.headsign.append(try headsigns.index(of: row[3]))
+            trains.number.append(try numbers.index(of: system == .cityBus ? "" : system.isBus ? row[0] : row[2].isEmpty ? Self.liveID(ofTrip: row[0]) : row[2]))
+            trains.headsign.append(try headsigns.index(of: system == .cityBus ? Self.cityHeadsign(row[3]) : row[3]))
             trains.line.append(line)
             trains.isPeak.append(row[5] == "1" ? 1 : 0)
             trains.path.append(pathOfTrip[row[0]] ?? 0)
@@ -184,6 +192,12 @@ extension Schedule {
         return found
     }
 
+    /// "SELECT BUS CO-OP CITY via PELHAM PKWY" as "Co-Op City via Pelham Pkwy". The line's name has the SBS already.
+    static func cityHeadsign(_ sign: String) -> String {
+        let place = sign.hasPrefix("SELECT BUS ") ? String(sign.dropFirst("SELECT BUS ".count)) : sign
+        return place.components(separatedBy: " via ").map(unshouted).joined(separator: " via ")
+    }
+
     /// "MARTINE AVE @ COURT ST" as "Martine Ave at Court St".
     static func unshouted(_ name: String) -> String {
         guard !name.contains(where: \.isLowercase) else { return name.replacingOccurrences(of: " @ ", with: " at ") }
@@ -232,6 +246,12 @@ private func seconds(_ time: String) throws -> UInt32 {
     return UInt32(parts[0]) * 3_600 + UInt32(parts[1]) * 60 + UInt32(parts[2])
 }
 
+private func degrees(_ value: String) throws -> Double {
+    // The city's buses have "  40.578350".
+    guard let degrees = Double(value.drop { $0 == " " }) else { throw Schedule.GTFSError.badCoordinate(value) }
+    return degrees
+}
+
 private struct Interned {
     private(set) var values: [String] = []
     private var indices: [String: UInt16] = [:]
@@ -242,6 +262,15 @@ private struct Interned {
         indices[value] = index
         values.append(value)
         return index
+    }
+}
+
+/// The same file from each part of a System, read as one.
+private struct Tables {
+    let parts: [Table]
+
+    func forEach(_ names: [String], _ visit: ([String]) throws -> Void) throws {
+        for part in parts { try part.forEach(names, visit) }
     }
 }
 

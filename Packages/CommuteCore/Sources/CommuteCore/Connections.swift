@@ -14,7 +14,15 @@ extension Schedule {
 
     func connections(for trip: Trip, leaving window: ClosedRange<Date>) -> [Option] {
         guard trip.origin != trip.destination else { return [] }
-        return connections(from: [Reach(station: trip.origin)], to: [Reach(station: trip.destination)], leaving: window)
+        let reaches = reach(of: trip, places: Places(), isStartPicked: true, isEndPicked: true)
+        return connections(from: reaches.starts, to: reaches.ends, leaving: window, along: trip)
+    }
+
+    /// `station` first, then those you could change to from it. The 4 and the bus outside are as good a way out of
+    /// Grand Central as Metro-North, and without them you'd be sent to 125 St and back.
+    func reachOnFoot(from station: Station.ID) -> [Reach] {
+        guard let index = index(of: station) else { return [Reach(station: station)] }
+        return [Reach(station: station)] + changes.filter { Int($0.from) == index && $0.to != $0.from }.map { Reach(station: stations[Int($0.to)].id, walk: TimeInterval($0.seconds)) }
     }
 
     /// A Station you could walk to or from, and how long that takes.
@@ -29,9 +37,11 @@ extension Schedule {
 
     /// Door to door over every pair of Stations at once: an Option is left out when another leaves the door no
     /// earlier and gets you there no later. `window` is for when you set out.
-    public func connections(from starts: [Reach], to ends: [Reach], leaving window: ClosedRange<Date>) -> [Option] {
+    public func connections(from starts: [Reach], to ends: [Reach], leaving window: ClosedRange<Date>, along trip: Trip? = nil) -> [Option] {
         func indexed(_ reaches: [Reach]) -> [(station: Int, walk: Int)] { reaches.compactMap { reach in index(of: reach.station).map { ($0, Int(bounded: reach.walk)) } } }
-        let from = indexed(starts), to = indexed(ends), isOneTrip = starts.count == 1 && ends.count == 1
+        let from = indexed(starts), to = indexed(ends)
+        let own = trip ?? (starts.count == 1 && ends.count == 1 ? Trip(from: starts[0].station, to: ends[0].station) : nil)
+        let ownEnds = own.flatMap { own in index(of: own.origin).flatMap { from in index(of: own.destination).map { (from, $0) } } }
         guard !from.isEmpty, !to.isEmpty else { return [] }
         var search = ConnectionSearch(self, from: from, to: to, legs: Self.mostLegs, around: window)
         let first = Int(bounded: window.lowerBound.timeIntervalSince1970.rounded(.up)), last = Int(bounded: window.upperBound.timeIntervalSince1970)
@@ -40,7 +50,8 @@ extension Schedule {
             let mine = found[index]
             guard mine.departure <= last else { return false }
             // A Train that goes all the way is always worth knowing about, when there's one pair of Stations to know about.
-            return isOneTrip && mine.legs.count == 1 || !found.indices.contains { other in
+            if mine.legs.count == 1, let ownEnds, Int(patterns.station[mine.legs[0].ride.board]) == ownEnds.0, Int(patterns.station[mine.legs[0].ride.alight]) == ownEnds.1 { return true }
+            return !found.indices.contains { other in
                 let its = found[other]
                 guard other != index, its.departure >= mine.departure else { return false }
                 let changesSaved = mine.legs.count - its.legs.count
