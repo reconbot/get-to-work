@@ -12,7 +12,8 @@ struct WatchRideView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var isFollowing: Bool { commute.ride?.option == ride.option }
-    private var line: String { ride.option.legs[currentLeg].line }
+    private var train: Option.Leg { ride.option.legs[currentLeg] }
+    private var line: String { train.line }
 
     private var currentLeg: Int {
         switch ride.progress(at: commute.now) {
@@ -55,7 +56,12 @@ struct WatchRideView: View {
     private var nextStep: some View {
         let words = commute.nextStep(ride)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
+            HStack(spacing: 5) {
+                // Once you're off the last one, there's nothing to look out for. The words below name it, and a
+                // line of its own would push all this up under the back button.
+                if ride.progress(at: commute.now) != .arrived { TrainTag(leg: train, font: .system(.footnote, weight: .bold), isPicture: true) }
+                Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(words.big).font(.system(size: 70, weight: .bold)).monospacedDigit()
                 if !words.unit.isEmpty { Text(words.unit).font(.system(.title3, weight: .bold)) }
@@ -71,7 +77,8 @@ struct WatchRideView: View {
             Text(words.warning ?? words.delay)
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
-                .lineLimit(2)
+                // A second line would push the title up under the back button.
+                .lineLimit(isFollowing ? 2 : 1)
             // The other warnings are about the Train, and stand in for this.
             if words.warning != nil, commute.presence(on: ride) == .elsewhere {
                 Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
@@ -79,7 +86,7 @@ struct WatchRideView: View {
             if !isFollowing {
                 Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Follow this train")
+                    .accessibilityLabel("Follow this \(train.noun)")
                     .padding(.top, 6)
             }
         }
@@ -104,7 +111,7 @@ struct WatchRideView: View {
                 Text(warning).font(.footnote).foregroundStyle(palette.warning).frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
             if case .riding = ride.progress(at: commute.now) {
-                LineRow(mark: StopMark(kind: .train, line: line), above: .line(palette.past), below: .line(palette.line(line))) {
+                LineRow(mark: StopMark(kind: .train(train)), above: .line(palette.past), below: .line(palette.line(line))) {
                     Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).padding(.vertical, 8)
                 }
             }

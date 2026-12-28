@@ -12,12 +12,14 @@ struct ThenNote: View {
         if let leg = next {
             let outlook = Outlook(ride.option, realtime: commute.realtime), train = ride.option.legs[leg]
             let minutes = outlook.legs[leg].departure.minutes(from: ride.expected(ride.option.legs[leg - 1].calls.last!, leg: leg - 1).arrival)
-            HStack(spacing: 10) {
-                Circle().fill(palette.line(train.line)).frame(width: 12, height: 12).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Then the \(outlook.trainWords(leg: leg, namesEnd: true))").font(.helvetica(15, bold: true))
-                    Text(["\(minutes) min to change.", after.map { "The next one is \($0.time)." }].compactMap(\.self).joined(separator: " ")).font(.helvetica(15))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Then")
+                    TrainTag(leg: train, font: .helvetica(14, bold: true))
+                    Text(outlook.trainWords(leg: leg, namesEnd: true))
                 }
+                .font(.helvetica(15, bold: true))
+                Text(["\(minutes) min to change.", after.map { "The next one is \($0.time)." }].compactMap(\.self).joined(separator: " ")).font(.helvetica(15))
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 14)

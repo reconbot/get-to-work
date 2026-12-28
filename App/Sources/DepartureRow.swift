@@ -21,20 +21,18 @@ struct DepartureRow: View {
                         .strikethrough(outlook.isCanceled)
                         .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
                         .layoutPriority(1)
-                    Text(leg.lineName == nil ? leg.headsign : "\(leg.line) to \(leg.headsign)").font(.helvetica(17))
+                    Text(leg.headsign).font(.helvetica(17))
                     Spacer(minLength: 0)
                     RowChevron(opens: true)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .besideStop()
-                if !details.isEmpty {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Circle().fill(palette.line(leg.line)).frame(width: 10, height: 10).accessibilityHidden(true)
-                        Text(details)
-                            .font(.helvetica(15, bold: isLate))
-                            .foregroundStyle(outlook.isCanceled ? palette.hurry : isLate ? palette.warning : palette.faint)
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    TrainTag(leg: leg, font: .helvetica(14, bold: true), isCanceled: outlook.isCanceled)
+                    Text(details)
+                        .font(.helvetica(15, bold: isLate))
+                        .foregroundStyle(outlook.isCanceled ? palette.hurry : isLate ? palette.warning : palette.faint)
                 }
             }
             .padding(.vertical, 10)

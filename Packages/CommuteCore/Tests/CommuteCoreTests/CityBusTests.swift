@@ -33,7 +33,10 @@ import Testing
     @Test func aBusAfterATrainSaysItsTimesAreScheduled() throws {
         let merged = try Schedule(merging: [schedule, buses]), option = try #require(options("city-bus:1001", "city-bus:1005", in: merged).first)
         #expect(option.legs.map(\.line) == ["M42 bus", "M15-SBS bus"] && !option.hasRealtime)
-        #expect(Outlook(option, realtime: nil).trainWords(leg: 1) == "M15-SBS bus 5:25 from 2 Av/E 42 St, scheduled")
+        #expect(Outlook(option, realtime: nil).trainWords(leg: 1) == "5:25 from 2 Av/E 42 St, scheduled")
+        #expect(option.legs.map(\.kind) == ["M42 bus", "M15-SBS bus"])
+        let waiting = NextStepWords(Ride(option), realtime: nil, places: Places(), presence: nil, at: option.departure.addingTimeInterval(-300))
+        #expect(waiting.title == "M42 bus leaves in" && waiting.times[0].name == "M42 bus leaves")
         #expect(LiveFeed.covering([option]) == [.metroNorth])
     }
 

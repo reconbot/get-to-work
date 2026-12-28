@@ -39,7 +39,7 @@ What the Watch has in place of the Schedule: the Trains the iPhone gives it for 
 _Avoid_: Cache, snapshot, slice
 
 **Train**:
-One scheduled run that serves a Trip, by rail or by bus. On screen one by bus is a "bus". GTFS calls this a "trip"; we don't.
+One scheduled run that serves a Trip, by rail or by bus. On screen one by bus is a "bus", and a tag in its line's color says which it is: "40 bus", "4 train" or "Train". GTFS calls this a "trip"; we don't.
 _Avoid_: Trip, service, departure
 
 **Call**:

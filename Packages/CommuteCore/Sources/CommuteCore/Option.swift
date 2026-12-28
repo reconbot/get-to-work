@@ -58,6 +58,15 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
             }
         }
 
+        /// What it is, for its tag: "Train", "4 train" or "40 bus". "Bus" is one that runs in place of a Train.
+        public var kind: String { lineName ?? (isBus ? "Bus" : "Train") }
+
+        /// "10:37 train", "4 train at 10:37" or "40 bus at 10:10".
+        func mention(at time: String) -> String { lineName.map { "\($0) at \(time)" } ?? "\(time) \(noun)" }
+
+        /// "train" or "bus", in a sentence.
+        public var noun: String { isBus ? "bus" : "train" }
+
         /// "Train 823 to Wassaic", "4 train to Woodlawn" or "6 bus to Yonkers".
         public var name: String { "\(lineName ?? (isBus ? "Bus" : "Train \(train)")) to \(headsign)" }
 

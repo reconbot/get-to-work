@@ -196,6 +196,8 @@ echo "Watch booted at ${SECONDS}s"
 xcrun simctl install "$watch" "$app"/Watch/*.app
 echo "Watch ready at ${SECONDS}s"
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-rows -demo board -rows YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-bus-rows -demo bus -rows YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-out-of-reach -demo board -later 3
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-due -demo board -due YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-asking -demo board -asking YES

@@ -46,9 +46,10 @@ public struct NextStepWords: Sendable, Hashable {
         } else {
             Time(name: last, date: plan.trainArrival, detail: plan.trainArrival.countdown(from: now))
         }
-        let trouble = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "You may miss your change" : nil
+        let missing = (outlook.legs.firstIndex(where: \.isCanceled)).map { legs[$0].noun } ?? "train"
+        let trouble = outlook.isCanceled ? "This \(missing) is canceled" : ride.mayMissChange ? "You may miss your change" : nil
         isTrainInTrouble = trouble != nil
-        delay = outlook.isCanceled ? "This train is canceled" : ride.mayMissChange ? "Running late: you may miss your change" : ride.delayWords(at: now)
+        delay = outlook.isCanceled ? "This \(missing) is canceled" : ride.mayMissChange ? "Running late: you may miss your change" : ride.delayWords(at: now)
         var warning = trouble
         let waitingFor: Int? = switch step.kind {
         case .leave: 0
@@ -68,7 +69,7 @@ public struct NextStepWords: Sendable, Hashable {
         case .leave(let start):
             // The count is to the Last call, and the words say when to leave with your Minutes to spare.
             let leaveBy = plan.leaveBy ?? step.date, isTime = leaveBy.minute <= now.minute
-            let rest = "for the \(outlook.departure.time), \(end ?? "\(last) \(plan.trainArrival.time)")"
+            let rest = "for the \(legs[0].mention(at: outlook.departure.time)), \(end ?? "\(last) \(plan.trainArrival.time)")"
             if minutes < 1 {
                 title = "\(start.leaving) now"
                 detail = "Last call \(rest)"
@@ -84,17 +85,18 @@ public struct NextStepWords: Sendable, Hashable {
             sentence = "\(start.leaving) \(isTime ? "now" : "at \(leaveBy.clock)"), by \(step.date.clock) at the latest"
         case .board(let leg):
             let origin = legs[leg].origin.name, track = outlook.trackWords(leg: leg)
-            title = lead(leg > 0 ? "Next train" : legs[leg].isBus ? "Bus leaves" : "Train leaves")
+            let leaves = legs[leg].leaves(isNext: leg > 0)
+            title = lead(leaves)
             detail = (["The \(step.date.time) from \(origin)", track].compactMap(\.self)).joined(separator: ", ")
-            times = [Time(name: leg > 0 ? "Next train leaves" : legs[leg].isBus ? "Bus leaves" : "Train leaves", date: step.date, detail: countdown), endTime]
+            times = [Time(name: leaves, date: step.date, detail: countdown), endTime]
             if leg > 0 {
                 let next = legs[leg].name(at: legs[leg].departure.clock)
                 sentence = legs[leg].walk == nil ? "Change at \(origin) to the \(next)" : "Walk to \(origin) for the \(next)"
             } else {
-                var leaves = "Leaves \(origin) \(countdown)"
-                if case .posted(let name) = outlook.legs[0].track { leaves += ", track \(name)" }
+                var words = "Leaves \(origin) \(countdown)"
+                if case .posted(let name) = outlook.legs[0].track { words += ", track \(name)" }
                 // Past the Leave-by time, if you've a Walk at all.
-                sentence = plan.start != nil && now < plan.departure ? "Walk to \(origin). \(leaves)" : leaves
+                sentence = plan.start != nil && now < plan.departure ? "Walk to \(origin). \(words)" : words
             }
         case .getOff(let leg, let isNext):
             let station = legs[leg].destination.name, isLast = leg == legs.count - 1
@@ -105,10 +107,10 @@ public struct NextStepWords: Sendable, Hashable {
             if isElsewhere {
                 title = lead("Gets to \(station)")
                 detail = "Arrives \(step.date.time)"
-                warning = warning ?? "You're not on this train"
+                warning = warning ?? "You're not on this \(legs[leg].noun)"
                 // Someone else's Train doesn't end with your Walk.
                 times = isNext ? [first] : [first, Time(name: "Next station", date: next?.time ?? step.date, detail: nextName)]
-                sentence = "You're not on this train. Its next stop is \(nextName)"
+                sentence = "You're not on this \(legs[leg].noun). Its next stop is \(nextName)"
             } else {
                 title = isNext ? (isLast ? "Get off next" : "Change next") : "To \(station)"
                 detail = (["\(isNext ? station : "Arrives") \(step.date.time)", isLast ? end : nil].compactMap(\.self)).joined(separator: ", ")
@@ -146,6 +148,11 @@ extension String {
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }
 
+extension Option.Leg {
+    /// "Train leaves", "40 bus leaves", or "Next train leaves" after a change.
+    func leaves(isNext: Bool) -> String { "\(lineName ?? (isNext ? "Next \(noun)" : kind)) leaves" }
+}
+
 private extension Ride {
     func delayWords(at now: Date) -> String {
         guard let delay = delay(at: now) else { return "Scheduled time" }
@@ -160,19 +167,12 @@ private extension Ride {
 }
 
 extension Outlook {
-    /// One Train of it in a list: "5 train 5:20 from Fulton St" or "5:35 to Wassaic, 4 min late, track 16".
+    /// One Train of it in a list, beside a tag with its `kind`: "5:20 from Fulton St" or "5:35 to Wassaic, 4 min late, track 16".
     /// It says where from after a change, or when `namesStart`, and otherwise where the Train is going if `namesEnd`.
     public func trainWords(leg index: Int, namesStart: Bool = false, namesEnd: Bool = false) -> String {
         let leg = option.legs[index], time = legs[index].departure.time
-        let place = index > 0 || namesStart ? " from \(leg.origin.name)" : namesEnd ? " to \(leg.headsign)" : nil
-        let train = if let line = leg.lineName {
-            "\(line) \(time)\(place ?? "")"
-        } else if leg.isBus {
-            "\(time) bus\(place ?? "")"
-        } else {
-            "\(time)\(place ?? " train")"
-        }
-        return ([train] + statusWords(leg: index)).joined(separator: ", ")
+        let place = index > 0 || namesStart ? " from \(leg.origin.name)" : namesEnd ? " to \(leg.headsign)" : ""
+        return (["\(time)\(place)"] + statusWords(leg: index)).joined(separator: ", ")
     }
 
     /// "4 min late" and "track 16", or "canceled". A bus without live times says so, as the Train beside it may have them.

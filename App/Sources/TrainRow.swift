@@ -28,9 +28,9 @@ struct TrainRow: View {
             case .leaving: ("Leave", plan.leaveBy?.time ?? "Now")
             case .goingNow: ("Leave", "Now")
             // Too late to walk it.
-            case .train: ("Train", outlook.departure.time)
+            case .train: (option.legs[0].kind, outlook.departure.time)
             }
-        default: (plan.leaveBy == nil ? "Train" : "Leave", (plan.leaveBy ?? outlook.departure).time)
+        default: (plan.leaveBy == nil ? option.legs[0].kind : "Leave", (plan.leaveBy ?? outlook.departure).time)
         }
     }
 
@@ -42,13 +42,13 @@ struct TrainRow: View {
 
     var body: some View {
         let track = LineTrack.line(isPast ? palette.past : palette.line(line))
-        LineRow(mark: StopMark(kind: mark, line: line), above: track, below: track) {
+        LineRow(mark: StopMark(kind: mark), above: track, below: track) {
             words
         }
     }
 
     private var mark: StopMark.Kind {
-        if isRiding { return .train }
+        if isRiding { return .train(option.legs[option.mainLeg]) }
         if outlook.isCanceled { return .canceled }
         return switch role {
         case .past: .past
@@ -96,7 +96,7 @@ struct TrainRow: View {
 
     private var outcome: String {
         if outlook.isCanceled { return "Canceled" }
-        if isRiding { return "Your train" }
+        if isRiding { return "Your \(option.legs[0].noun)" }
         guard outlook.hasLeft(at: now) else { return "Leaves \(outlook.departure.countdown(from: now))" }
         let minutes = -outlook.departure.minutes(from: now)
         return minutes > 0 ? "Left \(minutes) min ago" : "Left"
@@ -157,7 +157,7 @@ struct TrainRow: View {
         } else if let count {
             large(count)
         }
-        if isRiding { Text("Your train").font(.helvetica(15, bold: true)) }
+        if isRiding { Text("Your \(option.legs[option.mainLeg].noun)").font(.helvetica(15, bold: true)) }
         ForEach(option.legs.indices, id: \.self) { train($0) }
         if !outlook.isCanceled {
             if option.legs[0].mayLeaveEarly { alert("May leave 5 min early") }
@@ -172,7 +172,7 @@ struct TrainRow: View {
         // A subway Station or a bus stop is worth naming before the first Train too: there may be several near you.
         let namesStart = namesStart || isLarge && leg.lineName != nil
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle().fill(palette.line(leg.line)).frame(width: 10, height: 10).accessibilityHidden(true)
+            TrainTag(leg: leg, font: .helvetica(isLarge ? 15 : 14, bold: true), isCanceled: outlook.isCanceled)
             Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))
                 .font(.helvetica(isLarge ? 16 : 15, bold: isLate))
                 .foregroundStyle(isLate ? palette.warning : isLarge ? palette.text : palette.faint)

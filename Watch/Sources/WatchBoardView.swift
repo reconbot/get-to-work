@@ -29,6 +29,13 @@ struct WatchBoardView: View {
     }
 
     private var board: some View {
+        ScrollViewReader { scroll in
+            // For CI's screenshots, which can't turn the crown.
+            list.task(id: commute.upcoming.first?.id) { if UserDefaults.standard.bool(forKey: "rows"), let next = commute.upcoming.first { scroll.scrollTo(next.id, anchor: .top) } }
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach([commute.feedWarning, commute.scheduleWarning].compactMap(\.self), id: \.self) { warning in
@@ -73,6 +80,7 @@ struct WatchBoardView: View {
         } else if commute.isSearching, commute.upcoming.isEmpty {
             LineRow(above: .line(color), below: .line(color)) { Text("Looking for trains").font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8) }
         }
+        let destination = commute.destination.map { commute.words(for: $0).name }
         ForEach(Array(commute.upcoming.prefix(12)).byDay) { day in
             // Today goes without saying.
             if day.start > commute.now {
@@ -82,8 +90,9 @@ struct WatchBoardView: View {
             }
             ForEach(day.outlooks) { outlook in
                 Button { viewing = outlook.option } label: {
-                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next), namesStart: commute.hasOtherStarts)
+                    WatchTrainRow(outlook: outlook, plan: commute.plan(outlook), role: role(of: outlook, in: next), destination: destination, namesStart: commute.hasOtherStarts)
                 }
+                .id(outlook.id)
                 .accessibilityHint("Shows the journey")
             }
         }

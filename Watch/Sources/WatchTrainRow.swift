@@ -8,6 +8,8 @@ struct WatchTrainRow: View {
     let outlook: Outlook
     let plan: Plan
     let role: Role
+    /// Beside the time you're there, because the top of the list scrolls away.
+    let destination: String?
     /// The list has Trains from several Stations.
     let namesStart: Bool
     @Environment(\.palette) private var palette
@@ -19,22 +21,10 @@ struct WatchTrainRow: View {
         LineRow(mark: StopMark(kind: mark), above: track, below: track) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(leaves).accessibilityLabel("\(plan.leaveBy == nil ? "Train" : "Leave") \(leaves)")
-                        Image(systemName: "arrow.right").font(.system(.footnote, weight: .bold)).foregroundStyle(palette.faint).accessibilityHidden(true)
-                        Text(plan.arrival.time).accessibilityLabel("\(plan.finish?.name ?? "Arrives") \(plan.arrival.time)")
-                    }
-                    .font(.system(isNext ? .title2 : .headline, weight: .bold))
-                    .strikethrough(outlook.isCanceled)
-                    .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
-                    .besideStop()
-                    Spacer(minLength: 0)
-                    if outlook.isCanceled {
-                        Text("Canceled").font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry)
-                    }
+                    column(plan.leaveBy == nil ? outlook.option.legs[0].kind : "Leave", leaves).besideStop()
+                    column(plan.finish?.name ?? destination ?? "Arrive", plan.arrival.time)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                if outlook.isCanceled { Text("Canceled").font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry) }
                 if case .goNow(let minutes) = role {
                     Text(NextTrains.left(minutes)).font(.system(.footnote, weight: .bold)).foregroundStyle(palette.hurry)
                 }
@@ -43,6 +33,21 @@ struct WatchTrainRow: View {
             }
             .padding(.vertical, isNext ? 4 : 7)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A time under its name: two bare times don't say what you'd be choosing.
+    private func column(_ name: String, _ time: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name).font(.system(.caption2, weight: .bold)).foregroundStyle(palette.faint)
+            Text(time)
+                .font(.system(isNext ? .title2 : .headline, weight: .bold))
+                .strikethrough(outlook.isCanceled)
+                .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -62,11 +67,14 @@ struct WatchTrainRow: View {
 
     private func train(_ index: Int) -> some View {
         let isLate = !outlook.isCanceled && outlook.minutesLate(leg: index) > 0
-        return HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Circle().fill(palette.line(outlook.option.legs[index].line)).frame(width: 7, height: 7).accessibilityHidden(true)
-            Text(outlook.trainWords(leg: index, namesStart: namesStart))
-                .font(.system(.footnote, weight: isLate ? .bold : .regular))
-                .foregroundStyle(isLate ? palette.warning : isNext ? palette.text : palette.faint)
+        let tag = TrainTag(leg: outlook.option.legs[index], font: .system(.footnote, weight: .bold), isCanceled: outlook.isCanceled)
+        let words = Text(outlook.trainWords(leg: index, namesStart: namesStart))
+            .font(.system(.footnote, weight: isLate ? .bold : .regular))
+            .foregroundStyle(isLate ? palette.warning : isNext ? palette.text : palette.faint)
+        // Beside the tag, a stop's name would wrap at every word.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) { tag; words.lineLimit(1) }
+            VStack(alignment: .leading, spacing: 2) { tag; words }
         }
     }
 

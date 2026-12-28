@@ -331,7 +331,7 @@ private let line: Schedule = {
         let live = morning("06:00").liveJourneys(at: at("2026-12-23 06:00"))
         #expect(live.map(\.start) == [at("2026-12-23 06:32"), at("2026-12-24 06:32")] && live.allSatisfy { $0.journey?.id == $0.id })
         let card = live[0].card
-        #expect(card.step.name == "Must leave home" && card.step.date == at("2026-12-23 07:20") && card.step.detail == "Leave at 7:17 for the 7:30")
+        #expect(card.step.name == "Must leave home" && card.step.date == at("2026-12-23 07:20") && card.step.detail == "Leave at 7:17 for the 7:30 train")
         #expect(card.next?.name == "Train leaves" && card.next?.date == at("2026-12-23 07:30") && card.changesAt == at("2026-12-23 07:21"))
         #expect(card.stops.map { "\($0.name) \($0.date.time)" } == ["Leave 7:17", "Train 7:30", "Work 8:20"])
         // Attributes and all, iOS allows 4 KB.

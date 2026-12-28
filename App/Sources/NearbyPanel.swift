@@ -25,7 +25,7 @@ struct NearbyPanel: View {
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             DelayLabel(words: words, size: 14)
-            RideStrip(stops: ride.stops(at: commute.now), lines: ride.option.legs.map(\.line))
+            RideStrip(stops: ride.stops(at: commute.now), legs: ride.option.legs)
                 .frame(height: 56)
                 .padding(.horizontal, -16)
                 .accessibilityHidden(true)
@@ -43,8 +43,7 @@ struct NearbyPanel: View {
 /// A Ride running left to right: the last stops passed, the Train, and all those to come.
 private struct RideStrip: View {
     let stops: [RideStop]
-    /// By leg.
-    let lines: [String]
+    let legs: [Option.Leg]
     @Environment(\.palette) private var palette
 
     private static let train: CGFloat = 80, first: CGFloat = 118
@@ -59,13 +58,13 @@ private struct RideStrip: View {
                 stretch(from: -10, to: Self.train, y: y).stroke(palette.past, lineWidth: 14)
                 ForEach(Array(ahead.enumerated()), id: \.element.id) { index, stop in
                     stretch(from: index == 0 ? Self.train : place(index - 1), to: place(index), y: y)
-                        .stroke(palette.line(lines[stop.leg]), lineWidth: 14)
+                        .stroke(palette.line(legs[stop.leg].line), lineWidth: 14)
                 }
                 Path { path in
                     path.move(to: CGPoint(x: end, y: y))
                     path.addLine(to: CGPoint(x: end + 60, y: y - 60))
                 }
-                .stroke(palette.line(lines[lines.count - 1]), lineWidth: 14)
+                .stroke(palette.line(legs[legs.count - 1].line), lineWidth: 14)
                 ForEach(0..<min(2, stops.count - ahead.count), id: \.self) { index in
                     StopMark(kind: .past).position(x: 42 - CGFloat(index) * 30, y: y)
                 }
@@ -74,7 +73,7 @@ private struct RideStrip: View {
                         .scaleEffect(stop.kind == .pass && gap < 14 ? 0.6 : 1)
                         .position(x: place(index), y: y)
                 }
-                StopMark(kind: .train, line: lines[ahead.first?.leg ?? lines.count - 1]).position(x: Self.train, y: y)
+                StopMark(kind: .train(legs[ahead.first?.leg ?? legs.count - 1])).position(x: Self.train, y: y)
             }
         }
         .clipped()

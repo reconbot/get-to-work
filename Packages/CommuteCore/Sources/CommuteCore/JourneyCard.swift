@@ -43,10 +43,9 @@ public struct JourneyCard: Sendable, Hashable, Codable {
             switch step.kind {
             case .leave(let start):
                 return Step(name: "Must \(start.leaving.lowercasedFirst)", date: step.date,
-                            detail: "Leave at \((plan.leaveBy ?? step.date).time) for the \(plan.departure.time)", symbol: .walk)
+                            detail: "Leave at \((plan.leaveBy ?? step.date).time) for the \(legs[0].mention(at: plan.departure.time))", symbol: .walk)
             case .board(let leg):
-                let train = legs[leg].isBus ? "Bus leaves" : leg > 0 ? "Next train leaves" : "Train leaves"
-                return Step(name: train, date: step.date, detail: detail(), symbol: legs[leg].isBus ? .bus : .train)
+                return Step(name: legs[leg].leaves(isNext: leg > 0), date: step.date, detail: detail(), symbol: legs[leg].isBus ? .bus : .train)
             case .getOff(let leg, let isNext):
                 let name = !isNext || presence == .elsewhere ? "To \(legs[leg].destination.name)" : leg == legs.count - 1 ? "Get off next" : "Change next"
                 return Step(name: name, date: step.date, detail: detail(), symbol: legs[leg].isBus ? .bus : .train)

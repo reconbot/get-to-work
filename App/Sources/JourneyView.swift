@@ -123,7 +123,7 @@ struct JourneyView: View {
         } else {
             Button { commute.follow(ride.option) } label: { JourneyButtonLabel(kind: .follow, font: Self.buttonFont) }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Follow this train")
+                .accessibilityLabel("Follow this \(currentLeg.noun)")
         }
     }
 
@@ -133,7 +133,7 @@ struct JourneyView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity)
                 HStack(spacing: 10) {
-                    StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
+                    StopMark(kind: .train(currentLeg)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(currentLeg.lineName == nil ? currentLeg.name(at: currentLeg.departure.time) : currentLeg.name).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
                         // Before you set out, the Train to be in time for may not be the first.
@@ -162,7 +162,7 @@ struct JourneyView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if isElsewhere { note("You're not on this train, just following it.") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
+                if isElsewhere { note("You're not on this \(currentLeg.noun), just following it.") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
             .multilineTextAlignment(.leading)
@@ -237,7 +237,7 @@ struct JourneyView: View {
                                 if let lastCall = plan.lastCall, lastCall != leaveBy { entry("Last call", lastCall) }
                             }
                         }
-                        walk("\(start.place.walk.line) to \(ride.option.legs[0].origin.name)\(plan.mayLeaveEarly ? ", and the train may leave 5 min early" : "")", .walkToTrain)
+                        walk("\(start.place.walk.line) to \(ride.option.legs[0].origin.name)\(plan.mayLeaveEarly ? ", and the \(ride.option.legs[0].noun) may leave 5 min early" : "")", .walkToTrain)
                     }
                     if foldsPassed {
                         foldRow(Self.passedID, closed: "\(passed.count) stations passed", open: "Hide passed stations", above: .none, color: palette.past, isPast: true)
@@ -357,10 +357,10 @@ struct JourneyView: View {
     /// The Train's place between the last Station passed and the next.
     @ViewBuilder private var trainRow: some View {
         if case .riding(let leg, _, let stopsLeft) = ride.progress(at: commute.now) {
-            let line = ride.option.legs[leg].line
+            let train = ride.option.legs[leg]
             let isAboard = commute.presence(on: ride) == .aboard
-            LineRow(mark: StopMark(kind: .train, line: line), above: .line(palette.past), below: .line(palette.line(line))) {
-                Text(!isAboard ? "The train is here" : stopsLeft == 1 ? "You're here, get off next" : "You're here").font(.helvetica(16, bold: true)).padding(.vertical, 10)
+            LineRow(mark: StopMark(kind: .train(train)), above: .line(palette.past), below: .line(palette.line(train.line))) {
+                Text(!isAboard ? "The \(train.noun) is here" : stopsLeft == 1 ? "You're here, get off next" : "You're here").font(.helvetica(16, bold: true)).padding(.vertical, 10)
             }
         }
     }
