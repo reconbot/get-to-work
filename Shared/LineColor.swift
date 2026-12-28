@@ -16,8 +16,8 @@ extension Color {
 
     private static func hex(line name: String) -> Int {
         switch name {
-        // Every one of the Bee-Line's.
-        case _ where name.hasSuffix(" bus"): 0x0080C0
+        // The Bee-Line numbers its lines, and the city's start with a letter: "6 bus" and "M15 bus".
+        case _ where name.hasSuffix(" bus"): name.first?.isNumber == true ? 0x0080C0 : 0x00AEEF
         case "Harlem": 0x0039A6
         case "Hudson": 0x009B3A
         case "1", "2", "3": 0xD82233

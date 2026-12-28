@@ -172,9 +172,10 @@ public struct NextTrainsTimeline: Sendable {
                 Choice(destination: offer, next: !timed.contains(offer) ? nil : NextTrains(offer.trip.flatMap { (isLive ? live : planned)[$0] } ?? [],
                                                            places: places.picking([offer.destination].compactMap(\.self)), at: date).next)
             }
+            let options = trip.flatMap { live[$0] } ?? [], isAnswerLive = isLive && (options.isEmpty || options.contains(where: \.option.hasRealtime))
             return Moment(date: date, trip: trip,
                           trains: NextTrains(trip.flatMap { (isLive ? live : planned)[$0] } ?? [], places: places, at: date),
-                          freshness: Freshness(asOf: isLive ? realtime?.asOf : nil, now: date), isByTheMinute: date < detailed, choices: choices)
+                          freshness: Freshness(asOf: isAnswerLive ? realtime?.asOf : nil, now: date), isByTheMinute: date < detailed, choices: choices)
         }
 
         // Past that, only when the answer changes.

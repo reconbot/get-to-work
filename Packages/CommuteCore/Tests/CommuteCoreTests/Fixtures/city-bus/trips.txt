@@ -1,0 +1,6 @@
+route_id,service_id,trip_id,trip_headsign,direction_id,block_id,shape_id
+M42,MQ_D6-Weekday,MQ_D6-Weekday-103000_M42_1,EAST SIDE UN via 42 ST,0,1,M420001
+M42,MQ_D6-Weekday,MQ_D6-Weekday-103500_M42_1,EAST SIDE UN via 42 ST,0,1,M420001
+M42,MQ_D6-Weekday,MQ_D6-Weekday-103000_M42_2,WEST SIDE PIER 83 via 42 ST,1,2,M420002
+M15+,MQ_D6-Weekday,MQ_D6-Weekday-104200_SBS15_1,SELECT BUS SOUTH FERRY via 2 AV,1,3,SBS150001
+M15+,MQ_D6-Weekday,MQ_D6-Weekday-105200_SBS15_1,SELECT BUS SOUTH FERRY via 2 AV,1,3,SBS150001

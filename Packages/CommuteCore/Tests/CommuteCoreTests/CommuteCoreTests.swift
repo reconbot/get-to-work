@@ -18,7 +18,7 @@ import Testing
         #expect(feeds.realtime(.metroNorth).url?.absoluteString == "https://d1.cloudfront.net/realtime/mnr.pb")
         #expect(feeds.realtime(.numbers).url?.absoluteString == "https://d1.cloudfront.net/realtime/subway-numbers.pb")
         #expect(feeds.realtime(.beeLine).url?.absoluteString == "https://d1.cloudfront.net/realtime/bee-line.pb")
-        #expect(feeds.schedule(unless: nil)?.url?.absoluteString == "https://d1.cloudfront.net/packed/2/schedule")
+        #expect(feeds.schedule(unless: nil)?.url?.absoluteString == "https://d1.cloudfront.net/packed/3/schedule")
         #expect(feeds.realtime(.lirr).value(forHTTPHeaderField: "x-client-key") == "k")
         #expect(feeds.source == "Mirror" && Feeds.mta.source == "MTA")
         #expect(Feeds.mirror(host: "", clientKey: "k") == nil)

@@ -54,8 +54,8 @@ extension Schedule {
     /// The Stations you could walk to from `coordinate`, nearest first.
     func stations(around coordinate: Coordinate) -> [Reach] {
         let near = stations
-            .map { (system: $0.system, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
-            .filter { $0.reach.walk <= Walk.longest }
+            .map { (system: $0.system, place: $0.coordinate, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
+            .filter { $0.reach.walk <= Walk.longest && !Water.isBetween(coordinate, $0.place) }
             .sorted { ($0.reach.walk, $0.reach.station) < ($1.reach.walk, $1.reach.station) }
         // The nearest five bus stops are often five of one line, so a stop counts only for a line that no nearer one has.
         var lines: Set<UInt16> = []
@@ -84,10 +84,15 @@ extension CommuteState {
 }
 
 extension Schedule {
-    /// A Station you picked is the only one. Around a Place, or where you are, it's every one in reach.
+    /// A Station you picked is the only one, with those you could change to from it. Around a Place, or where you are, it's every one in reach.
     func reach(of trip: Trip, places: Places, position: Coordinate? = nil, isStartPicked: Bool, isEndPicked: Bool) -> Reaches {
-        let start = reach(around: trip.origin, places: places, position: position, isPicked: isStartPicked)
-        let end = reach(around: trip.destination, places: places, position: nil, isPicked: isEndPicked)
+        var start = reach(around: trip.origin, places: places, position: position, isPicked: isStartPicked)
+        var end = reach(around: trip.destination, places: places, position: nil, isPicked: isEndPicked)
+        // Within a railroad, the Trip's own Trains are the answer.
+        if trip.needsConnections {
+            if start.reaches.count == 1 { start.reaches = reachOnFoot(from: trip.origin) }
+            if end.reaches.count == 1 { end.reaches = reachOnFoot(from: trip.destination) }
+        }
         // From somewhere that's also near where you're going, you'd walk.
         let ends = Set(end.reaches.map(\.station))
         let starts = start.reaches.filter { $0.station == trip.origin || !ends.contains($0.station) }

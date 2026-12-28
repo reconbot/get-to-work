@@ -1,6 +1,6 @@
 # Get to Work
 
-Answers commute questions at a glance for someone riding Metro-North, the LIRR, the subway or the Bee-Line: which train, when to leave, and whether to take an umbrella.
+Answers commute questions at a glance for someone riding Metro-North, the LIRR, the subway or a bus: which train, when to leave, and whether to take an umbrella.
 
 ## Language
 
@@ -11,7 +11,7 @@ A place where one System's Trains stop. Grand Central is a Station of all three,
 _Avoid_: Stop, for the place
 
 **System**:
-What has its own Schedule and Realtime Feed: Metro-North, the LIRR, the subway or the Bee-Line, Westchester's buses.
+What has its own Schedule and Realtime Feed: Metro-North, the LIRR, the subway, the Bee-Line, which is Westchester's buses, or the city's MTA buses, whose Realtime Feed the app doesn't read.
 _Avoid_: Agency, network, mode
 
 **Trip**:

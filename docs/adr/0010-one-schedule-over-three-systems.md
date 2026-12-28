@@ -20,7 +20,16 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 - A stop counts in a Reach only for a line that no nearer stop has. The nearest five are often all of one line.
 - An address never goes by a bus stop, since one is nearly always nearer than the railroad. The Reach has them, so a bus to the train turns up when it saves enough.
 
-**Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
+**The city's buses are one System, with scheduled times only** (December 2026). They come as six Schedules, for the boroughs and the MTA Bus Company, which share stops and lines. The MTA gives their live times only to an account with a key, so each says "scheduled" beside its time, even where the Train before it is live.
+
+- They bring 9,653 Stations and 230,000 Trains, and end weeks before the railroads' Schedules do.
+- Their trip IDs are left out: they'd take more room than all the rest, and only a Realtime Feed needs them. A bus goes by its line and when it sets out.
+- Patterns that call at the same Stations in the same order share that order in the packed file, and times are steps from call to call. The whole file is 12 MB, or 2.9 MB compressed, where every call in full would make it 26 MB.
+- The Watch and the widget go without them, since they double the memory the Schedule takes. The widget still gets the lines at your own stops. A long search between two Stations picked at random took 0.3 seconds on average on a Linux server, and up to 1. It tries each minute once, and only the Trains that could still take you.
+
+**Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart, with none of the city's rivers between them, get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
+
+**A Station you pick stands for those you could change to from it**, on a Trip that needs the long search. Otherwise a Trip from Metro-North's Grand Central to the East Side rode to 125 St for the 4, which stops downstairs.
 
 **A Trip that uses the subway, or two Systems, has a search of its own** in `Connections.swift`, with up to four Trains. Within one railroad the older search stays, since one change is enough there.
 

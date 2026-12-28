@@ -1,0 +1,6 @@
+stop_id,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,location_type,parent_station
+1001,"E 42 ST/MADISON AV",,  40.752900, -73.978700,,,0,
+1002,"E 42 ST/2 AV",,  40.749900, -73.972300,,,0,
+1003,"E 42 ST / 2 AV",,  40.750100, -73.972500,,,0,
+1004,"2 AV/E 42 ST",,  40.749700, -73.972800,,,0,
+1005,"2 AV/E 14 ST",,  40.731800, -73.985800,,,0,

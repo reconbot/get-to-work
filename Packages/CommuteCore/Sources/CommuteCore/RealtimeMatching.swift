@@ -16,7 +16,7 @@ extension Realtime {
         for entity in entities {
             let stops = entity.stops.map { (stop: $0, station: schedule.index(of: system.stationID(ofStop: $0.station))) }
             guard let train = runs.train(for: entity, calling: Set(stops.compactMap(\.station))) else { continue }
-            let number = schedule.numbers[Int(schedule.trains.number[train])], start = schedule.serviceStart(of: entity.day)
+            let number = schedule.number(of: train), start = schedule.serviceStart(of: entity.day)
             if let position = entity.position { positions[number] = position }
             if !system.isRailroad, let next = stops.first.flatMap({ $0.stop.departure.time ?? $0.stop.arrival.time }),
                next < asOf.timeIntervalSince1970 - Self.forgotten { continue }
@@ -56,7 +56,7 @@ extension Realtime {
             for train in 0..<schedule.trains.count where running.contains(schedule.trains.service[train]) {
                 let station = schedule.stations[Int(schedule.patterns.station[schedule.calls(of: train).lowerBound])]
                 guard System(of: station.id) == system else { continue }
-                trains[system.liveKey(schedule.numbers[Int(schedule.trains.number[train])]), default: []].append(train)
+                trains[system.liveKey(schedule.number(of: train)), default: []].append(train)
             }
         }
 
@@ -67,7 +67,7 @@ extension Realtime {
             // The same path if there is one, then the most Stations in common.
             return candidates.map { train in
                 let shared = schedule.calls(of: train).filter { stations.contains(Int(schedule.patterns.station[$0])) }.count
-                return (train: train, isExact: schedule.numbers[Int(schedule.trains.number[train])] == number, shared: shared)
+                return (train: train, isExact: schedule.number(of: train) == number, shared: shared)
             }.filter { $0.shared > 0 || stations.isEmpty }.max { ($0.isExact ? 1 : 0, $0.shared, $1.train) < ($1.isExact ? 1 : 0, $1.shared, $0.train) }?.train
         }
     }

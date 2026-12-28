@@ -1,0 +1,2 @@
+service_id,date,exception_type
+MQ_D6-Weekday,20261224,2

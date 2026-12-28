@@ -84,8 +84,8 @@ targets:
       - Shared/FeedStore.swift
       - Shared/ForecastStore.swift
       - Shared/LineColor.swift
-      # Made by scripts/schedule.sh, which has to run first.
-      - path: Shared/Resources/schedule.packed
+      # Made by scripts/schedule.sh too, without the city's buses.
+      - path: Shared/Resources/Small/schedule.packed
         buildPhase: resources
     dependencies:
       - package: CommuteCore
@@ -120,8 +120,8 @@ targets:
       - Widget/Views/Palette.swift
       - path: Shared
         excludes: [Resources]
-      # Made by scripts/schedule.sh, which has to run first.
-      - path: Shared/Resources/schedule.packed
+      # Made by scripts/schedule.sh too, without the city's buses.
+      - path: Shared/Resources/Small/schedule.packed
         buildPhase: resources
     dependencies:
       - package: CommuteCore

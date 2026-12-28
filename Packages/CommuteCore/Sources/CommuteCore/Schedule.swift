@@ -133,8 +133,12 @@ extension Schedule {
         var services: [[Int]]
         var trainColumns: [Data]
         var starts: Data
-        var firstCall: Data
-        var callColumns: [Data]
+        /// The orders in which Patterns call at Stations, which most share: a first call for each, as in `Patterns`, then
+        /// a Station, a Track and flags for each call.
+        var firstStop: Data
+        var stopColumns: [Data]
+        /// Each Pattern's order, then its times one after another (`PackedTimes`).
+        var orders, times: Data
         var heldConnections: Data
         /// Three to a Change.
         var changes: Data
@@ -146,16 +150,17 @@ extension Schedule {
 
     public init(packed data: Data) throws {
         let packed = try PropertyListDecoder().decode(Packed.self, from: data)
-        guard packed.trainColumns.count == 7, packed.callColumns.count == 5 else { throw PackError.malformed }
+        guard packed.trainColumns.count == 7, packed.stopColumns.count == 3 else { throw PackError.malformed }
         let train = packed.trainColumns.map { $0.integers(UInt16.self) }
-        let call = packed.callColumns.map { $0.integers(UInt16.self) }
+        let stop = packed.stopColumns.map { $0.integers(UInt16.self) }
+        let patterns = try Patterns(firstStop: packed.firstStop.integers(UInt32.self), stations: stop[0], tracks: stop[1], flags: stop[2],
+                                    orders: packed.orders.integers(UInt16.self), times: packed.times)
         try self.init(
             stations: packed.stations, lines: packed.lines, headsigns: packed.headsigns, numbers: packed.numbers,
             tracks: packed.tracks, paths: packed.paths.map(LinePath.init(packed:)), daysByService: packed.services,
             trains: Trains(service: train[0], number: train[1], headsign: train[2], line: train[3], isPeak: train[4], path: train[5],
                            pattern: train[6], start: packed.starts.integers(UInt32.self)),
-            patterns: Patterns(firstCall: packed.firstCall.integers(UInt32.self),
-                               station: call[0], arrival: call[1], departure: call[2], track: call[3], flags: call[4]),
+            patterns: patterns,
             heldConnections: Set(packed.heldConnections.integers(UInt64.self)),
             changes: Self.changes(packed.changes.integers(UInt16.self)), aliases: packed.aliases
         )
@@ -212,6 +217,7 @@ extension Schedule {
     }
 
     public func packed() throws -> Data {
+        let calls = patterns.packed()
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         return try encoder.encode(Packed(
@@ -219,11 +225,37 @@ extension Schedule {
             paths: paths.map(\.packed), services: daysByService,
             trainColumns: [trains.service, trains.number, trains.headsign, trains.line, trains.isPeak, trains.path, trains.pattern]
                 .map(Data.init(integers:)),
-            starts: Data(integers: trains.start), firstCall: Data(integers: patterns.firstCall),
-            callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
+            starts: Data(integers: trains.start), firstStop: Data(integers: calls.firstStop),
+            stopColumns: calls.columns.map(Data.init(integers:)), orders: Data(integers: calls.orders), times: calls.times,
             heldConnections: Data(integers: heldConnections.sorted()),
             changes: Data(integers: changes.flatMap { [$0.from, $0.to, $0.seconds] }), aliases: aliases,
             asOf: asOf
+        ))
+    }
+
+    /// As versions up to 0.18 read it, with every call in full. They still download it, from `/packed/1/schedule`.
+    struct FirstPacked: Codable {
+        var stations: [Station]
+        var lines, headsigns, numbers, tracks: [String]
+        var paths: [Data]
+        var services: [[Int]]
+        var trainColumns: [Data]
+        var starts, firstCall: Data
+        var callColumns: [Data]
+        var heldConnections, changes: Data
+        var aliases: [String: String]
+        var asOf: Date?
+    }
+
+    public func packedForFirstVersions() throws -> Data {
+        let new = try PropertyListDecoder().decode(Packed.self, from: packed())
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(FirstPacked(
+            stations: new.stations, lines: new.lines, headsigns: new.headsigns, numbers: new.numbers, tracks: new.tracks, paths: new.paths,
+            services: new.services, trainColumns: new.trainColumns, starts: new.starts, firstCall: Data(integers: patterns.firstCall),
+            callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
+            heldConnections: new.heldConnections, changes: new.changes, aliases: new.aliases, asOf: new.asOf
         ))
     }
 
@@ -240,11 +272,11 @@ extension Schedule {
         return days
     }
 
-    /// Only the Trains of `days`, between every Station, and without the paths a map needs: small
-    /// enough to send to the Watch. Nil when nothing runs on them.
+    /// Only the Trains of `days`, between every Station, and without the paths a map needs. Nil when nothing runs on them.
     public func trimmed(to days: ClosedRange<Int>) -> Schedule? { trimmed(to: days, keepingPaths: false) { _ in true } }
 
-    func trimmed(to days: ClosedRange<Int>, keepingPaths: Bool, where isKept: (Int) -> Bool) -> Schedule? {
+    /// A Station that no Train kept calls at goes too, unless it's one of `stops`.
+    func trimmed(to days: ClosedRange<Int>, keepingPaths: Bool, stops isKeptAnyway: (Station) -> Bool = { _ in true }, where isKept: (Int) -> Bool) -> Schedule? {
         let kept = daysByService.map { $0.filter(days.contains) }
         var trains = Trains(), patterns = Patterns()
         var newIndex: [Int: Int] = [:], newPattern: [UInt16: UInt16] = [:]
@@ -264,6 +296,18 @@ extension Schedule {
             }
             trains.pattern.append(newPattern[pattern]!)
         }
+        var stations = stations, changes = changes, aliases = aliases
+        let called = Set(patterns.station), keptStations = stations.indices.filter { called.contains(UInt16($0)) || isKeptAnyway(stations[$0]) }
+        if keptStations.count < stations.count {
+            let new = Dictionary(uniqueKeysWithValues: keptStations.enumerated().map { (UInt16($1), UInt16($0)) })
+            stations = keptStations.map { stations[$0] }
+            patterns.station = patterns.station.map { new[$0]! }
+            changes = changes.compactMap { change in
+                new[change.from].flatMap { from in new[change.to].map { Change(from: from, to: $0, seconds: change.seconds) } }
+            }
+            let ids = Set(stations.map(\.id))
+            aliases = aliases.filter { ids.contains($0.value) }
+        }
         let held = heldConnections.compactMap { pair -> UInt64? in
             guard let from = newIndex[Int(pair >> 32)], let to = newIndex[Int(pair & 0xFFFF_FFFF)] else { return nil }
             return Self.connection(from, to)
@@ -275,10 +319,26 @@ extension Schedule {
         return trimmed
     }
 
-    /// From the day before `date`, whose last Trains run past midnight.
+    /// The Watch's: from the day before `date`, whose last Trains run past midnight, and without the city's buses.
     public func trimmed(from date: Date, days: Int) -> Schedule? {
         let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
-        return trimmed(to: day(-1)...day(days))
+        return withoutCityBuses(on: day(-1)...day(days), keepingPaths: false)
+    }
+
+    /// They take as much memory as everything else, which is more than a widget or a Watch may have.
+    public func withoutCityBuses() -> Schedule? { withoutCityBuses(on: days, keepingPaths: true) }
+
+    private func withoutCityBuses(on days: ClosedRange<Int>, keepingPaths: Bool) -> Schedule? {
+        trimmed(to: days, keepingPaths: keepingPaths, stops: { $0.system != .cityBus }) { system(of: $0) != .cityBus }
+    }
+
+    func system(of train: Int) -> System { stations[Int(patterns.station[calls(of: train).lowerBound])].system }
+
+    /// What tells a Train from the others on its line, and what its Realtime Feed calls it. The city's buses have only
+    /// trip IDs, 230,000 of them and longer than all the rest of the Schedule, so theirs is when they set out.
+    func number(of train: Int) -> String {
+        let number = numbers[Int(trains.number[train])]
+        return number.isEmpty && system(of: train) == .cityBus ? "\(lines[Int(trains.line[train])]) \(trains.start[train])" : number
     }
 
     /// Those Trains that go either way on `trips`, for the widget. One within a railroad keeps all of its
@@ -297,9 +357,14 @@ extension Schedule {
                 }
             }
         }
+        // Some buses run only at rush hour, which those hours can miss.
+        for stop in trips.flatMap({ [$0.origin, $0.destination] }).compactMap(index(of:)) {
+            used.formUnion((busLines[stop] ?? []).map { lines[Int($0)] })
+        }
         let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
-        return trimmed(to: day(-1)...day(days), keepingPaths: false) { train in
-            let system = stations[Int(patterns.station[calls(of: train).lowerBound])].system
+        let ends = Set(trips.flatMap { [$0.origin, $0.destination] }.compactMap { station($0)?.id })
+        return trimmed(to: day(-1)...day(days), keepingPaths: false, stops: { !$0.system.isBus || ends.contains($0.id) }) { train in
+            let system = system(of: train)
             return system.isRailroad && systems.contains(system) || used.contains(lines[Int(trains.line[train])])
         }
     }
@@ -331,6 +396,93 @@ private extension LinePath {
         self.init(stride(from: 0, to: values.count - 1, by: 2).map {
             Coordinate(latitude: Double(values[$0]) / 1e6, longitude: Double(values[$0 + 1]) / 1e6)
         })
+    }
+}
+
+private extension Schedule.Patterns {
+    /// 1,431 orders cover the city's 37,000 Patterns, so this takes a sixth of the room that every call in full would.
+    func packed() -> (firstStop: [UInt32], columns: [[UInt16]], orders: [UInt16], times: Data) {
+        var firstStop: [UInt32] = [0], columns = [[UInt16]](repeating: [], count: 3), orders: [UInt16] = [], times = PackedTimes()
+        var known: [[UInt16]: UInt16] = [:]
+        for pattern in 0..<count {
+            let calls = calls(of: pattern), order = [station, track, flags].map { Array($0[calls]) }, key = Array(order.joined())
+            if known[key] == nil {
+                known[key] = UInt16(known.count)
+                for column in columns.indices { columns[column] += order[column] }
+                firstStop.append(UInt32(columns[0].count))
+            }
+            orders.append(known[key]!)
+            var last: UInt16 = 0
+            for call in calls {
+                times.append(step: arrival[call] &- last, stay: departure[call] &- arrival[call])
+                last = departure[call]
+            }
+        }
+        return (firstStop, columns, orders, times.data)
+    }
+
+    init(firstStop: [UInt32], stations: [UInt16], tracks: [UInt16], flags: [UInt16], orders: [UInt16], times: Data) throws {
+        guard firstStop.first == 0, firstStop.last.map(Int.init) == stations.count, zip(firstStop, firstStop.dropFirst()).allSatisfy({ $0 < $1 }),
+              tracks.count == stations.count, flags.count == stations.count, orders.allSatisfy({ $0 < firstStop.count - 1 })
+        else { throw Schedule.PackError.malformed }
+        var times = PackedTimes(data: times)
+        for order in orders {
+            let stops = Int(firstStop[Int(order)])..<Int(firstStop[Int(order) + 1])
+            station += stations[stops]
+            track += tracks[stops]
+            self.flags += flags[stops]
+            var last: UInt16 = 0
+            for _ in stops {
+                guard let (step, stay) = times.next() else { throw Schedule.PackError.malformed }
+                arrival.append(last &+ step)
+                last = last &+ step &+ stay
+                departure.append(last)
+            }
+            firstCall.append(UInt32(station.count))
+        }
+    }
+}
+
+/// For each call, how long from the one before and how long it stays. The first is doubled, and odd when a stay follows,
+/// since most have none. Seven bits to a byte, the lowest first, with the top one set on all but the last.
+private struct PackedTimes {
+    private(set) var data = Data()
+    private var bytes: [UInt8] = [], position = 0
+
+    init() {}
+    init(data: Data) { bytes = [UInt8](data) }
+
+    mutating func append(step: UInt16, stay: UInt16) {
+        append(UInt32(step) << 1 | (stay == 0 ? 0 : 1))
+        if stay != 0 { append(UInt32(stay)) }
+    }
+
+    private mutating func append(_ value: UInt32) {
+        var rest = value
+        while rest > 0x7F {
+            data.append(UInt8(rest & 0x7F) | 0x80)
+            rest >>= 7
+        }
+        data.append(UInt8(rest))
+    }
+
+    /// Nil past the end, or for more than any call has.
+    mutating func next() -> (step: UInt16, stay: UInt16)? {
+        guard let first = value(), let step = UInt16(exactly: first >> 1) else { return nil }
+        guard first & 1 == 1 else { return (step, 0) }
+        return value().flatMap(UInt16.init(exactly:)).map { (step, $0) }
+    }
+
+    private mutating func value() -> UInt32? {
+        var value: UInt32 = 0
+        for shift in stride(from: UInt32(0), to: 21, by: 7) {
+            guard position < bytes.count else { return nil }
+            let byte = bytes[position]
+            position += 1
+            value |= UInt32(byte & 0x7F) << shift
+            if byte < 0x80 { return value }
+        }
+        return nil
     }
 }
 

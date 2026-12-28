@@ -11,6 +11,8 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
     /// The first leg on a railroad, or else the first of all. A missed subway or bus costs minutes, and a missed Train
     /// often half an hour.
     public var mainLeg: Int { legs.firstIndex { $0.system.isRailroad } ?? 0 }
+    /// False when nothing will ever say how late any of it runs.
+    public var hasRealtime: Bool { legs.contains { $0.system.hasRealtime } }
     public var duration: TimeInterval { arrival.timeIntervalSince(departure) }
 
     init(legs: [Leg]) { self.legs = legs }
@@ -52,7 +54,7 @@ public struct Option: Sendable, Hashable, Codable, Identifiable {
             switch system {
             case .metroNorth, .lirr: nil
             case .subway: "\(line) train"
-            case .beeLine: line
+            case .beeLine, .cityBus: line
             }
         }
 
@@ -193,7 +195,7 @@ extension Schedule {
         let time = { (seconds: Int) in start.addingTimeInterval(Double(seconds)) }
         let track = tracks[Int(patterns.track[ride.board])]
         return Option.Leg(
-            train: numbers[Int(trains.number[ride.train])],
+            train: number(of: ride.train),
             headsign: headsigns[Int(trains.headsign[ride.train])],
             line: lines[Int(trains.line[ride.train])],
             isPeak: trains.isPeak[ride.train] == 1,

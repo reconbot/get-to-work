@@ -159,11 +159,11 @@ extension FeedStore {
 
     private static let widgetFile = AppGroup.support.appending(path: "widget.packed")
 
-    /// iOS ends a widget that takes about 30 MB, and the whole Schedule would come near that.
+    /// iOS ends a widget that takes about 30 MB, which the whole Schedule passes. The widget's own build has a smaller one.
     static func widgetSchedule() -> Schedule {
         if let small = (try? Data(contentsOf: widgetFile)).flatMap({ try? Schedule(packed: $0) }),
            small.covers(.now), small.covers(.now.addingTimeInterval(2 * 86_400)) { return small }
-        return savedSchedule()
+        return bundledSchedule()
     }
 
     /// The coming week of `schedule` on the Trips the app expects you to make, which is all the widget shows.
