@@ -1,8 +1,13 @@
 import Foundation
 
-/// A railroad with its own Schedule and Realtime Feed.
+/// A railroad, the subway or a bus company, with its own Schedule and Realtime Feed.
 public enum System: String, Sendable, CaseIterable {
-    case metroNorth = "metro-north", lirr, subway
+    case metroNorth = "metro-north", lirr, subway, beeLine = "bee-line"
+
+    public var isBus: Bool { self == .beeLine }
+
+    /// Its Trains have times worth knowing days ahead, and one change is enough on it.
+    public var isRailroad: Bool { self == .metroNorth || self == .lirr }
 
     /// The MTA numbers each System's Stations on its own: "1" is Grand Central to Metro-North and
     /// Albertson to the LIRR. Metro-North's stay bare, because phones have saved them that way.
@@ -18,6 +23,7 @@ public enum System: String, Sendable, CaseIterable {
         case .metroNorth: ["parent_station", "route_short_name"]
         case .lirr: ["parent_station", "route_short_name", "track", "note_id"]
         case .subway: ["track", "pickup_type", "drop_off_type", "note_id", "trip_short_name", "peak_offpeak", "from_trip_id", "to_trip_id"]
+        case .beeLine: ["track", "note_id", "trip_short_name", "peak_offpeak"]
         }
     }
 }
@@ -29,6 +35,7 @@ extension System {
         case .metroNorth: "Metro-North"
         case .lirr: "LIRR"
         case .subway: "Subway"
+        case .beeLine: "Bee-Line"
         }
     }
 }
@@ -43,16 +50,21 @@ extension Schedule {
         return found.mapValues { $0.sorted() }
     }
 
-    /// One Schedule over several Systems, for the days all of them cover.
+    /// One Schedule over several Systems, for the days all the railroads and the subway cover. Buses don't shorten it:
+    /// theirs can end weeks sooner, and `lastDay` says when.
     public init(merging schedules: [Schedule]) throws {
-        guard let first = schedules.map(\.days.lowerBound).max(), let last = schedules.map(\.days.upperBound).min(), first <= last
+        let rail = schedules.filter { !$0.isBus }, limiting = rail.isEmpty ? schedules : rail
+        guard let first = limiting.map(\.days.lowerBound).max(), let last = limiting.map(\.days.upperBound).min(), first <= last
         else { throw PackError.malformed }
         var stations: [Station] = [], lines: [String] = [], headsigns: [String] = [], numbers: [String] = [], tracks: [String] = []
         var paths = [LinePath([])], daysByService: [[Int]] = [], trains = Trains(), patterns = Patterns()
         var held: Set<UInt64> = [], changes: [Change] = [], aliases: [Station.ID: Station.ID] = [:]
 
         for schedule in schedules {
-            guard let whole = schedule.trimmed(to: first...last, keepingPaths: true, where: { _ in true }) else { throw PackError.malformed }
+            guard let whole = schedule.trimmed(to: first...last, keepingPaths: true, where: { _ in true }) else {
+                if schedule.isBus { continue }
+                throw PackError.malformed
+            }
             func moved(_ column: [UInt16], by offset: Int) throws -> [UInt16] { try column.map { try Self.index(Int($0) + offset) } }
             let train = trains.count, call = UInt32(patterns.station.count)
 
@@ -97,6 +109,8 @@ extension Schedule {
                       aliases: aliases)
         asOf = schedules.compactMap(\.asOf).min()
     }
+
+    private var isBus: Bool { stations.first?.system.isBus == true }
 
     /// Between two Systems' Stations, for which the MTA gives no times. It's a guess: some way up or down,
     /// then round corners. The 4 at Grand Central comes to under 5 minutes from Metro-North, which counts as 5, and the LIRR to over 8.

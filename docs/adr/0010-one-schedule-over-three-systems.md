@@ -10,7 +10,15 @@ A Journey can take the subway to a Metro-North Train, so the LIRR's and the subw
 
 **Station IDs carry their System**, as in `lirr:1`, because the MTA numbers each System alone: 64 of the LIRR's IDs are also Metro-North's. Metro-North's own stay bare, because phones have saved them that way.
 
-**It covers only the days all of its Systems do.** An answer that silently left out the LIRR would be wrong, not partial.
+**It covers only the days all of its railroads and the subway do.** An answer that silently left out the LIRR would be wrong, not partial. Buses don't count: a county's or a borough's timetable can end weeks sooner, and would cut the railroads short. After a bus company's last day the app says that its buses are missing, to anyone near one of its stops.
+
+**The Bee-Line is a System like the subway** (December 2026). Its times come from [Westchester County](https://planning.westchestercountyny.gov/transportation-planning/gfts-developers-transit-api), whose terms allow only helping people ride it, and none of its logos. It makes the file 2.1 MB bigger, or 0.4 MB compressed.
+
+- Its live times go by trip ID, less the ending that says which day's timetable it is. On 2026-12-27 the Feed had changed that ending on all 57 buses, and without it all 984 of their calls matched the timetable. That Sunday was also the one day whose timetable the county's calendar had wrong, so such a day shows the wrong buses, with no live times.
+- Its lines are named "6 bus", because the subway has a 6.
+- The two sides of a street are one Station, when they share a name and are within 150 metres. The timetable has no other link between stops, so any others that near are a change, with a guess at the Walk.
+- A stop counts in a Reach only for a line that no nearer stop has. The nearest five are often all of one line.
+- An address never goes by a bus stop, since one is nearly always nearer than the railroad. The Reach has them, so a bus to the train turns up when it saves enough.
 
 **Changes between Stations are in the packed file.** The MTA times them within the subway. Between Systems it doesn't, so Stations up to 450 metres apart get a guess from the distance, and never less than 5 minutes: 5 from Metro-North to the 4 at Grand Central, and over 8 from the LIRR.
 

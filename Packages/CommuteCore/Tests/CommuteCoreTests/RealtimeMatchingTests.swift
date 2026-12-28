@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// Writes just enough of a Realtime Feed to test with.
-private struct Feed {
+struct Feed {
     private var entities = Data()
     let asOf: Date
 

@@ -57,7 +57,22 @@ extension Schedule {
             .map { (system: $0.system, reach: Reach(station: $0.id, walk: Walk.estimated(from: coordinate, to: $0.coordinate).duration)) }
             .filter { $0.reach.walk <= Walk.longest }
             .sorted { ($0.reach.walk, $0.reach.station) < ($1.reach.walk, $1.reach.station) }
-        return System.allCases.flatMap { system in near.filter { $0.system == system }.prefix(Self.mostAround).map(\.reach) }
+        // The nearest five bus stops are often five of one line, so a stop counts only for a line that no nearer one has.
+        var lines: Set<UInt16> = []
+        return System.allCases.flatMap { system in
+            near.filter { $0.system == system && (!system.isBus || hasNewLine($0.reach.station, &lines)) }.prefix(Self.mostAround).map(\.reach)
+        }
+    }
+
+    /// Whether `system` stops within a walk of `coordinate`.
+    public func hasStop(of system: System, near coordinate: Coordinate) -> Bool {
+        stations.contains { $0.system == system && Walk.estimated(from: coordinate, to: $0.coordinate).duration <= Walk.longest }
+    }
+
+    private func hasNewLine(_ stop: Station.ID, _ seen: inout Set<UInt16>) -> Bool {
+        let own = index(of: stop).flatMap { busLines[$0] } ?? []
+        defer { seen.formUnion(own) }
+        return !own.isSubset(of: seen)
     }
 }
 

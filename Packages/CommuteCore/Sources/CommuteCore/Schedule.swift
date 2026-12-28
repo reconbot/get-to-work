@@ -27,6 +27,10 @@ public struct Schedule: Sendable {
     /// The IDs of Stations that are part of another, and that one's.
     let aliases: [Station.ID: Station.ID]
     private let stationIndex: [Station.ID: Int]
+    /// By bus stop, the lines that call there.
+    let busLines: [Int: Set<UInt16>]
+    /// The last day each System has Trains on. A bus company's can come before the Schedule's own.
+    private let lastDays: [System: Int]
 
     /// How long it takes to change from a Train at one Station to a Train at another, or the same one.
     struct Change: Hashable, Sendable { var from, to, seconds: UInt16 }
@@ -112,6 +116,9 @@ public struct Schedule: Sendable {
     }
 
     public func covers(_ date: Date) -> Bool { days.contains(Self.day(of: date)) }
+
+    /// The last day `system` has Trains on, or nil when it has none.
+    public func lastDay(of system: System) -> Int? { lastDays[system] }
 }
 
 // MARK: - The packed file
@@ -191,6 +198,17 @@ extension Schedule {
         }
         self.services = services
         stationIndex = Dictionary(uniqueKeysWithValues: stations.enumerated().map { ($1.id, $0) })
+
+        let systems = stations.map(\.system)
+        var busLines: [Int: Set<UInt16>] = [:], lastDays: [System: Int] = [:], seen: Set<UInt32> = []
+        for train in 0..<trains.count {
+            let calls = patterns.calls(of: Int(trains.pattern[train])), system = systems[Int(patterns.station[calls.lowerBound])]
+            if let last = daysByService[at: Int(trains.service[train])]?.last { lastDays[system] = max(last, lastDays[system] ?? 0) }
+            guard system.isBus, seen.insert(UInt32(trains.pattern[train]) << 16 | UInt32(trains.line[train])).inserted else { continue }
+            for call in calls { busLines[Int(patterns.station[call]), default: []].insert(trains.line[train]) }
+        }
+        self.busLines = busLines
+        self.lastDays = lastDays
     }
 
     public func packed() throws -> Data {
@@ -282,7 +300,7 @@ extension Schedule {
         let day = { Self.day(of: date.addingTimeInterval(Double($0 as Int) * 86_400)) }
         return trimmed(to: day(-1)...day(days), keepingPaths: false) { train in
             let system = stations[Int(patterns.station[calls(of: train).lowerBound])].system
-            return system != .subway && systems.contains(system) || used.contains(lines[Int(trains.line[train])])
+            return system.isRailroad && systems.contains(system) || used.contains(lines[Int(trains.line[train])])
         }
     }
 
@@ -327,4 +345,8 @@ private extension Data {
             written = copyBytes(to: buffer) / MemoryLayout<T>.size
         }
     }
+}
+
+private extension Array {
+    subscript(at index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

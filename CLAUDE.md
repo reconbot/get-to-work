@@ -1,20 +1,20 @@
 # Get to Work
 
-iPhone and Watch app in Swift/SwiftUI, with the Metro-North, LIRR and subway Schedules built in and live data from the Mirror (ADR 0002). A build without the Mirror's address and key reads the MTA instead (ADR 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
+iPhone and Watch app in Swift/SwiftUI, with the Metro-North, LIRR, subway and Bee-Line Schedules built in and live data from the Mirror (ADR 0002). A build without the Mirror's address and key reads the MTA instead (ADR 0006). `CONTEXT.md` is the vocabulary: use its terms in code and UI. GTFS's "trip" is our Train.
 
 - `Packages/CommuteCore`: all commute logic, Foundation only, so its tests run on Linux. Anything that can be a pure function belongs here.
 - `App/`, `Watch/`, `Widget/`, `Shared/`: SwiftUI and platform code. `project.yml` generates the Xcode project; edit it, never the `.xcodeproj` or `Info.plist`.
-- `scripts/schedule.sh` packs the three live Schedules into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
+- `scripts/schedule.sh` packs the four live Schedules into `Shared/Resources/schedule.packed`. Run it before `xcodegen generate`.
 - `scripts/fuzz.sh [target] [seconds]`: damaged data for every way into CommuteCore, on Linux. Run it after changing how something is read, and give a new way in a target in `Packages/CommuteCore/Fuzz`.
 - `Feeds.swift` in CommuteCore holds the Mirror's paths, which can't change here alone.
 
-Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an MTA address.
+Offline first (ADR 0004): draw from local data, then refresh. Every train answer shows its Freshness unless it's live. `Feeds` is the only code that may name an address of the MTA's or the county's.
 
 Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`
 - `swiftc -frontend -parse App/Sources/*.swift Watch/Sources/*.swift Widget/*/*.swift Shared/*.swift` for syntax. The apps build only with Xcode, so on Linux CI is their first build. With no Swift toolchain, unpack the swift.org release for the distro to `/opt/swift`.
 
-`-demo board`, `nearby`, `riding`, `change`, `subway`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
+`-demo board`, `nearby`, `riding`, `change`, `subway`, `bus`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
 
 A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New code that can fail on a device should `Debug.note` why, without addresses or positions.
 

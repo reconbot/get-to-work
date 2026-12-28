@@ -56,10 +56,10 @@ public struct Trip: Sendable, Hashable, Codable {
         self.destination = destination
     }
 
-    /// It uses the subway or two Systems. Within a railroad, one change is enough.
+    /// It uses the subway, a bus or two Systems. Within a railroad, one change is enough.
     public var needsConnections: Bool {
         let system = System(of: origin)
-        return system == .subway || system != System(of: destination)
+        return !system.isRailroad || system != System(of: destination)
     }
 
     public var reversed: Trip { Trip(from: destination, to: origin) }

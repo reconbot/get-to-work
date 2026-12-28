@@ -23,14 +23,14 @@ public struct Feeds: Sendable, Equatable {
     public func realtime(_ feed: LiveFeed) -> URLRequest {
         // The MTA's stays encoded: the slash is part of the feed's name. The Mirror's paths can't change here alone.
         request(host?.appendingPathComponent("realtime/\(feed.rawValue).pb")
-            ?? URL(string: "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/\(feed.mtaName)")!)
+            ?? feed.source)
     }
 
     /// The packed Schedule, unless it's still the one `etag` names, which answers 304. Nil without the
     /// Mirror: the MTA's own files unpack to 134 MB for the subway alone.
     public func schedule(unless etag: String?) -> URLRequest? {
         guard let host else { return nil }
-        var request = request(host.appendingPathComponent("packed/1/schedule"))
+        var request = request(host.appendingPathComponent("packed/2/schedule"))
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         return request
     }
@@ -42,22 +42,30 @@ public struct Feeds: Sendable, Equatable {
     }
 }
 
-/// One of the MTA's Realtime Feeds: a railroad's, or some of the subway's lines
-/// (https://api.mta.info/#/subwayRealTimeFeeds). The raw values are the Mirror's names.
+/// One of the Realtime Feeds: a railroad's, some of the subway's lines
+/// (https://api.mta.info/#/subwayRealTimeFeeds), or the Bee-Line's, which comes from Westchester County
+/// (https://planning.westchestercountyny.gov/transportation-planning/gfts-developers-transit-api). The raw values are the Mirror's names.
 public enum LiveFeed: String, Sendable, CaseIterable {
     case metroNorth = "mnr", lirr
     case numbers = "subway-numbers", ace = "subway-ace", bdfm = "subway-bdfm", g = "subway-g", jz = "subway-jz"
     case l = "subway-l", nqrw = "subway-nqrw", si = "subway-si"
+    case beeLine = "bee-line"
 
     var system: System {
         switch self {
         case .metroNorth: .metroNorth
         case .lirr: .lirr
+        case .beeLine: .beeLine
         default: .subway
         }
     }
 
-    fileprivate var mtaName: String {
+    fileprivate var source: URL {
+        self == .beeLine ? URL(string: "https://westchester.gmv.com/gtfsrtapi/api/tripupdates")!
+            : URL(string: "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/\(mtaName)")!
+    }
+
+    private var mtaName: String {
         switch self {
         case .metroNorth: "mnr%2Fgtfs-mnr"
         case .lirr: "lirr%2Fgtfs-lirr"
@@ -77,6 +85,7 @@ public enum LiveFeed: String, Sendable, CaseIterable {
         switch leg.system {
         case .metroNorth: [.metroNorth]
         case .lirr: [.lirr]
+        case .beeLine: [.beeLine]
         case .subway:
             switch leg.line {
             case "A", "C", "E": [.ace]

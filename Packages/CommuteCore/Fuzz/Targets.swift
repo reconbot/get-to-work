@@ -18,9 +18,9 @@ enum Targets {
 
     private static let fixtures = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FUZZ_FIXTURES"]!)
     private static func read(_ folder: String, _ system: System) -> Schedule { try! Schedule(gtfs: fixtures.appendingPathComponent(folder), of: system) }
-    static let railroad = read("gtfs", .metroNorth), subway = read("subway", .subway), lirr = read("lirr", .lirr)
+    static let railroad = read("gtfs", .metroNorth), subway = read("subway", .subway), lirr = read("lirr", .lirr), beeLine = read("bee-line", .beeLine)
     static let whole: Schedule = {
-        var whole = try! Schedule(merging: [railroad, lirr, subway])
+        var whole = try! Schedule(merging: [railroad, lirr, subway, beeLine])
         whole.asOf = morning
         return whole
     }()
@@ -39,7 +39,7 @@ enum Targets {
         places.rename(.station("116"), to: "The shore")
         return places
     }()
-    private static let trips = [Trip(from: "74", to: "1"), Trip(from: "1", to: "116"), Trip(from: "74", to: "116"), Trip(from: "subway:418", to: "subway:631"), Trip(from: "subway:418", to: "74")]
+    private static let trips = [Trip(from: "74", to: "1"), Trip(from: "1", to: "116"), Trip(from: "74", to: "116"), Trip(from: "subway:418", to: "subway:631"), Trip(from: "subway:418", to: "74"), Trip(from: "bee-line:39", to: "bee-line:2")]
     private static let options = trips.flatMap { trip in [morning, evening].flatMap { whole.options(for: trip, leaving: $0.addingTimeInterval(-3_600)...$0.addingTimeInterval(7_200)).prefix(2) } }
 
     private static func state(_ schedule: Schedule, _ realtime: Realtime?, _ places: Places = places, _ ride: Ride? = nil, at now: Date) -> CommuteState {
@@ -51,7 +51,7 @@ enum Targets {
     /// The first byte picks the Feed, and the rest is what the server sent.
     static func realtime(_ bytes: [UInt8]) {
         guard let first = bytes.first else { return }
-        let feed = [LiveFeed.metroNorth, .lirr, .numbers][Int(first % 3)]
+        let feed = [LiveFeed.metroNorth, .lirr, .numbers, .beeLine][Int(first % 4)]
         guard let realtime = try? Realtime(feed: Data(bytes.dropFirst()), from: feed, in: whole) else { return }
         use(realtime)
     }
@@ -77,7 +77,7 @@ enum Targets {
             default: Int64(value)
             }
         }
-        let feed = bytes.pick([LiveFeed.metroNorth, .lirr, .numbers])
+        let feed = bytes.pick([LiveFeed.metroNorth, .lirr, .numbers, .beeLine])
         let mine = options.flatMap(\.legs).filter { $0.system == feed.system }
         var file = field(1, field(3, UInt64(bitPattern: time(bytes.pick([morning, afternoon, evening]).timeIntervalSince1970))))
         for leg in mine.prefix(1 + Int(bytes.byte()) % 6) {
@@ -172,7 +172,7 @@ enum Targets {
         _ = schedule.replaced(by: schedule, at: morning)
         guard let realtime = try? Realtime(feed: feed) else { return }
         use(realtime, in: schedule)
-        for system in [System.lirr, .subway] { _ = try? Realtime(feed: feed, of: system, in: schedule) }
+        for system in [System.lirr, .subway, .beeLine] { _ = try? Realtime(feed: feed, of: system, in: schedule) }
         // The Ride and the Places are from before this Schedule.
         for option in options.prefix(3) {
             var state = state(schedule, realtime, places, Ride(option), at: option.departure)
@@ -182,10 +182,10 @@ enum Targets {
         }
     }
 
-    /// A line or a value changed in one of the MTA's own files, which only `pack-schedule` reads.
+    /// A line or a value changed in one of the Schedules' own files, which only `pack-schedule` reads.
     static func gtfs(_ bytes: [UInt8]) {
         var bytes = Bytes(bytes)
-        let system = bytes.pick([System.metroNorth, .lirr, .subway])
+        let system = bytes.pick([System.metroNorth, .lirr, .subway, .beeLine])
         let folder = fixtures.appendingPathComponent(system == .metroNorth ? "gtfs" : system.rawValue)
         var files = Dictionary(uniqueKeysWithValues: try! FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).map { ($0.lastPathComponent, try! String(contentsOf: $0, encoding: .utf8)) })
         for _ in 0...(bytes.byte() % 4) {

@@ -135,7 +135,7 @@ struct JourneyView: View {
                 HStack(spacing: 10) {
                     StopMark(kind: .train, line: currentLeg.line).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(currentLeg.system == .subway ? currentLeg.name : currentLeg.name(at: currentLeg.departure.time)).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(currentLeg.lineName == nil ? currentLeg.name(at: currentLeg.departure.time) : currentLeg.name).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
                         // Before you set out, the Train to be in time for may not be the first.
                         if isWaiting, currentLeg.origin != ride.option.legs[0].origin, !words.isTrainInTrouble {
                             Text(["From \(currentLeg.origin.name)", Outlook(ride.option, realtime: commute.realtime).trackWords(leg: ride.option.mainLeg)].compactMap(\.self).joined(separator: ", "))
@@ -368,7 +368,7 @@ struct JourneyView: View {
     private func train(_ index: Int) -> some View {
         let leg = ride.option.legs[index]
         let track = Outlook(ride.option, realtime: commute.realtime).trackWords(leg: index)
-        let fare: String? = leg.system == .subway ? nil : leg.isPeak ? "peak" : "off-peak"
+        let fare: String? = !leg.system.isRailroad ? nil : leg.isPeak ? "peak" : "off-peak"
         let line = [leg.name, track, fare].compactMap { $0 }.joined(separator: ", ")
         return LineRow(above: .line(palette.line(leg.line)), below: .line(palette.line(leg.line))) {
             zooming(to: .train(leg: index)) { Text(line).multilineTextAlignment(.leading) }

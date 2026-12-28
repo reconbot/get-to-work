@@ -3,7 +3,7 @@ import Foundation
 
 /// `-demo <name>`: a fixed moment of the evening, for CI's screenshots.
 enum Demo: String {
-    case board, riding, nearby, change, subway, ahead, start, widget
+    case board, riding, nearby, change, subway, bus, ahead, start, widget
 
     static var requested: Demo? { UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init) }
 
@@ -17,6 +17,9 @@ enum Demo: String {
 
     /// To the Financial District: a Train, then the subway.
     private static let bySubway = Trip(from: "27", to: "subway:229")
+
+    /// To a street west of White Plains: a Train, then a bus.
+    private static let byBus = Trip(from: Station.grandCentral, to: "bee-line:12")
 
     /// Public places in Tarrytown and Midtown, nobody's home or work.
     static func places(in schedule: Schedule) -> Places {
@@ -92,6 +95,7 @@ enum Demo: String {
         // `opening` plans the next morning from here.
         case .ahead: return (evening, TripEnds(Self.toWork), nil, nil)
         case .subway: return (evening, TripEnds(Self.bySubway.reversed), nil, nil)
+        case .bus: return (evening, TripEnds(Self.byBus), nil, nil)
         case .change: return (evening, TripEnds(from: Self.toWork.origin, to: "116"), nil, nil)
         // A first launch, before it knows where you are.
         case .start: return (evening, Places().usualEnds, nil, nil)

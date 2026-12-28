@@ -113,17 +113,19 @@ extension Schedule {
     /// Past this, Apple Maps has found a namesake somewhere else.
     private static let farthestAddress = 30_000.0
 
+    /// Not a bus stop: one is nearly always nearer than the railroad, and the Reach has those as well.
     func nearestStation(to coordinate: Coordinate) -> Station? {
-        stations.min { $0.coordinate.metres(to: coordinate) < $1.coordinate.metres(to: coordinate) }
+        stations.filter { !$0.system.isBus }.min { $0.coordinate.metres(to: coordinate) < $1.coordinate.metres(to: coordinate) }
     }
 
-    /// Stations whose name has `words` in it. Those that start with it come first.
+    /// Stations whose name has `words` in it. Those that start with it come first, and bus stops last: there are three
+    /// times as many as all the rest, so without any words they're left out.
     public func stations(named words: String) -> [Station] {
         let words = words.trimmingCharacters(in: .whitespaces)
         func startsWithIt(_ station: Station) -> Bool { station.name.range(of: words, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil }
         return stations
-            .filter { words.isEmpty || $0.name.localizedStandardContains(words) }
-            .map { (station: $0, rank: startsWithIt($0) ? 0 : 1) }
+            .filter { words.isEmpty ? !$0.system.isBus : $0.name.localizedStandardContains(words) }
+            .map { (station: $0, rank: ($0.system.isBus ? 2 : 0) + (startsWithIt($0) ? 0 : 1)) }
             .sorted { ($0.rank, $0.station.name, $0.station.id) < ($1.rank, $1.station.name, $1.station.id) }
             .map(\.station)
     }

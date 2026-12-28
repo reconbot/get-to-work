@@ -65,11 +65,11 @@ extension Option {
 
 extension Schedule {
     /// Every Train you can board at each of `ids` from `start` on, to the end of its line, soonest first. The
-    /// subway's come every few minutes, so those are for the next hours, but a railroad's next may be tomorrow's.
+    /// subway's and the buses' come often, so those are for the next hours, but a railroad's next may be tomorrow's.
     func departures(from ids: [Station.ID], after start: Date, lookingBack: TimeInterval = 0) -> [[Option]] {
         let stations = ids.map { id in
             (index: index(of: id).map(UInt16.init),
-             window: start.addingTimeInterval(-lookingBack)...(System(of: id) == .subway ? start.addingTimeInterval(Self.searchedAhead) : Self.listing(from: start).upperBound))
+             window: start.addingTimeInterval(-lookingBack)...(!System(of: id).isRailroad ? start.addingTimeInterval(Self.searchedAhead) : Self.listing(from: start).upperBound))
         }
         guard let end = stations.map(\.window.upperBound).max() else { return [] }
         // All Stations in one pass over the Trains, which is what takes the time.

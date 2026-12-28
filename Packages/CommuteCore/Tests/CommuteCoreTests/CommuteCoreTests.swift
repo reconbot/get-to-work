@@ -9,6 +9,7 @@ import Testing
         #expect(address(.lirr) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/lirr%2Fgtfs-lirr")
         #expect(address(.numbers) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs")
         #expect(address(.ace) == "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace")
+        #expect(address(.beeLine) == "https://westchester.gmv.com/gtfsrtapi/api/tripupdates")
         #expect(Feeds.mta.realtime(.metroNorth).value(forHTTPHeaderField: "x-client-key") == nil)
     }
 
@@ -16,7 +17,8 @@ import Testing
         let feeds = try #require(Feeds.mirror(host: "d1.cloudfront.net", clientKey: "k"))
         #expect(feeds.realtime(.metroNorth).url?.absoluteString == "https://d1.cloudfront.net/realtime/mnr.pb")
         #expect(feeds.realtime(.numbers).url?.absoluteString == "https://d1.cloudfront.net/realtime/subway-numbers.pb")
-        #expect(feeds.schedule(unless: nil)?.url?.absoluteString == "https://d1.cloudfront.net/packed/1/schedule")
+        #expect(feeds.realtime(.beeLine).url?.absoluteString == "https://d1.cloudfront.net/realtime/bee-line.pb")
+        #expect(feeds.schedule(unless: nil)?.url?.absoluteString == "https://d1.cloudfront.net/packed/2/schedule")
         #expect(feeds.realtime(.lirr).value(forHTTPHeaderField: "x-client-key") == "k")
         #expect(feeds.source == "Mirror" && Feeds.mta.source == "MTA")
         #expect(Feeds.mirror(host: "", clientKey: "k") == nil)
