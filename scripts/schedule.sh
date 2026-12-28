@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Downloads the Schedules of the railroads, the subway and the buses, and packs them into Shared/Resources/schedule.packed,
 # which the iPhone app bundles. Small/schedule.packed leaves out the city's buses, for the widget and the Watch's screenshots.
-# Run it before `xcodegen generate`; each run picks up schedule changes.
+# Both are compressed, since iOS keeps an installed app's files as they are.
+# Run it on a Mac, before `xcodegen generate`; each run picks up schedule changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,3 +26,7 @@ done
 mkdir -p Shared/Resources/Small
 swift run -c release --package-path Packages/CommuteCore pack-schedule --small "$PWD/Shared/Resources/Small/schedule.packed" \
   "$PWD/Shared/Resources/schedule.packed" "${systems[@]}"
+for file in Shared/Resources/schedule.packed Shared/Resources/Small/schedule.packed; do
+  compression_tool -encode -a lzfse -i "$file" -o "$file.lzfse"
+  mv "$file.lzfse" "$file"
+done
