@@ -102,7 +102,7 @@ struct ReminderView: View {
     }
 }
 
-/// The days you skip a Reminder, each by its date and with a way to take it back, and a button for the next day it comes.
+/// The days you skip a Reminder, each by its date and with a way to take it back, and a button to skip the next.
 struct ReminderSkips: View {
     let commute: Commute
     let id: Reminder.ID
@@ -113,8 +113,7 @@ struct ReminderSkips: View {
             VStack(alignment: .leading, spacing: 0) {
                 // You'd delete one that comes once, or turn it off.
                 if reminder.repeats != .once, let next = reminder.next(after: commute.now) {
-                    let day = commute.dayInSentence(next)
-                    button("Skip \(day)") { set(true, on: next) }.accessibilityHint("It comes again after")
+                    button("Skip next alarm") { set(true, on: next) }.accessibilityHint("Skips \(commute.dayInSentence(next))")
                 }
                 ForEach(reminder.skips(after: commute.now), id: \.self) { day in
                     let words = commute.dayInSentence(day)
