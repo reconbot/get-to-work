@@ -233,6 +233,32 @@ extension Schedule {
         ))
     }
 
+    /// As versions up to 0.18 read it, with every call in full. They still download it, from `/packed/1/schedule`.
+    struct FirstPacked: Codable {
+        var stations: [Station]
+        var lines, headsigns, numbers, tracks: [String]
+        var paths: [Data]
+        var services: [[Int]]
+        var trainColumns: [Data]
+        var starts, firstCall: Data
+        var callColumns: [Data]
+        var heldConnections, changes: Data
+        var aliases: [String: String]
+        var asOf: Date?
+    }
+
+    public func packedForFirstVersions() throws -> Data {
+        let new = try PropertyListDecoder().decode(Packed.self, from: packed())
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(FirstPacked(
+            stations: new.stations, lines: new.lines, headsigns: new.headsigns, numbers: new.numbers, tracks: new.tracks, paths: new.paths,
+            services: new.services, trainColumns: new.trainColumns, starts: new.starts, firstCall: Data(integers: patterns.firstCall),
+            callColumns: [patterns.station, patterns.arrival, patterns.departure, patterns.track, patterns.flags].map(Data.init(integers:)),
+            heldConnections: new.heldConnections, changes: new.changes, aliases: new.aliases, asOf: new.asOf
+        ))
+    }
+
     private static func changes(_ values: [UInt16]) -> [Change] {
         stride(from: 0, to: values.count - 2, by: 3).map { Change(from: values[$0], to: values[$0 + 1], seconds: values[$0 + 2]) }
     }

@@ -56,6 +56,12 @@ import Testing
         }
     }
 
+    @Test func earlierVersionsStillGetEveryCallInFull() throws {
+        let packed = try PropertyListDecoder().decode(Schedule.FirstPacked.self, from: schedule.packedForFirstVersions())
+        #expect(packed.callColumns.map(\.count) == [Int](repeating: schedule.patterns.station.count * 2, count: 5))
+        #expect(packed.firstCall.count == schedule.patterns.firstCall.count * 4 && packed.stations == schedule.stations)
+    }
+
     @Test func timesCutShortAreNoSchedule() throws {
         var packed = try PropertyListDecoder().decode(Schedule.Packed.self, from: buses.packed())
         packed.times.removeLast()
