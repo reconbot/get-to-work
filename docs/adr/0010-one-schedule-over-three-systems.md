@@ -48,5 +48,6 @@ Consequences:
 - The Nearby Train is found only on Trips within one railroad. For the rest it would take a long search every minute.
 - The next subway Train on the same line isn't announced when you miss one, unless you'd get in 10 minutes later or more.
 
+- The Schedules in the build are compressed, by `scripts/schedule.sh`, which takes over 13 MB off the installed app. LZFSE rather than LZMA, though its files are about 1.5 MB bigger in all: on a Mac, unpacking the widget's took 4 ms against 34, and reading it peaked at 27 MB, as it did uncompressed, against 32.
 - A packed file from an earlier version can't be read. The apps fall back to the one in their build.
 - A subway Train has no number. It goes by the end of its trip ID, which is how the Realtime Feed names it. Some Trains there carry a shorter form.

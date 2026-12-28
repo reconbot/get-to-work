@@ -76,11 +76,11 @@ extension URLSession {
 extension FeedStore {
     private static let scheduleFile = AppGroup.support.appending(path: "schedule.packed")
 
-    /// The build's own Schedule (scripts/schedule.sh).
+    /// The build's own Schedule, which scripts/schedule.sh compresses.
     private static func bundledSchedule() -> Schedule {
         let file = Bundle.main.url(forResource: "schedule", withExtension: "packed")!
         // Force-tried: a build without a readable Schedule has nothing to show, and CI launches it.
-        return try! Schedule(packed: Data(contentsOf: file))
+        return try! Schedule(packed: (Data(contentsOf: file) as NSData).decompressed(using: .lzfse) as Data)
     }
 
     private static func downloaded() -> Schedule? { (try? Data(contentsOf: scheduleFile)).flatMap { try? Schedule(packed: $0) } }
