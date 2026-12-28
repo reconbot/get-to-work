@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/reconbot/get-to-work/compare/v0.19.0...v0.20.0) (2026-12-28)
+
+
+### Features
+
+* say whether it's a bus or a train wherever one is listed ([#74](https://github.com/reconbot/get-to-work/issues/74)) ([1bda9c7](https://github.com/reconbot/get-to-work/commit/1bda9c7f9670b6cd1255941f4322b1f95a614cf7))
+
 ## [0.19.0](https://github.com/reconbot/get-to-work/compare/v0.18.0...v0.19.0) (2026-12-28)
 
 
