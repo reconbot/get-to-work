@@ -76,8 +76,8 @@ extension Schedule {
             kept[Departure(station: station, time: Int(bounded: leg.departure.timeIntervalSince1970)), default: [:]]["\(leg.line) \(leg.headsign)", default: 0].raise(to: leg.calls.count)
         }
         let origins = Set(kept.keys.map(\.station))
-        let boarding = (0..<patterns.count).map { pattern in
-            patterns.calls(of: pattern).filter { origins.contains(Int(patterns.station[$0])) }.map { (call: $0, station: Int(patterns.station[$0]), offset: Int(patterns.departure[$0])) }
+        let boarding = (0..<self.patterns.count).map { pattern in
+            self.patterns.calls(of: pattern).filter { origins.contains(Int(self.patterns.station[$0])) }.map { (call: $0, station: Int(self.patterns.station[$0]), offset: Int(self.patterns.departure[$0])) }
         }
 
         // From the day before, whose last Trains run past midnight.
