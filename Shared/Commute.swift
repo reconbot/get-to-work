@@ -121,7 +121,8 @@ final class Commute {
     private(set) var alertsAreOff = false
     /// The Watch keeps these besides the Trip on screen.
     private var usualTrains = CommuteState.UsualTrains.empty
-    private var usualTrainsAt = Date.distantPast, watchAskedAt = Date.distantPast
+    private var usualTrainsAt = Date.distantPast
+    private var watchAskedAt = Date.distantPast
     private var usualSearch: Task<Void, Never>?
     private var linesByStation: [Station.ID: [String]]?
     private let alerts = AlertCenter()

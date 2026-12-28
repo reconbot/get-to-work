@@ -91,8 +91,8 @@ final class WatchLink: NSObject {
     // MARK: What the Watch asks for
 
     /// Set these before sending anything too: iOS may have started the app only for the Watch's question.
-    var pocketWanted: ((PocketRequest) async -> PocketSchedule?)?
-    var stationsWanted: ((StationRequest) async -> [FoundStation])?
+    var pocketWanted: (@MainActor (PocketRequest) async -> PocketSchedule?)?
+    var stationsWanted: (@MainActor (StationRequest) async -> [FoundStation])?
 
     /// One nobody asked for, so the Watch has it before you leave the iPhone behind.
     func send(_ pocket: PocketSchedule) {
@@ -153,8 +153,8 @@ final class WatchLink: NSObject {
         guard WCSession.default.activationState == .activated, let data = Self.pack(request) else { throw WCError(.sessionNotActivated) }
         return try await withCheckedThrowingContinuation { continuation in
             // Both run off the main thread, and only one of them does.
-            WCSession.default.sendMessage([key: data]) { @Sendable in continuation.resume(returning: $0[answer] as? Data) }
-                errorHandler: { @Sendable in continuation.resume(throwing: $0) }
+            WCSession.default.sendMessage([key: data]) { @Sendable reply in continuation.resume(returning: reply[answer] as? Data) }
+                errorHandler: { @Sendable error in continuation.resume(throwing: error) }
         }
     }
 
