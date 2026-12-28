@@ -11,13 +11,13 @@ Get to Work has no accounts, ads, analytics or tracking. Your addresses, your lo
 The app saves these on your iPhone, and sends your Watch what it needs, using Apple's own connection between the two:
 
 - **Your destinations**: home, work, and the stations, places and addresses you save, with what you call each, where it is, its station, and the walk between them. Also the last five stations, places and addresses you picked. For a place or address you didn't save, that's only Apple Maps' ID for it, which says which place it is; one without an ID is forgotten when the app closes.
-- **Your trips**: the train you're following, the one it replaced and when you saw that, whether you seem to be on your way to it or on it, when to warn you to leave, the station the app takes for home until you set one, the destinations the widget offers and the one you last picked on it, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
+- **Your trips**: the train you're taking, the one it replaced and when you saw that, whether you seem to be on your way to it or on it, when to warn you to leave, the station the app takes for home until you set one, the destinations the widget offers and the one you last picked on it, and where the app expects you to go over the next day and a half, for the widget and your Watch to show. That says which stations and saved destinations, not where you are.
 - **Your trip as a Live Activity**: the app gives iOS your next step, when to leave, your train and what you call the place you're going, up to a week ahead for a reminder. iOS shows it on the Lock Screen, in the Dynamic Island and on your Watch, and may show it on a Mac or in a car that you've connected to your iPhone. Anyone who can see those screens can read it. To stop it, turn off **Live Activities** for the app in iOS Settings.
 - **Your reminders to leave**: where each is to, how often and on which days it comes, when you want to be there by, where you have to be for it to come, the days you skip, and how they notify you.
 - **Train times and forecasts**: the last ones downloaded, so the app works with no connection. Your Watch keeps the times of the trains and buses for the trip you picked and the ones you usually take, which your iPhone gives it.
 - **A debug log and crash reports**: what the app and its widget did, including when the app used your location, and what went wrong. The log names stations and trains, but not your addresses or position.
 
-**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch, and time your alerts and reminders to leave. It goes on with the screen off while you follow a train, and iOS shows that it's in use. **Background location** in the app's settings turns that off.
+**Location.** With your permission, the app uses your location to pick your station, find the train you're on, work out how late it's running, tell which trains you can still catch, and time your alerts and reminders to leave. It goes on with the screen off while you're on a journey, and iOS shows that it's in use. **Background location** in the app's settings turns that off.
 
 If you have a reminder to leave, background location is on, and you allow location "Always", iOS also tells the app when you've moved about 500 meters or more, even with the app closed, so a reminder is timed from where you are. That position stays on your iPhone, and isn't saved or sent anywhere. Without "Always", the app sends no reminders to leave.
 
@@ -47,7 +47,7 @@ We share your data with no one else. Any service we add that receives it will ha
 
 ## What you may send us
 
-- **Debug reports.** A report goes nowhere until you copy or share it. Besides the log, it names your stations, the train you're following and your device model. Anything you post in a GitHub issue is public.
+- **Debug reports.** A report goes nowhere until you copy or share it. Besides the log, it names your stations, the train you're taking and your device model. Anything you post in a GitHub issue is public.
 - **TestFlight.** If you test the app through TestFlight, Apple collects crash logs, usage and your feedback, and shares them with us, sometimes with your name and email address. Testers can't opt out, except by leaving the test. [Apple explains what it shares and how long it keeps it](https://www.apple.com/legal/privacy/data/en/test-flight/).
 - **App Store.** If you've allowed sharing with app developers, under **Settings → Privacy & Security → Analytics & Improvements**, Apple sends us crash logs and usage figures that don't identify you.
 

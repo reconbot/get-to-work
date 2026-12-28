@@ -84,9 +84,9 @@ struct WatchRideView: View {
                 Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
             }
             if !isFollowing {
-                Button { follow() } label: { Text("Follow").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
+                Button { follow() } label: { Text("Go").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Follow this \(train.noun)")
+                    .accessibilityLabel("Go with this \(train.noun)")
                     .padding(.top, 6)
             }
         }

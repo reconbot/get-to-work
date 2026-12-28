@@ -11,7 +11,7 @@ struct EndJourneyButton: View {
     }
 }
 
-/// Follow and End, which take turns in one spot.
+/// Go, which follows, and End, which take turns in one spot.
 struct JourneyButtonLabel: View {
     enum Kind { case follow, end }
     let kind: Kind
@@ -19,7 +19,7 @@ struct JourneyButtonLabel: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Text(kind == .end ? "End" : "Follow")
+        Text(kind == .end ? "End" : "Go")
             .font(font)
             .foregroundStyle(kind == .end ? palette.hurry : palette.ground)
             .padding(.horizontal, 14)
