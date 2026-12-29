@@ -105,90 +105,28 @@ xcrun simctl install "$phone" "$app"
 stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
 mkdir -p "$(dirname "$stage")"
 echo "iPhone ready at ${SECONDS}s"
-shoot "$phone" net.rbrtr.gettowork board-light -demo board
-shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
-shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
-shoot "$phone" net.rbrtr.gettowork start-light -demo start
-shoot "$phone" net.rbrtr.gettowork asking-light -demo board -asking YES
-shoot "$phone" net.rbrtr.gettowork getting-off-light -demo board -asking YES -getting-off YES
-shoot "$phone" net.rbrtr.gettowork nearby-light -demo nearby
-shoot "$phone" net.rbrtr.gettowork others-light -demo riding -others YES
-shoot "$phone" net.rbrtr.gettowork others-canceled-light -demo riding -canceled YES -others YES
-# A slow runner can take longer than usual to draw its first maps.
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-light -demo riding -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-map-light -demo riding
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-stations-light -demo riding -unfold YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-elsewhere-light -demo riding -elsewhere YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-canceled-light -demo riding -canceled YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-switched-light -demo riding -switched YES -steps YES
-# The map at each stretch: all that's left with the steps closed, then walking to the first train, on the subway, then the walk at the end.
-settle=12 shoot "$phone" net.rbrtr.gettowork journey-tomorrow-light -demo ahead -follow YES
-settle=12 shoot "$phone" net.rbrtr.gettowork subway-first-map-light -demo subway -follow YES -skip 3
-settle=12 shoot "$phone" net.rbrtr.gettowork leg-picked-light -demo board -follow YES -zoom YES -steps YES
-settle=12 shoot "$phone" net.rbrtr.gettowork walk-to-train-light -demo board -follow YES -steps YES
-settle=12 shoot "$phone" net.rbrtr.gettowork subway-first-light -demo subway -follow YES -skip 3 -steps YES
-settle=12 shoot "$phone" net.rbrtr.gettowork walk-from-train-light -demo board -follow YES -arrived YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork look-light -demo board -preview YES
-settle=9 shoot "$phone" net.rbrtr.gettowork change-steps-light -demo change -preview YES
-shoot "$phone" net.rbrtr.gettowork subway-light -demo subway
-shoot "$phone" net.rbrtr.gettowork bus-light -demo bus
-settle=9 shoot "$phone" net.rbrtr.gettowork bus-steps-light -demo bus -preview YES -steps YES
-shoot "$phone" net.rbrtr.gettowork city-bus-light -demo city-bus
-settle=9 shoot "$phone" net.rbrtr.gettowork city-bus-steps-light -demo city-bus -preview YES -steps YES
-settle=9 shoot "$phone" net.rbrtr.gettowork subway-steps-light -demo subway -preview YES -steps YES
-# Station 46 is Beacon, and 116 is where `-demo change` goes.
-shoot "$phone" net.rbrtr.gettowork picked-light -demo board -pick 46
-shoot "$phone" net.rbrtr.gettowork picked-start-light -demo board -pick 46 -leaving 116
-# The search over every station near both ends takes a few seconds in a simulator.
-settle=12 shoot "$phone" net.rbrtr.gettowork picked-address-light -demo board -theater YES
-settle=12 shoot "$phone" net.rbrtr.gettowork picked-address-from-work-light -demo board -theater YES -leaves-work YES
-settle=14 shoot "$phone" net.rbrtr.gettowork due-light -demo board -due YES
-shoot "$phone" net.rbrtr.gettowork search-light -demo board -search YES
-shoot "$phone" net.rbrtr.gettowork search-station-light -demo board -search YES -query bea
-# Apple Maps answers over the network, then draws each result's map.
-settle=20 shoot "$phone" net.rbrtr.gettowork search-place-light -demo board -search YES -query "beacon theatre"
-settle=20 shoot "$phone" net.rbrtr.gettowork search-address-light -demo board -search YES -query "477 main st, beacon"
-settle=20 shoot "$phone" net.rbrtr.gettowork search-typing-light -demo board -search YES -query "477 main st, bea"
-shoot "$phone" net.rbrtr.gettowork from-light -demo board -from YES
-settle=14 shoot "$phone" net.rbrtr.gettowork settings-light -demo board -theater YES -places YES
-settle=8 shoot "$phone" net.rbrtr.gettowork settings-end-light -demo board -places YES -settings-end YES
-settle=8 shoot "$phone" net.rbrtr.gettowork settings-leave-light -demo board -places YES -settings-leave YES
-settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
-settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
-settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
-shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
-# Apple's contact picker can't be closed from the app, and no sheet opens after it.
-is_open=
-settle=20 shoot "$phone" net.rbrtr.gettowork work-after-home-light -demo board -places YES -address search -query "bryant park"
-shoot "$phone" net.rbrtr.gettowork ahead-light -demo ahead
-# Scrolled to the end, then the same with Tomorrow tapped, which goes back to the top.
-settle=9 shoot "$phone" net.rbrtr.gettowork end-light -demo board -end YES
-settle=9 shoot "$phone" net.rbrtr.gettowork end-tomorrow-light -demo board -end YES -tomorrow YES
-shoot "$phone" net.rbrtr.gettowork when-light -demo ahead -when YES
-settle=9 shoot "$phone" net.rbrtr.gettowork preview-light -demo ahead -preview YES
-settle=9 shoot "$phone" net.rbrtr.gettowork preview-steps-light -demo ahead -preview YES -steps YES
-shoot "$phone" net.rbrtr.gettowork stale-light -demo board -stale YES
-shoot "$phone" net.rbrtr.gettowork debug-light -demo board -places YES -debug YES
-shoot "$phone" net.rbrtr.gettowork widget -demo widget
-shoot "$phone" net.rbrtr.gettowork widget-exceptions -demo widget -page 2
-shoot "$phone" net.rbrtr.gettowork widget-following -demo widget -page 3
-shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
-shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -asking YES
-shoot "$phone" net.rbrtr.gettowork live-activity -demo widget -page 6
-xcrun simctl ui "$phone" appearance dark
-shoot "$phone" net.rbrtr.gettowork board-dark -demo board
-shoot "$phone" net.rbrtr.gettowork asking-dark -demo board -asking YES
-shoot "$phone" net.rbrtr.gettowork change-dark -demo change
-shoot "$phone" net.rbrtr.gettowork subway-dark -demo subway
-shoot "$phone" net.rbrtr.gettowork nearby-dark -demo nearby
-shoot "$phone" net.rbrtr.gettowork settings-dark -demo board -places YES
-settle=8 shoot "$phone" net.rbrtr.gettowork reminder-dark -demo board -places YES -home YES -reminder YES
-shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
-settle=20 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
-settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -steps YES
+is_wanted() { return 0; }
+for n in {01..14}; do
+  is_open=
+  shoot "$phone" net.rbrtr.gettowork "contacts-$n" -demo board -places YES -address contacts
+  is_open=
+  settle=20 shoot "$phone" net.rbrtr.gettowork "work-$n" -demo board -places YES -address search -query "bryant park"
+  size=$(stat -f %z "build/shots/work-$n.png")
+  echo "work-$n: $size bytes"
+  if [ "$size" -lt 150000 ]; then
+    sleep 20
+    xcrun simctl io "$phone" screenshot "build/shots/later-$n.png"
+    xcrun simctl spawn "$phone" launchctl list | grep gettowork || true
+    pid=$(pgrep -f 'GetToWork.app/GetToWork' | head -1)
+    [ -z "$pid" ] || sample "$pid" 3 -file "build/shots/sample-$n.txt" > /dev/null || true
+    xcrun simctl spawn "$phone" log show --last 90s --predicate 'process == "GetToWork"' > "build/shots/log-$n.txt" || true
+  fi
+done
+cp ~/Library/Logs/DiagnosticReports/*GetToWork* build/shots/ 2> /dev/null || true
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
 sips -Z 1311 build/shots/*.png > /dev/null
+exit 0
 
 if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
 boot "$watch"
