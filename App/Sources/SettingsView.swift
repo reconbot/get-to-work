@@ -60,6 +60,8 @@ struct SettingsView: View {
                 if commute.reminderProblem != .turnedOff { ReminderProblem(commute: commute) }
             } header: { SettingsHeading("Location") }
 
+            Section { ContactSetting() } header: { SettingsHeading("Contacts") }
+
             Section {
                 // App Review asks for this link inside the app, as well as on the App Store (guideline 5.1.1).
                 Link(destination: URL(string: "https://github.com/reconbot/get-to-work/blob/main/PRIVACY.md")!) {

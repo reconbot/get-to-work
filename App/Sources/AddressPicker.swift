@@ -21,7 +21,10 @@ struct AddressPicker: View {
     @State private var problem: String?
     @State private var isLocating = false
     @State private var isSearching = false
-    @State private var contacts = ContactAddresses()
+    @State private var picker = ContactAddresses()
+    @State private var contacts = ContactSearch()
+    /// The contact's address you picked, until Apple Maps has found it.
+    @State private var chosen: ContactAddress?
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
@@ -35,6 +38,7 @@ struct AddressPicker: View {
                     .disabled(isLocating)
                     Button(action: chooseContact) { way("Choose from Contacts", "person.fill") }
                     if let problem { Text(problem).font(.helvetica(15, bold: true)).foregroundStyle(palette.hurry) }
+                    ContactResults(contacts: contacts, query: query, finding: chosen) { chosen = $0 }
                     ForEach(results) { address in
                         Button {
                             pick(address)
@@ -52,17 +56,26 @@ struct AddressPicker: View {
                         }
                     }
                     if !results.isEmpty { AppleMapsCredit() }
+                    if !query.isEmpty { ContactOffer(contacts: contacts, query: query) }
                 }
                 .mapRows()
             }
             .mapList()
-            .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Address")
+            .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: contacts.isOn ? "Address or contact" : "Address")
             .mapTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
         .task(id: query) { await search() }
+        .task(id: query) { await contacts.search(query) }
+        // Ends when this screen closes, so that nothing is picked after Cancel.
+        .task(id: chosen) {
+            guard let chosen else { return }
+            await use(chosen.address)
+            if !Task.isCancelled { self.chosen = nil }
+        }
+        .onChange(of: query) { chosen = nil }
         .task {
             guard let demo = AddressDemo.requested else { return }
             isSearching = true
@@ -82,15 +95,22 @@ struct AddressPicker: View {
         .frame(minHeight: 44)
     }
 
-    private func chooseContact() { contacts.pick { address in Task { await use(address) } } }
+    private func chooseContact() {
+        picker.pick { address in
+            Task {
+                // This screen can't close while the contact picker is still sliding away.
+                try? await Task.sleep(for: .milliseconds(600))
+                await use(address)
+            }
+        }
+    }
 
     /// One match is the address you chose. Otherwise the search shows what it found, or that it found nothing.
     private func use(_ contactAddress: String) async {
         let found = try? await AppleMaps.search(contactAddress)
+        guard !Task.isCancelled else { return }
         Debug.note("maps", "contact's address found \(found?.count ?? 0)")
         guard let match = found?.first, found?.count == 1 else { return query = contactAddress }
-        // This screen can't close while the contact picker is still sliding away.
-        try? await Task.sleep(for: .milliseconds(600))
         pick(match)
         dismiss()
     }

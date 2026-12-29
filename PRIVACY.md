@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 28, 2026.
+**Get to Work**, listed on the App Store as **Get Me To Work**, for iPhone and Apple Watch. In effect from December 29, 2026.
 
 Get to Work has no accounts, ads, analytics or tracking. Your addresses, your location and the trains you take stay on your iPhone and Apple Watch, except for what Apple Maps needs to find an address, measure a walk or draw a map. We don't sell your data, and we don't keep any of it on a server.
 
@@ -25,7 +25,9 @@ When you open the app on your Watch, it tells your iPhone where the Watch is, so
 
 The app doesn't save a history of where you've been. It saves your position only if you set home or work with "Use where I am now".
 
-**Contacts.** If you choose an address from Contacts, Apple's contact picker gives the app only the address you pick. The app can't read the rest of your contacts.
+**Contacts.** The app can search your contacts for an address, but only if you turn that on and allow it when iOS asks. You can let it see all of them or only some. It looks for the name you type, on your iPhone, and doesn't copy your contacts, send them to us or share them with anyone. The address you pick goes to Apple Maps, to find where it is. Its contact's name becomes what you call that place, so it's kept and shown wherever this page says that is.
+
+If you tap **Choose from Contacts** instead, Apple's contact picker gives the app only the address you pick, and the app needs no access to your contacts.
 
 If you back up your iPhone, to iCloud or a computer, the backup can include the app's data.
 
@@ -36,7 +38,7 @@ Any service on the internet sees the internet (IP) address a request comes from,
 | Service | What it's sent | Why |
 | --- | --- | --- |
 | **Our train data server**, run on Amazon Web Services | Which file is wanted, and a key that's the same for everyone with the app. There's a file for each railroad, for each group of subway lines and for the Bee-Line buses, and the app asks for the ones with your trains. Never your location, stations or addresses. | Train times, delays and tracks |
-| **Apple Maps** | What you type when you search for an address or destination, or the address you pick from Contacts; your position, when you tap "Use where I am now"; the IDs of the places and addresses you picked lately, when you open the search; the positions of the addresses you save, go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
+| **Apple Maps** | What you type when you search for an address or destination, which can be a contact's name, or the address you pick from your contacts; your position, when you tap "Use where I am now"; the IDs of the places and addresses you picked lately, when you open the search; the positions of the addresses you save, go to or start from, with their stations; and the area of each map shown, including the small ones beside search results. | Finding addresses, measuring walks and drawing maps |
 | **National Weather Service**, part of the US government | The positions of the stations at each end of your trip. Never your own position or addresses, though a station can suggest where you live or work. | The forecast, and whether it's raining |
 
 A copy of the app built from the public source code may get train data straight from the MTA, and bus data from Westchester County's supplier, instead of from our server. They're sent nothing more than our server would be.
@@ -56,6 +58,7 @@ We use these only to fix and improve the app.
 ## Your choices
 
 - **Location**: turn it off under **Settings → Privacy & Security → Location Services**. You can still pick stations and search for addresses by hand. To stop the app from following where you are when it's closed, turn off **Background location** in the app's settings, or change location to **While Using the App**.
+- **Contacts**: turn off **Search your contacts** in the app's settings, or change which ones the app can see under **Settings → Privacy & Security → Contacts**.
 - **Saved destinations**: remove any of them, home and work included, in the app's settings. Its reminders go with it. With no address saved, Apple Maps is asked for a walk only when you pick one.
 - **Recent stations, places and addresses**: tap **Clear** beside **Recent** when you search.
 - **Logs and crash reports**: clear them under **Settings → Debug → Clear logs** in the app.
