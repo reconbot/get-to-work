@@ -81,7 +81,10 @@ private struct MapList: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .listStyle(.plain)
+            // A plain list pins each heading as you scroll, with nothing behind it to hide the rows underneath.
+            .listStyle(.grouped)
+            // Before iOS 26 a grouped list capitalizes its headings.
+            .textCase(nil)
             .scrollContentBackground(.hidden)
             .background(palette.ground)
             .tint(palette.text)
