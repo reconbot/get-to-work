@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.1](https://github.com/reconbot/get-to-work/compare/v0.21.0...v0.21.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* keep headings from covering the rows as a list scrolls ([#82](https://github.com/reconbot/get-to-work/issues/82)) ([92a5ea4](https://github.com/reconbot/get-to-work/commit/92a5ea4476d265f690b8c054f1ae17f841317e8e))
+
+
+### Performance Improvements
+
+* compress the Schedule the iPhone saves ([#81](https://github.com/reconbot/get-to-work/issues/81)) ([9b61b2a](https://github.com/reconbot/get-to-work/commit/9b61b2aad608c4a4e1c0c1cc243a1c5093f96884))
+* compress the Schedules in the build ([#79](https://github.com/reconbot/get-to-work/issues/79)) ([73e6761](https://github.com/reconbot/get-to-work/commit/73e6761e9a0279aa9274f5a64f477b3383034143))
+
 ## [0.21.0](https://github.com/reconbot/get-to-work/compare/v0.20.0...v0.21.0) (2026-12-28)
 
 
