@@ -83,11 +83,16 @@ extension FeedStore {
         return try! Schedule(packed: (Data(contentsOf: file) as NSData).decompressed(using: .lzfse) as Data)
     }
 
-    private static func downloaded() -> Schedule? { (try? Data(contentsOf: scheduleFile)).flatMap { try? Schedule(packed: $0) } }
+    private static func downloaded() -> Schedule? {
+        guard let saved = try? Data(contentsOf: scheduleFile) else { return nil }
+        // Up to 0.21, saved as it came.
+        let packed = (try? (saved as NSData).decompressed(using: .lzfse) as Data) ?? saved
+        return try? Schedule(packed: packed)
+    }
 
     private static func save(_ packed: Data) throws {
         try FileManager.default.createDirectory(at: AppGroup.support, withIntermediateDirectories: true)
-        try packed.write(to: scheduleFile, options: .atomic)
+        try (packed as NSData).compressed(using: .lzfse).write(to: scheduleFile, options: .atomic)
     }
 
     /// The date the Schedule with this ETag was last the MTA's latest, for one unchanged since it was saved.
