@@ -32,12 +32,6 @@ final class Duo: XCTestCase {
             shoot("when", 8, "-demo", "ahead", "-when", "YES", pose: pose)
             shoot("board-largest", 8, "-demo", "board", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", pose: pose)
         }
-
-        // Half folded, like a book.
-        hinge.angle = .pi * 0.6
-        sleep(5)
-        shoot("board", 12, "-demo", "board", pose: "half")
-        shoot("journey", 20, "-demo", "riding", "-steps", "YES", pose: "half")
     }
 
     @MainActor private func shoot(_ name: String, _ seconds: UInt32, _ arguments: String..., pose: String) {

@@ -19,13 +19,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # The app CI built last, because only pictures change here.
+      # The app CI built last on main, because only pictures change here.
       - name: Get the app
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build
-          app=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=app" --jq '[.artifacts[] | select(.expired | not)][0] | "\(.id) \(.workflow_run.head_sha)"')
+          app=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=app" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")][0] | "\(.id) \(.workflow_run.head_sha)"')
           echo "$app"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${app%% *}/zip" > build/app.zip
           unzip -q build/app.zip -d build
