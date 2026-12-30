@@ -2,7 +2,7 @@ name: iPhone Duo
 
 on:
   pull_request:
-    paths: ["scripts/duo*", ".github/workflows/duo.yml"]
+    paths: ["scripts/duo/**", ".github/workflows/duo.yml"]
 
 concurrency:
   group: duo-${{ github.ref }}
@@ -30,7 +30,12 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${app%% *}/zip" > build/app.zip
           unzip -q build/app.zip -d build
           tar -xzf build/app.tgz -C build
-      - run: scripts/duo.sh build/GetToWork.app
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - run: scripts/duo/run.sh build/GetToWork.app
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() }}
         with:
