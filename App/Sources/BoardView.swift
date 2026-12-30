@@ -102,10 +102,11 @@ struct BoardView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
             }
-            header
-            UmbrellaSign(commute: commute)
+            if !isLargeType { top }
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    // It would leave the Trains no room.
+                    if isLargeType { top }
                     if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
                     if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
                     if commute.plannedStart == nil, let nearby = commute.nearby { nearbyPanel(nearby) }
@@ -125,6 +126,13 @@ struct BoardView: View {
         .foregroundStyle(palette.text)
         .background(palette.ground)
         .tint(palette.line("Harlem"))
+    }
+
+    private var isLargeType: Bool { typeSize.isAccessibilitySize }
+
+    @ViewBuilder private var top: some View {
+        header
+        UmbrellaSign(commute: commute)
     }
 
     /// Every Train as a stop: those just gone or out of reach, now, then those to come.
@@ -156,16 +164,26 @@ struct BoardView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+            if isLargeType {
                 bar
-                round("Settings", "gearshape.fill") { showsPlaces = true }
+                from
+                HStack(spacing: 8) {
+                    swap { RoundLabel(symbol: Self.swapSymbol) }
+                    settings
+                }
+                .padding(.bottom, 4)
+            } else {
+                HStack(spacing: 8) {
+                    bar
+                    settings
+                }
+                from
             }
-            from
             DueLine(commute: commute)
             // Beside the chips the freshness wraps to two lines; large type needs a line of its own.
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
-                HStack(spacing: 8) {
+                Beside(spacing: 8, stackedSpacing: 8) {
                     chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
                     chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
                     chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
@@ -177,8 +195,7 @@ struct BoardView: View {
                         .font(.helvetica(13, bold: commute.feedWarning != nil))
                         .foregroundStyle(commute.feedWarning != nil ? palette.warning : palette.text)
                         .multilineTextAlignment(typeSize > .large ? .leading : .trailing)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
+                        .lines(2, shrinkingTo: 0.7)
                         .frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .trailing)
                 }
             }
@@ -194,24 +211,26 @@ struct BoardView: View {
         return HStack(spacing: 0) {
             Button { picking = .destination } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: "magnifyingglass").fontWeight(.bold)
+                    if !isLargeType || words == nil { Image(systemName: "magnifyingglass").fontWeight(.bold) }
                     if let words {
                         let name = Text(words.name).font(.helvetica(21, bold: true))
                         // Beside a long name there's room for only a sliver of it.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 9) {
+                        if isLargeType { name } else {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 9) {
+                                    name
+                                    Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
+                                }
                                 name
-                                Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
                             }
-                            name
                         }
                     } else {
                         Text("Where to?").font(.helvetica(19)).foregroundStyle(palette.faint)
                     }
                     Spacer(minLength: 0)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lines(1, shrinkingTo: 0.7)
+                .multilineTextAlignment(.leading)
                 .padding(.leading, 16)
                 .frame(minHeight: 52)
                 .contentShape(.rect)
@@ -224,7 +243,13 @@ struct BoardView: View {
             }
         }
         .padding(.trailing, 6)
-        .overlay { Capsule().strokeBorder(palette.text, lineWidth: 3).allowsHitTesting(false) }
+        .overlay {
+            Group {
+                // A capsule around several lines would cut their corners.
+                if isLargeType { RoundedRectangle(cornerRadius: 26).strokeBorder(palette.text, lineWidth: 3) } else { Capsule().strokeBorder(palette.text, lineWidth: 3) }
+            }
+            .allowsHitTesting(false)
+        }
     }
 
     private var from: some View {
@@ -235,21 +260,28 @@ struct BoardView: View {
                     if commute.startPick == nil { Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)) }
                 }
                 .foregroundStyle(commute.startPick == nil ? palette.faint : palette.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lines(1, shrinkingTo: 0.7)
+                .multilineTextAlignment(.leading)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .accessibilityHint("Picks another start")
             if commute.startPick != nil { clear("Start from where you are") { commute.start(from: nil) } }
             Spacer(minLength: 8)
-            Button { withAnimation { commute.swap() } } label: {
-                Image(systemName: "arrow.up.arrow.down").font(.system(size: 18, weight: .bold)).frame(width: 48, height: 44).contentShape(.rect)
+            if !isLargeType {
+                swap { Image(systemName: Self.swapSymbol).font(.system(size: 18, weight: .bold)).frame(width: 48, height: 44).contentShape(.rect) }
             }
-            .accessibilityLabel("Swap start and destination")
         }
         .padding(.leading, 4)
     }
+
+    private static let swapSymbol = "arrow.up.arrow.down"
+
+    private func swap(@ViewBuilder label: () -> some View) -> some View {
+        Button { withAnimation { commute.swap() } } label: { label() }.accessibilityLabel("Swap start and destination")
+    }
+
+    private var settings: some View { round("Settings", "gearshape.fill") { showsPlaces = true } }
 
     /// "From Beacon", or "From Work, Grand Central": which Station it is matters most here.
     private var fromLine: String {
@@ -312,9 +344,9 @@ struct BoardView: View {
 
     private func dayRow(_ day: Date, color: Color, isFirst: Bool) -> some View {
         LineRow(above: .line(color), below: .line(color)) {
-            HStack {
+            Beside {
                 Text(day.day(from: commute.now)).font(.helvetica(18, bold: true)).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                BesideSpacer(minLength: 8)
                 if isFirst, let start = commute.plannedStart {
                     Button { picksStart = true } label: { Text("After \(start.clock)").font(.helvetica(15)).underline().frame(minHeight: 44) }
                         .buttonStyle(.plain)

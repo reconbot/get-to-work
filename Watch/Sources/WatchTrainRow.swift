@@ -20,7 +20,7 @@ struct WatchTrainRow: View {
         let track = LineTrack.line(palette.line(outlook.option.legs[outlook.option.mainLeg].line))
         LineRow(mark: StopMark(kind: mark), above: track, below: track) {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Beside(alignment: .firstTextBaseline, spacing: 6) {
                     column(plan.leaveBy == nil ? outlook.option.legs[0].kind : "Leave", leaves).besideStop()
                     column(plan.finish?.name ?? destination ?? "Arrive", plan.arrival.time)
                 }
@@ -45,8 +45,7 @@ struct WatchTrainRow: View {
                 .strikethrough(outlook.isCanceled)
                 .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .lines(1, shrinkingTo: 0.6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }

@@ -23,6 +23,7 @@ struct SpotPicker: View {
     @State private var chosen: ContactAddress?
     @State private var lines: [Station.ID: [String]] = [:]
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
 
     /// More than this pushes the places and addresses off the screen.
@@ -151,34 +152,38 @@ struct SpotPicker: View {
     /// Apple's terms (Attachment 6, 2.4) ask for its map wherever its answers are shown:
     /// https://developer.apple.com/support/terms/apple-developer-program-license-agreement/
     private func address(_ found: Found) -> some View {
-        let place = found.place
+        let place = found.place, isLarge = typeSize.isAccessibilitySize
         return HStack(spacing: 8) {
             Button {
                 choose(found)
             } label: {
-                HStack(spacing: 12) {
+                Beside(spacing: 12, stackedSpacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(place.name ?? place.address).font(.helvetica(19, bold: true))
                         Text(place.address).font(.helvetica(14)).foregroundStyle(palette.faint)
                         Text("Near \(commute.station(place.station))").font(.helvetica(14)).foregroundStyle(palette.faint)
                     }
-                    .lineLimit(2)
+                    .lines(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     MiniMap(coordinate: place.coordinate)
                 }
                 .contentShape(.rect)
             }
-            StarButton(commute: commute, spot: .address(place))
+            if !isLarge { StarButton(commute: commute, spot: .address(place)) }
         }
+        // Beside the map, where it takes no room from the words.
+        .overlay(alignment: .bottomTrailing) { if isLarge { StarButton(commute: commute, spot: .address(place)) } }
         .buttonStyle(.plain)
     }
 
     private func spot(_ spot: Spot) -> some View {
-        HStack(spacing: 8) {
-            let words = commute.words(for: spot)
-            row(words.name, detail(spot) ?? words.detail, symbol: spot.symbol) { choose(spot) }
-            if spot.role == nil { StarButton(commute: commute, spot: spot) }
+        let words = commute.words(for: spot), hasStar = spot.role == nil, isLarge = typeSize.isAccessibilitySize
+        return HStack(spacing: 8) {
+            row(words.name, detail(spot) ?? words.detail, symbol: spot.symbol, leavesCorner: hasStar && isLarge) { choose(spot) }
+            if hasStar, !isLarge { StarButton(commute: commute, spot: spot) }
         }
+        // Below the name, which needs the whole width.
+        .overlay(alignment: .bottomTrailing) { if hasStar, isLarge { StarButton(commute: commute, spot: spot) } }
         .buttonStyle(.plain)
     }
 
@@ -188,13 +193,15 @@ struct SpotPicker: View {
         return commute.schedule.station(id)?.detail(lines: lines)
     }
 
-    private func row(_ name: String, _ detail: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func row(_ name: String, _ detail: String, symbol: String, leavesCorner: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 13) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .bold)).frame(width: 36, height: 36).background(palette.chip, in: .circle)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: symbol).font(.system(size: 14, weight: .bold)).frame(width: 36, height: 36).background(palette.chip, in: .circle)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(.helvetica(19, bold: true))
-                    Text(detail).font(.helvetica(14)).foregroundStyle(palette.faint)
+                    Text(detail).font(.helvetica(14)).foregroundStyle(palette.faint).padding(.trailing, leavesCorner ? 52 : 0)
                 }
                 Spacer(minLength: 0)
             }

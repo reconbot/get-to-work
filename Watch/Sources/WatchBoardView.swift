@@ -123,7 +123,7 @@ struct WatchBoardView: View {
             LineRow(mark: mark.map { StopMark(kind: $0) }, above: .line(color), below: .line(color)) {
                 Text(name)
                     .font(.system(.headline, weight: .bold))
-                    .lineLimit(2)
+                    .lines(2)
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                     .background(palette.chip, in: .rect(cornerRadius: 12))
@@ -138,7 +138,7 @@ struct WatchBoardView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Button { commute.go(to: due.destination) } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(name) by \(due.by.time)").font(.system(.footnote, weight: .bold)).lineLimit(2)
+                    Text("\(name) by \(due.by.time)").font(.system(.footnote, weight: .bold)).lines(2)
                     Text("Leave by \(due.leaveBy.time)").font(.footnote).foregroundStyle(palette.faint)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,8 +168,7 @@ struct WatchBoardView: View {
                 Text(umbrella.brief).font(.footnote)
                 if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .lines(1, shrinkingTo: 0.7)
             .accessibilityElement(children: .combine)
         } else if let gap = commute.forecastGap {
             Text(gap).font(.caption2).foregroundStyle(palette.faint)
@@ -188,7 +187,7 @@ struct WatchBoardView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text(destinationName) + Text("\u{A0}") + Text(Image(systemName: "chevron.down")).font(.footnote))
                         .font(.system(.headline, weight: .bold))
-                        .lineLimit(2)
+                        .lines(2)
                     if commute.trip != nil, let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -212,7 +211,7 @@ struct WatchBoardView: View {
     /// Side by side, so the next Train stays in sight.
     private var earlierRow: some View {
         LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
-            HStack(spacing: 6) {
+            Beside(spacing: 6) {
                 Text("Earlier").font(.footnote).accessibilityHidden(true)
                 ForEach(commute.earlier) { outlook in
                     Button { viewing = outlook.option } label: {
@@ -237,7 +236,7 @@ struct WatchBoardView: View {
         Button { commute.follow(ride.option) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Nearby: the \(ride.option.departure.time)", systemImage: "location.fill").font(.system(.footnote, weight: .bold))
-                Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lines(2, shrinkingTo: 0.7)
                 Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(palette.faint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

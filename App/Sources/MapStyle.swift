@@ -1,9 +1,10 @@
 import SwiftUI
 
 extension Font {
-    /// `sign`, growing with the reader's text size.
+    /// `sign`, growing with the reader's text size as Apple's style nearest in size does: the larger, the less.
     static func helvetica(_ size: CGFloat, bold: Bool = false) -> Font {
-        .custom(bold ? "HelveticaNeue-Bold" : "HelveticaNeue", size: size, relativeTo: size > 24 ? .title : .body)
+        let style: TextStyle = size > 30 ? .largeTitle : size > 24 ? .title : size > 21 ? .title2 : size > 17 ? .title3 : .body
+        return .custom(bold ? "HelveticaNeue-Bold" : "HelveticaNeue", size: size, relativeTo: style)
     }
 }
 
@@ -17,6 +18,9 @@ struct WideButtonStyle: ButtonStyle {
         configuration.label
             .font(.helvetica(18, bold: true))
             .foregroundStyle(kind == .main ? palette.ground : palette.text)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background { if kind == .main { Capsule().fill(palette.text) } else { Capsule().strokeBorder(palette.text, lineWidth: 2.5) } }
             .contentShape(.capsule)

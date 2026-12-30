@@ -56,8 +56,8 @@ struct WatchSpotPicker: View {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.footnote).frame(width: 20)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(name).font(.system(.headline, weight: .bold)).lineLimit(2)
-                    Text(detail).font(.footnote).foregroundStyle(palette.faint).lineLimit(2)
+                    Text(name).font(.system(.headline, weight: .bold)).lines(2)
+                    Text(detail).font(.footnote).foregroundStyle(palette.faint).lines(2)
                 }
             }
         }

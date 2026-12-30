@@ -8,6 +8,7 @@ struct DepartureRow: View {
     let now: Date
     let above, below: LineTrack
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var leg: Option.Leg { outlook.option.legs[0] }
     private var isLate: Bool { !outlook.isCanceled && outlook.minutesLate > 0 }
@@ -15,20 +16,22 @@ struct DepartureRow: View {
     var body: some View {
         LineRow(mark: StopMark(kind: outlook.isCanceled ? .canceled : .minor), above: above, below: below) {
             VStack(alignment: .leading, spacing: 3) {
+                let headsign = Text(leg.headsign).font(.helvetica(17))
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(outlook.departure.time)
                         .font(.helvetica(26, bold: true))
                         .strikethrough(outlook.isCanceled)
                         .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
                         .layoutPriority(1)
-                    Text(leg.headsign).font(.helvetica(17))
+                    if !typeSize.isAccessibilitySize { headsign }
                     Spacer(minLength: 0)
                     RowChevron(opens: true)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .besideStop()
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if typeSize.isAccessibilitySize { headsign }
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
                     TrainTag(leg: leg, font: .helvetica(14, bold: true), isCanceled: outlook.isCanceled)
                     Text(details)
                         .font(.helvetica(15, bold: isLate))
@@ -91,9 +94,9 @@ struct GettingOffPicker: View {
                             dismiss()
                         } label: {
                             LineRow(mark: StopMark(kind: isLast ? .next : .minor), above: color, below: isLast ? .none : color) {
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Beside(alignment: .firstTextBaseline, spacing: 12) {
                                     Text(calls[index].station.name).font(.helvetica(19, bold: true))
-                                    Spacer(minLength: 0)
+                                    BesideSpacer(minLength: 0)
                                     Text(ride.expected(calls[index], leg: 0).arrival.time).font(.helvetica(17))
                                 }
                                 .frame(minHeight: 48)

@@ -16,6 +16,8 @@ Local checks, before pushing:
 
 `-demo board`, `nearby`, `riding`, `change`, `subway`, `bus`, `city-bus`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
 
+Large text (`Shared/LargeText.swift`): every screen reads at every text size, up to the largest accessibility one. Words wrap, or go one above the other (`Beside`), and the screen scrolls; shrink or cut them only where the box can't grow, such as a widget. After a layout change, ask for its `-largest` screenshot.
+
 A pasted debug report, or a bug only a device shows: `docs/debugging.md`. New code that can fail on a device should `Debug.note` why, without addresses or positions.
 
 Open a PR as a draft, which runs only the Linux job, and mark it ready when it's finished: that builds the apps on a Mac and takes the screenshots. Later pushes rebuild without screenshots; for new ones, make it a draft and then ready.

@@ -93,7 +93,7 @@ struct DestinationView: View {
             Group {
                 ForEach(reminders) { reminder in
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 13) {
+                        Beside(spacing: 13, stackedSpacing: 8) {
                             Button { opened = reminder.id } label: { row(reminder) }
                             Toggle(reminder.when, isOn: isOn(reminder)).labelsHidden()
                         }

@@ -5,11 +5,12 @@ import SwiftUI
 struct DueLine: View {
     let commute: Commute
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let due = commute.due {
             let isShown = commute.destination?.isSame(as: due.destination) == true
-            HStack(spacing: 0) {
+            Beside(spacing: 0) {
                 if isShown {
                     words("Be there", due)
                 } else {
@@ -17,7 +18,7 @@ struct DueLine: View {
                         .accessibilityHint("Shows its trains")
                 }
                 Button { withAnimation { commute.skip(due) } } label: {
-                    Text("Skip").font(.helvetica(15)).underline().padding(.horizontal, 12).frame(minHeight: 48).contentShape(.rect)
+                    Text("Skip").font(.helvetica(15)).underline().padding(.horizontal, typeSize.isAccessibilitySize ? 0 : 12).frame(minHeight: 48).contentShape(.rect)
                 }
                 .layoutPriority(1)
                 .accessibilityHint("Skips it and its reminder")
@@ -31,8 +32,7 @@ struct DueLine: View {
     private func words(_ name: String, _ due: RoutineJourney) -> some View {
         Text("\(name) by \(due.by.time), leave by \(due.leaveBy.time)")
             .font(.helvetica(16, bold: true))
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
+            .lines(2, shrinkingTo: 0.8)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
     }
 }
