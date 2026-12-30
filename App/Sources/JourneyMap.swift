@@ -24,6 +24,7 @@ struct JourneyMap: View {
         let tracks = ride.option.legs.map { Track(line: $0.line, points: commute.schedule.path(of: $0).points.map(CLLocationCoordinate2D.init)) }
         GeometryReader { geometry in
             let frame = frame(in: CGSize(width: geometry.size.width, height: geometry.size.height - panelHeight))
+            let _ = NSLog("MAPFIX body size=%.0fx%.0f insets top=%.0f right=%.0f bottom=%.0f panel=%.0f settled=%d", geometry.size.width, geometry.size.height, geometry.safeAreaInsets.top, geometry.safeAreaInsets.trailing, geometry.safeAreaInsets.bottom, panelHeight, isSettled ? 1 : 0)
             MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size,
                       view: MapView(left: frame.minX, top: frame.minY, width: frame.width, panelHeight: panelHeight), glides: isSettled)
         }
@@ -102,6 +103,7 @@ private struct MovingMap: View {
         map(metresPerPoint: mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude))
             .onMapCameraChange(frequency: .continuous) {
                 motion.lastMove = .now
+                NSLog("MAPFIX camera width=%.0f height=%.0f wanted=%.0f", $0.rect.width, $0.rect.height, motion.rect.width)
                 // Panning only shifts the names, so they're laid out again only for a zoom.
                 if abs($0.rect.width / (visibleWidth ?? view.width) - 1) > 0.03 { visibleWidth = $0.rect.width }
             }
@@ -117,6 +119,7 @@ private struct MovingMap: View {
                 // What `.snappy` takes, and longer when the phone is busy.
                 try? await Task.sleep(for: .milliseconds(600))
                 await stop(for: .milliseconds(200))
+                NSLog("MAPFIX waited cancelled=%d", Task.isCancelled ? 1 : 0)
                 if !Task.isCancelled { land() }
             }
             .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
@@ -168,6 +171,9 @@ private struct MovingMap: View {
     }
 
     private func show() {
+        // MAPFIX
+        NSLog("MAPFIX show glides=%d size=%.0fx%.0f panel=%.0f clear=%.0f byUser=%d", glides ? 1 : 0, size.width, size.height, view.panelHeight, clearHeight ?? -1, position.positionedByUser ? 1 : 0)
+        if UserDefaults.standard.bool(forKey: "mapfix"), let clearHeight, clearHeight > size.height * 0.8 { return land() }
         guard glides else { return land() }
         motion.rect = view.rect(in: size, above: clearHeight ?? view.panelHeight)
         // Once you've moved the map, it comes back by itself.
@@ -178,6 +184,7 @@ private struct MovingMap: View {
 
     /// Changes the room for the panel and what fills it together, which leaves the map where it is.
     private func land() {
+        NSLog("MAPFIX land size=%.0fx%.0f panel=%.0f clear=%.0f width=%.0f", size.width, size.height, view.panelHeight, clearHeight ?? -1, view.width)
         motion.rect = view.rect(in: size, above: view.panelHeight)
         withTransaction(Transaction(animation: nil)) {
             clearHeight = view.panelHeight

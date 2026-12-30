@@ -10,27 +10,21 @@ final class Duo: XCTestCase {
         let device = XCUIDevice.shared
 
         // It starts closed.
-        // Taken before, while they were still loading.
-        shoot("settings", 20, "-demo", "board", "-places", "YES", pose: "closed")
-        shoot("journey", 25, "-demo", "riding", "-steps", "YES", pose: "closed")
-        shoot("journey-map", 25, "-demo", "riding", pose: "closed")
-        shoot("search", 8, "-demo", "board", "-search", "YES", pose: "closed")
-
+        shootMaps(pose: "closed")
         hinge.angle = .pi
         for (pose, orientation) in [("open-portrait", UIDeviceOrientation.portrait), ("open-landscape", .landscapeLeft)] {
             sleep(5)
             device.orientation = orientation
             sleep(5)
-            shoot("board", 12, "-demo", "board", pose: pose)
-            shoot("asking", 6, "-demo", "board", "-asking", "YES", pose: pose)
-            shoot("nearby", 6, "-demo", "nearby", pose: pose)
-            shoot("journey", 20, "-demo", "riding", "-steps", "YES", pose: pose)
-            shoot("journey-map", 20, "-demo", "riding", pose: pose)
-            shoot("look", 12, "-demo", "board", "-preview", "YES", pose: pose)
-            shoot("search", 8, "-demo", "board", "-search", "YES", pose: pose)
-            shoot("settings", 16, "-demo", "board", "-places", "YES", pose: pose)
-            shoot("when", 8, "-demo", "ahead", "-when", "YES", pose: pose)
-            shoot("board-largest", 8, "-demo", "board", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", pose: pose)
+            shootMaps(pose: pose)
+        }
+    }
+
+    @MainActor private func shootMaps(pose: String) {
+        for (fix, name) in [("NO", "before"), ("YES", "after")] {
+            shoot("journey-\(name)", 12, "-demo", "riding", "-steps", "YES", "-mapfix", fix, pose: pose)
+            shoot("journey-map-\(name)", 12, "-demo", "riding", "-mapfix", fix, pose: pose)
+            shoot("look-\(name)", 10, "-demo", "board", "-preview", "YES", "-mapfix", fix, pose: pose)
         }
     }
 

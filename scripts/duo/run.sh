@@ -52,6 +52,7 @@ TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -project scripts/duo/D
   exit 1
 }
 rm -f "$shots/request"
+xcrun simctl spawn "$duo" log show --last 30m --style compact --predicate 'eventMessage BEGINSWITH "MAPFIX"' > "$shots/map.log" || true
 sips -Z 1311 "$shots"/*.png > /dev/null
 # One color all over makes a small file: a display that was off.
 dark=$(find "$shots" -name '*.png' -size -30k)
