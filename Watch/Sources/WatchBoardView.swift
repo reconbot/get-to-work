@@ -10,6 +10,7 @@ struct WatchBoardView: View {
     @State private var picking = UserDefaults.standard.bool(forKey: "search") ? Picking.destination : nil
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Picking: Identifiable {
         case destination, start
@@ -67,14 +68,15 @@ struct WatchBoardView: View {
         let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
-        header(start)
+        // At the accessibility sizes these keep to an ordinary one, so that the next Train isn't pushed off the screen.
+        header(start).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         if let due = commute.due { LineRow(above: .line(start), below: .line(start)) { dueCard(due) } }
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
-            LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
+            LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         if let missing = commute.missingEnd { ask(missing, color) }
         // You may only get to this once you're on board.
-        if !commute.earlier.isEmpty { earlierRow }
+        if !commute.earlier.isEmpty { earlierRow.dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
         if let notice = commute.pocketNotice {
             LineRow(above: .line(color), below: .line(color)) { Text(notice).font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8) }
         } else if commute.isSearching, commute.upcoming.isEmpty {
@@ -123,7 +125,7 @@ struct WatchBoardView: View {
             LineRow(mark: mark.map { StopMark(kind: $0) }, above: .line(color), below: .line(color)) {
                 Text(name)
                     .font(.system(.headline, weight: .bold))
-                    .lineLimit(2)
+                    .lines(2)
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                     .background(palette.chip, in: .rect(cornerRadius: 12))
@@ -138,7 +140,7 @@ struct WatchBoardView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Button { commute.go(to: due.destination) } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(name) by \(due.by.time)").font(.system(.footnote, weight: .bold)).lineLimit(2)
+                    Text("\(name) by \(due.by.time)").font(.system(.footnote, weight: .bold)).lines(2)
                     Text("Leave by \(due.leaveBy.time)").font(.footnote).foregroundStyle(palette.faint)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,20 +158,22 @@ struct WatchBoardView: View {
         .padding(.vertical, 6)
     }
 
+    private var isLargeType: Bool { typeSize.isAccessibilitySize }
+
     @ViewBuilder private var umbrella: some View {
         if let umbrella = commute.umbrella {
             VStack(alignment: .leading, spacing: 3) {
-                Label(umbrella.title, systemImage: "umbrella.fill")
+                Label(isLargeType ? umbrella.brief : umbrella.title, systemImage: "umbrella.fill")
                     .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(palette.ground)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(palette.text, in: .rect(cornerRadius: 8))
-                Text(umbrella.brief).font(.footnote)
+                if !isLargeType { Text(umbrella.brief).font(.footnote) }
                 if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(isLargeType ? 0.6 : 0.7)
             .accessibilityElement(children: .combine)
         } else if let gap = commute.forecastGap {
             Text(gap).font(.caption2).foregroundStyle(palette.faint)
@@ -188,7 +192,8 @@ struct WatchBoardView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text(destinationName) + Text("\u{A0}") + Text(Image(systemName: "chevron.down")).font(.footnote))
                         .font(.system(.headline, weight: .bold))
-                        .lineLimit(2)
+                        .lineLimit(isLargeType ? 1 : 2)
+                        .minimumScaleFactor(isLargeType ? 0.7 : 1)
                     if commute.trip != nil, let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -213,7 +218,7 @@ struct WatchBoardView: View {
     private var earlierRow: some View {
         LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
             HStack(spacing: 6) {
-                Text("Earlier").font(.footnote).accessibilityHidden(true)
+                if !isLargeType { Text("Earlier").font(.footnote).accessibilityHidden(true) }
                 ForEach(commute.earlier) { outlook in
                     Button { viewing = outlook.option } label: {
                         Text(outlook.departure.time)
@@ -237,7 +242,7 @@ struct WatchBoardView: View {
         Button { commute.follow(ride.option) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Nearby: the \(ride.option.departure.time)", systemImage: "location.fill").font(.system(.footnote, weight: .bold))
-                Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(commute.arrivalLine(ride)).font(.system(.title3, weight: .bold)).lines(2, shrinkingTo: 0.7)
                 Text(commute.nextStep(ride).delay).font(.footnote).foregroundStyle(palette.faint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

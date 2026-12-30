@@ -13,9 +13,11 @@ struct ThenNote: View {
             let outlook = Outlook(ride.option, realtime: commute.realtime), train = ride.option.legs[leg]
             let minutes = outlook.legs[leg].departure.minutes(from: ride.expected(ride.option.legs[leg - 1].calls.last!, leg: leg - 1).arrival)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Then")
-                    TrainTag(leg: train, font: .helvetica(14, bold: true))
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("Then")
+                        TrainTag(leg: train, font: .helvetica(14, bold: true))
+                    }
                     Text(outlook.trainWords(leg: leg, namesEnd: true))
                 }
                 .font(.helvetica(15, bold: true))

@@ -25,14 +25,16 @@ struct DueLine: View {
             .padding(.leading, 14)
             .background(palette.card, in: .rect(cornerRadius: 12))
             .padding(.bottom, 4)
+            // Larger, it would push the Trains it's about off the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 
     private func words(_ name: String, _ due: RoutineJourney) -> some View {
         Text("\(name) by \(due.by.time), leave by \(due.leaveBy.time)")
             .font(.helvetica(16, bold: true))
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
+            .lines(2, shrinkingTo: 0.8)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
     }
 }

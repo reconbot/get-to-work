@@ -16,14 +16,13 @@ struct NearbyPanel: View {
                 Spacer(minLength: 8)
                 RowChevron(opens: true)
             }
-            HStack(alignment: .firstTextBaseline) {
+            Beside(alignment: .firstTextBaseline) {
                 Text("\(plan.finish?.name ?? "Arrives") \(plan.arrival.time)", tightenedBy: 1.5)
                     .font(.helvetica(42, bold: true))
-                Spacer(minLength: 8)
+                BesideSpacer(minLength: 8)
                 if plan.finish != nil { Text("\(last.name) \(plan.trainArrival.time)").font(.helvetica(16, bold: true)) }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .lines(1, shrinkingTo: 0.6)
             DelayLabel(words: words, size: 14)
             RideStrip(stops: ride.stops(at: commute.now), legs: ride.option.legs)
                 .frame(height: 56)

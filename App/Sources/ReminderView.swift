@@ -74,7 +74,7 @@ struct ReminderView: View {
         case (let only, let place): only == nil && place == nil
         }
         return Button { reminder.wrappedValue.onlyAt = place } label: {
-            SettingsRow(words) { if isPicked { Image(systemName: "checkmark").fontWeight(.bold).accessibilityHidden(true) } }
+            SettingsRow(words) { SettingsCheckmark(isOn: isPicked) }
         }
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
@@ -89,6 +89,8 @@ struct ReminderView: View {
                 Button { reminder.wrappedValue.days.formSymmetricDifference([day]) } label: {
                     Text(calendar.veryShortStandaloneWeekdaySymbols[day - 1])
                         .font(.helvetica(17, bold: true))
+                        // A week of circles fills the width, so they can't grow.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(isOn ? palette.ground : palette.text)
                         .frame(width: 44, height: 44)
                         .background(isOn ? palette.text : palette.chip, in: .circle)
@@ -117,8 +119,8 @@ struct ReminderSkips: View {
                 }
                 ForEach(reminder.skips(after: commute.now), id: \.self) { day in
                     let words = commute.dayInSentence(day)
-                    HStack(spacing: 13) {
-                        Text("Skipped \(words)").font(.helvetica(15)).foregroundStyle(palette.faint).frame(maxWidth: .infinity, alignment: .leading)
+                    Beside(spacing: 13) {
+                        Text("Skipped \(words)").font(.helvetica(15)).foregroundStyle(palette.faint).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         button("Don't skip") { set(false, on: day) }.accessibilityLabel("Don't skip \(words)")
                     }
                 }

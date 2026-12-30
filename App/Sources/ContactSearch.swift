@@ -143,10 +143,11 @@ private struct SymbolRow<End: View>: View {
     let name: String, detail: String, symbol: String
     @ViewBuilder let end: End
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 13) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .bold)).frame(width: 36, height: 36).background(palette.chip, in: .circle)
+            if !typeSize.isAccessibilitySize { Image(systemName: symbol).font(.system(size: 14, weight: .bold)).frame(width: 36, height: 36).background(palette.chip, in: .circle) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.helvetica(19, bold: true))
                 Text(detail).font(.helvetica(14)).foregroundStyle(palette.faint)

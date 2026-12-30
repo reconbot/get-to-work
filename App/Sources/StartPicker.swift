@@ -8,6 +8,7 @@ struct StartPicker: View {
     let choose: (Date?) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,7 @@ struct StartPicker: View {
             }
         }
         .tint(palette.line("Harlem"))
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationBackground(palette.ground)
     }
 

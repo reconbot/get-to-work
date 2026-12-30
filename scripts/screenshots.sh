@@ -209,6 +209,8 @@ shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
 shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -asking YES
 shoot "$phone" net.rbrtr.gettowork live-activity -demo widget -page 6
 xcrun simctl ui "$phone" appearance dark
+# It takes a few seconds, and the first pictures came out light.
+sleep 10
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork asking-dark -demo board -asking YES
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
@@ -219,6 +221,34 @@ settle=8 shoot "$phone" net.rbrtr.gettowork reminder-dark -demo board -places YE
 shoot "$phone" net.rbrtr.gettowork search-dark -demo board -search YES
 settle=20 shoot "$phone" net.rbrtr.gettowork search-place-dark -demo board -search YES -query "beacon theatre"
 settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -steps YES
+xcrun simctl ui "$phone" appearance light
+# The largest text of the ordinary sizes, and the largest there is.
+for size in extra-extra-extra-large accessibility-extra-extra-extra-large; do
+  case $size in accessibility*) name=largest ;; *) name=larger ;; esac
+  xcrun simctl ui "$phone" content_size "$size"
+  shoot "$phone" net.rbrtr.gettowork "board-$name" -demo board
+  shoot "$phone" net.rbrtr.gettowork "board-down-$name" -demo board -down 450
+  shoot "$phone" net.rbrtr.gettowork "board-further-$name" -demo board -down 1100
+  shoot "$phone" net.rbrtr.gettowork "bus-$name" -demo bus
+  shoot "$phone" net.rbrtr.gettowork "asking-$name" -demo board -asking YES
+  shoot "$phone" net.rbrtr.gettowork "asking-down-$name" -demo board -asking YES -down 900
+  shoot "$phone" net.rbrtr.gettowork "nearby-$name" -demo nearby
+  shoot "$phone" net.rbrtr.gettowork "nearby-down-$name" -demo nearby -down 500
+  settle=9 shoot "$phone" net.rbrtr.gettowork "stale-$name" -demo board -stale YES
+  settle=9 shoot "$phone" net.rbrtr.gettowork "journey-map-$name" -demo riding
+  settle=9 shoot "$phone" net.rbrtr.gettowork "journey-$name" -demo riding -steps YES
+  settle=9 shoot "$phone" net.rbrtr.gettowork "look-$name" -demo board -preview YES
+  settle=9 shoot "$phone" net.rbrtr.gettowork "look-down-$name" -demo board -preview YES -down 500
+  settle=12 shoot "$phone" net.rbrtr.gettowork "subway-first-$name" -demo subway -follow YES -skip 3 -steps YES
+  settle=14 shoot "$phone" net.rbrtr.gettowork "due-$name" -demo board -due YES
+  settle=14 shoot "$phone" net.rbrtr.gettowork "settings-$name" -demo board -theater YES -places YES
+  settle=8 shoot "$phone" net.rbrtr.gettowork "settings-leave-$name" -demo board -places YES -settings-leave YES
+  settle=8 shoot "$phone" net.rbrtr.gettowork "destination-$name" -demo board -places YES -home YES
+  settle=8 shoot "$phone" net.rbrtr.gettowork "reminder-$name" -demo board -places YES -home YES -reminder YES
+  shoot "$phone" net.rbrtr.gettowork "search-$name" -demo board -search YES
+  settle=20 shoot "$phone" net.rbrtr.gettowork "search-place-$name" -demo board -search YES -query "beacon theatre"
+  shoot "$phone" net.rbrtr.gettowork "when-$name" -demo ahead -when YES
+done
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
 sips -Z 1311 build/shots/*.png > /dev/null
@@ -252,6 +282,13 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-subway -demo subway
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-bus -demo bus
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES
+# The largest text a Watch has.
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board-largest -demo board -largest-text YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-rows-largest -demo board -rows YES -largest-text YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-riding-largest -demo riding -largest-text YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stations-largest -demo riding -page 1 -largest-text YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-asking-largest -demo board -asking YES -largest-text YES
+shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-search-largest -demo board -asking YES -search YES -largest-text YES
 }
 
 if does iphone; then photograph_iphone; fi

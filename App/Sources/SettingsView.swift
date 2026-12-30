@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var removing: Spot?
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         SettingsPage(title: "Settings") {
@@ -103,10 +104,11 @@ struct SettingsView: View {
                     Label(commute.sentence(reminder), systemImage: isOff ? "bell.slash.fill" : "bell.fill")
                         .font(.helvetica(15, bold: true))
                         .foregroundStyle(isOff ? palette.faint : palette.text)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !isOff { ReminderSkips(commute: commute, id: reminder.id) }
                 }
                 // Under the name, past the symbol.
-                .padding(.leading, 51)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 51)
             }
         }
     }
@@ -212,6 +214,7 @@ struct ReminderProblem: View {
 struct LeaveExampleRow: View {
     let example: LeaveExample
     let wantsWarning: Bool
+    @ScaledMetric(relativeTo: .body) private var timeWidth = 44.0
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -231,9 +234,9 @@ struct LeaveExampleRow: View {
     }
 
     private func line(_ time: Date, _ words: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(time.time).font(.helvetica(15, bold: true)).monospacedDigit().frame(width: 44, alignment: .leading)
-            Text(words).font(.helvetica(15)).foregroundStyle(palette.faint)
+        Beside(alignment: .firstTextBaseline, spacing: 10) {
+            Text(time.time).font(.helvetica(15, bold: true)).monospacedDigit().frame(width: timeWidth, alignment: .leading)
+            Text(words).font(.helvetica(15)).foregroundStyle(palette.faint).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -296,14 +299,19 @@ struct SettingsRow<Control: View, More: View>: View {
     let control: Control
     let more: More
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(_ name: String, _ detail: String? = nil, symbol: String? = nil, @ViewBuilder control: () -> Control, @ViewBuilder more: () -> More = { EmptyView() }) {
         (self.name, self.detail, self.symbol, self.control, self.more) = (name, detail, symbol, control(), more())
     }
 
     var body: some View {
-        HStack(spacing: 13) {
-            if let symbol {
+        // A switch or a picker goes under the words when they're large. A mark stays at the end of them.
+        let layout = typeSize.isAccessibilitySize && !(Control.self is any SettingsMark.Type)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 13))
+        return layout {
+            if let symbol, !typeSize.isAccessibilitySize {
                 Image(systemName: symbol).font(.system(size: 15, weight: .bold)).frame(width: 38, height: 38).background(palette.chip, in: .circle).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -313,15 +321,24 @@ struct SettingsRow<Control: View, More: View>: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            control
+            // Two buttons stay side by side.
+            if typeSize.isAccessibilitySize { HStack(spacing: 13) { control } } else { control }
         }
         .frame(minHeight: 44)
         .contentShape(.rect)
     }
 }
 
-struct SettingsChevron: View {
+/// A control that's only a small picture, so it never needs a line of its own.
+protocol SettingsMark: View {}
+
+struct SettingsChevron: SettingsMark {
     var body: some View { Image(systemName: "chevron.right").fontWeight(.bold).accessibilityHidden(true) }
+}
+
+struct SettingsCheckmark: SettingsMark {
+    let isOn: Bool
+    var body: some View { if isOn { Image(systemName: "checkmark").fontWeight(.bold).accessibilityHidden(true) } }
 }
 
 struct SettingsWarning: View {

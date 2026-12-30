@@ -45,7 +45,8 @@ struct JourneyMap: View {
         ]
         if isTitled { covers.append(MapBox(left: width / 2 - 100, top: -60, right: width / 2 + 100, bottom: -2)) }
         if let train = ride.trainPosition(at: commute.now, realtime: commute.realtime, schedule: commute.schedule), !train.isLive {
-            covers.append(MapBox(left: width - 160, top: height - 32, right: width, bottom: height)) // "Train position estimated"
+            let scale = textSize / 13
+            covers.append(MapBox(left: width - 160 * scale, top: height - 32 * scale, right: width, bottom: height)) // "Train position estimated"
         }
         // MapKit fades annotations under the navigation bar, whatever the safe area. The track isn't faded.
         // In screenshots on iOS 26, Stations are solid up to about 6 above the safe area, plus 12 for the dot's margin.

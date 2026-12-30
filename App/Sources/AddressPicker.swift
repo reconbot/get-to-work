@@ -44,7 +44,7 @@ struct AddressPicker: View {
                             pick(address)
                             dismiss()
                         } label: {
-                            HStack(spacing: 12) {
+                            Beside(spacing: 12, stackedSpacing: 8) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(address.name).font(.helvetica(18, bold: true))
                                     Text(address.shortDetail).font(.helvetica(14)).foregroundStyle(palette.faint)

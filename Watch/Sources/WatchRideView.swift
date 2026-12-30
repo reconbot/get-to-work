@@ -9,6 +9,7 @@ struct WatchRideView: View {
     /// For CI's screenshots, which can't turn the crown.
     @State private var page = UserDefaults.standard.integer(forKey: "page")
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
 
     private var isFollowing: Bool { commute.ride?.option == ride.option }
@@ -31,7 +32,7 @@ struct WatchRideView: View {
 
     var body: some View {
         TabView(selection: $page) {
-            nextStep
+            nextStepPage
                 .containerBackground(for: .tabView) {
                     // Darker than the line, for white words over it.
                     if getsOffNext { ZStack { Color.line(line); Color.black.opacity(0.3) } } else { palette.ground }
@@ -53,6 +54,11 @@ struct WatchRideView: View {
         }
     }
 
+    /// Large words need more than the screen, so there they scroll.
+    @ViewBuilder private var nextStepPage: some View {
+        if typeSize.isAccessibilitySize { ScrollView { nextStep } } else { nextStep.minimumScaleFactor(0.5) }
+    }
+
     private var nextStep: some View {
         let words = commute.nextStep(ride)
         return VStack(alignment: .leading, spacing: 0) {
@@ -60,16 +66,17 @@ struct WatchRideView: View {
                 // Once you're off the last one, there's nothing to look out for. The words below name it, and a
                 // line of its own would push all this up under the back button.
                 if ride.progress(at: commute.now) != .arrived { TrainTag(leg: train, font: .system(.footnote, weight: .bold), isPicture: true) }
-                Text(words.title).font(.system(.headline, weight: .bold)).lineLimit(1)
+                Text(words.title).font(.system(.headline, weight: .bold)).lines(1)
             }
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(words.big).font(.system(size: 70, weight: .bold)).monospacedDigit()
                 if !words.unit.isEmpty { Text(words.unit).font(.system(.title3, weight: .bold)) }
             }
             .lineLimit(1)
-            Text(words.detail).font(.footnote).lineLimit(2)
+            .minimumScaleFactor(0.5)
+            Text(words.detail).font(.footnote).lines(2)
             if isFollowing, let change = commute.recentSwitch {
-                Button { commute.clearSwitch() } label: { Text(change.words).font(.footnote.bold()).lineLimit(2) }
+                Button { commute.clearSwitch() } label: { Text(change.words).font(.footnote.bold()).lines(2) }
                     .buttonStyle(.plain)
                     .accessibilityHint("Clears this message")
                     .news(of: change, in: commute, isShown: page == 0)
@@ -78,10 +85,10 @@ struct WatchRideView: View {
                 .font(.footnote)
                 .foregroundStyle(getsOffNext ? palette.text : words.warning != nil || isLate ? palette.warning : palette.faint)
                 // A second line would push the title up under the back button.
-                .lineLimit(isFollowing ? 2 : 1)
+                .lines(isFollowing ? 2 : 1)
             // The other warnings are about the Train, and stand in for this.
             if words.warning != nil, commute.presence(on: ride) == .elsewhere {
-                Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lineLimit(2)
+                Text(words.delay).font(.footnote).foregroundStyle(isLate ? palette.warning : palette.faint).lines(2)
             }
             if !isFollowing {
                 Button { follow() } label: { Text("Go").fontWeight(.bold).foregroundStyle(palette.ground).frame(maxWidth: .infinity, minHeight: 36).background(palette.text, in: .capsule) }
@@ -90,7 +97,6 @@ struct WatchRideView: View {
                     .padding(.top, 6)
             }
         }
-        .minimumScaleFactor(0.5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
     }
@@ -146,9 +152,9 @@ struct WatchRideView: View {
     }
 
     private func entry(_ name: String, _ time: Date, isMain: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(name).lineLimit(2)
-            Spacer(minLength: 4)
+        Beside(alignment: .firstTextBaseline) {
+            Text(name).lines(2)
+            BesideSpacer(minLength: 4)
             Text(time.time).monospacedDigit().layoutPriority(1)
         }
         .font(isMain ? .system(.headline, weight: .bold) : .footnote)
