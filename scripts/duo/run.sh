@@ -14,10 +14,8 @@ duo=$(xcrun simctl create "Duo shots" "$type" "$runtime")
 echo "$runtime $duo"
 xcrun simctl boot "$duo"
 
-xcodegen generate --quiet --spec scripts/duo/project.yml --project build
-# Its interface isn't documented yet.
-find "$(xcode-select -p)" "${DEVELOPER_DIR:-/none}" -name 'XCUIHinge.h' 2> /dev/null | head -1 | xargs cat || true
-xcodebuild build-for-testing -quiet -project build/Duo.xcodeproj -scheme Duo -derivedDataPath build/duo-derived \
+xcodegen generate --quiet --spec scripts/duo/project.yml
+xcodebuild build-for-testing -quiet -project scripts/duo/Duo.xcodeproj -scheme Duo -derivedDataPath build/duo-derived \
   -destination "platform=iOS Simulator,id=$duo"
 echo "Built at ${SECONDS}s"
 
@@ -40,7 +38,7 @@ while :; do
 done &
 camera=$!
 trap 'kill $camera 2> /dev/null || true' EXIT
-TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -quiet -project build/Duo.xcodeproj -scheme Duo \
+TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -quiet -project scripts/duo/Duo.xcodeproj -scheme Duo \
   -derivedDataPath build/duo-derived -destination "platform=iOS Simulator,id=$duo"
 rm -f "$shots/request"
 sips -Z 1311 "$shots"/*.png > /dev/null
