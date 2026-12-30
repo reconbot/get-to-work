@@ -66,10 +66,16 @@ shoot() { # <udid> <bundle id> <name> <launch arguments...>
   echo "$name at ${SECONDS}s"
 }
 
+# At half size a blank screen comes to 23 KB, and the emptiest real one to 69.
+is_blank() { # <PNG>
+  sips -Z 1311 "$1" --out build/half.png > /dev/null
+  [ "$(stat -f %z build/half.png)" -lt 40000 ]
+}
+
 # The iPhone app stays open and changes what it shows (App/Sources/DemoStage.swift).
 shot=0 is_open=
 stage() { # <name> <launch arguments...>
-  local name=$1 file=build/shots/$1.png shown= try
+  local name=$1 file=build/shots/$1.png shown= try is_new=
   shift
   shot=$((shot + 1))
   printf '%s\n' "$shot" "$@" > "$stage.new"
@@ -78,7 +84,7 @@ stage() { # <name> <launch arguments...>
     # On the second try, it has crashed.
     if [ -z "$is_open" ] || [ "$try" = 2 ]; then
       xcrun simctl launch --terminate-running-process "$phone" net.rbrtr.gettowork -demo board -stage YES > /dev/null
-      is_open=yes
+      is_open=yes is_new=yes
     fi
     local asked=$SECONDS
     while [ $((SECONDS - asked)) -lt 60 ]; do
@@ -101,7 +107,13 @@ stage() { # <name> <launch arguments...>
     xcrun simctl io "$phone" screenshot "$next" 2> /dev/null
     cmp -s "$file" "$next" || changed=$SECONDS
     mv "$next" "$file"
+    # On a slow runner an app that has just opened can stay white for longer than that, and a white screen is
+    # still.
+    if [ -n "$is_new" ] && [ $((SECONDS - start)) -lt 40 ] && is_blank "$file"; then
+      changed=$SECONDS most=$((SECONDS - start + ${settle:-5}))
+    fi
   done
+  if is_blank "$file"; then echo "::warning::$name is blank"; fi
   echo "$name at ${SECONDS}s, after $((SECONDS - start))"
 }
 
