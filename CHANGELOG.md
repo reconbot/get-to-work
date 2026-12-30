@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.0](https://github.com/reconbot/get-to-work/compare/v0.22.0...v0.23.0) (2026-12-30)
+
+
+### Features
+
+* read every screen at the largest text sizes ([#87](https://github.com/reconbot/get-to-work/issues/87)) ([0c5d8c6](https://github.com/reconbot/get-to-work/commit/0c5d8c6587737c8d7b338e75ad39ed2e4a0b462b))
+
+
+### Bug Fixes
+
+* build the apps for iOS 27 with Xcode 27 ([#85](https://github.com/reconbot/get-to-work/issues/85)) ([1e21c40](https://github.com/reconbot/get-to-work/commit/1e21c40647df8168ce8af7cb15441d178fb0cda1))
+
 ## [0.22.0](https://github.com/reconbot/get-to-work/compare/v0.21.1...v0.22.0) (2026-12-30)
 
 
