@@ -40,7 +40,8 @@ jobs:
     name: Build for a device
     needs: release-please
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.tag != '') }}
-    runs-on: macos-latest
+    # The same as in ci.yml, which says why.
+    runs-on: xcode-27
     timeout-minutes: 25
     permissions:
       contents: read
