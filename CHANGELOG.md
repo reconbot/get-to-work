@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/reconbot/get-to-work/compare/v0.21.1...v0.22.0) (2026-12-30)
+
+
+### Features
+
+* search your contacts for an address ([#83](https://github.com/reconbot/get-to-work/issues/83)) ([dfc19ae](https://github.com/reconbot/get-to-work/commit/dfc19ae0d177cfa6a2ebbb216422eb7cfd868007))
+
 ## [0.21.1](https://github.com/reconbot/get-to-work/compare/v0.21.0...v0.21.1) (2026-12-29)
 
 
