@@ -1,0 +1,39 @@
+name: iPhone Duo
+
+on:
+  pull_request:
+    paths: ["scripts/duo*", ".github/workflows/duo.yml"]
+
+concurrency:
+  group: duo-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  duo:
+    name: Foldable iPhone screenshots (macOS)
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The app CI built last, because only pictures change here.
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build
+          app=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=app" --jq '[.artifacts[] | select(.expired | not)][0] | "\(.id) \(.workflow_run.head_sha)"')
+          echo "$app"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${app%% *}/zip" > build/app.zip
+          unzip -q build/app.zip -d build
+          tar -xzf build/app.tgz -C build
+      - run: scripts/duo.sh build/GetToWork.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: duo
+          path: build/duo/
+          retention-days: 14
