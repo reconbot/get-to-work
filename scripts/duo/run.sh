@@ -38,8 +38,13 @@ while :; do
 done &
 camera=$!
 trap 'kill $camera 2> /dev/null || true' EXIT
-TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -quiet -project scripts/duo/Duo.xcodeproj -scheme Duo \
-  -derivedDataPath build/duo-derived -destination "platform=iOS Simulator,id=$duo"
+TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -project scripts/duo/Duo.xcodeproj -scheme Duo \
+  -derivedDataPath build/duo-derived -destination "platform=iOS Simulator,id=$duo" -resultBundlePath build/duo.xcresult \
+  > build/duo-test.log 2>&1 || {
+  grep -E "error|Fatal|crash|hinge" build/duo-test.log | sort -u | head -30
+  xcrun xcresulttool get test-results summary --path build/duo.xcresult | jq '.testFailures' || true
+  exit 1
+}
 rm -f "$shots/request"
 sips -Z 1311 "$shots"/*.png > /dev/null
 # One color all over makes a small file: a display that was off.
