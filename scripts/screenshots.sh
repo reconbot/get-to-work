@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=$1
 shift
-# All of them take 20 minutes on CI, so only these unless asked.
+# All of them take 16 minutes on CI, so only these unless asked.
 wanted=(board-light board-dark journey-light journey-dark journey-map-light nearby-light subway-light
   search-light settings-light widget widget-following watch-board watch-riding "$@")
 part=${PART:-all}
