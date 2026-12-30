@@ -6,7 +6,7 @@ The schedule is built into the app. The iPhone downloads changes to it, when you
 
 A free Apple ID signs an app for 7 days at a time. After that it stops opening until you install or refresh it.
 
-You need a Mac with Xcode.
+You need a Mac with Xcode 27.
 
 ```bash
 brew install xcodegen
