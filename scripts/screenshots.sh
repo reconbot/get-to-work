@@ -156,6 +156,12 @@ settle=8 shoot "$phone" net.rbrtr.gettowork settings-leave-light -demo board -pl
 settle=8 shoot "$phone" net.rbrtr.gettowork settings-no-location-light -demo board -places YES -no-background YES
 settle=8 shoot "$phone" net.rbrtr.gettowork destination-light -demo board -places YES -home YES
 settle=8 shoot "$phone" net.rbrtr.gettowork reminder-light -demo board -places YES -home YES -reminder YES
+# The simulator comes with made-up contacts. Changing what an app may do ends it.
+if is_wanted search-contact-light; then
+  xcrun simctl privacy "$phone" grant contacts net.rbrtr.gettowork
+  is_open=
+fi
+settle=20 shoot "$phone" net.rbrtr.gettowork search-contact-light -demo board -search YES -contact-search YES -query kate
 shoot "$phone" net.rbrtr.gettowork contacts-light -demo board -places YES -address contacts
 # Apple's contact picker can't be closed from the app, and no sheet opens after it.
 is_open=

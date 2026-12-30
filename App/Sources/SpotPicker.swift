@@ -2,7 +2,7 @@ import CommuteCore
 import MapKit
 import SwiftUI
 
-/// Finds somewhere to go, or to start from: what you saved, any Station, or a place or address from Apple Maps.
+/// Finds somewhere to go, or to start from: what you saved, any Station, a contact, or a place or address from Apple Maps.
 struct SpotPicker: View {
     let commute: Commute
     let isStart: Bool
@@ -18,6 +18,9 @@ struct SpotPicker: View {
     @State private var recalled: [String: Found?] = [:]
     @State private var finder = AddressFinder()
     @State private var problem: String?
+    @State private var contacts = ContactSearch()
+    /// The contact's address you tapped, until Apple Maps has found it.
+    @State private var chosen: ContactAddress?
     @State private var lines: [Station.ID: [String]] = [:]
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -46,13 +49,17 @@ struct SpotPicker: View {
             }
             .mapList()
             .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: isStart ? "Leaving from" : "Station, place or address")
+                        prompt: isStart ? "Leaving from" : contacts.isOn ? "Station, address or contact" : "Station, place or address")
             .autocorrectionDisabled()
             .mapTitle(isStart ? "From" : "Where to?")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .task { lines = commute.schedule.linesByStation() }
         .task(id: query) { await search() }
+        .task(id: query) { await contacts.search(query) }
+        // Ends when this screen closes, so that nothing is picked after Cancel.
+        .task(id: chosen) { await useChosen() }
+        .onChange(of: query) { chosen = nil }
         .task { await recall() }
     }
 
@@ -129,14 +136,16 @@ struct SpotPicker: View {
     @ViewBuilder private var results: some View {
         let stations = commute.schedule.stations(named: query)
         if !stations.isEmpty {
-            Section { ForEach(stations.prefix(found.isEmpty ? stations.count : Self.mostStations)) { spot(.station($0.id)) } } header: { heading("Stations") }
+            Section { ForEach(stations.prefix(found.isEmpty && contacts.found.isEmpty ? stations.count : Self.mostStations)) { spot(.station($0.id)) } } header: { heading("Stations") }
         }
+        ContactResults(contacts: contacts, query: query, finding: chosen) { chosen = $0 }
         if !found.isEmpty {
             Section { ForEach(found, id: \.self) { address($0) } } header: { heading("Places and addresses") } footer: {
                 AppleMapsCredit()
             }
         }
         if let problem { Text(problem).font(.helvetica(15)).foregroundStyle(palette.faint) }
+        ContactOffer(contacts: contacts, query: query)
     }
 
     /// Apple's terms (Attachment 6, 2.4) ask for its map wherever its answers are shown:
@@ -145,8 +154,7 @@ struct SpotPicker: View {
         let place = found.place
         return HStack(spacing: 8) {
             Button {
-                if remembers { commute.remember(found.placeID.map(Recents.Item.place) ?? .passing(place)) }
-                choose(.address(place))
+                choose(found)
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -203,6 +211,34 @@ struct SpotPicker: View {
     private func choose(_ spot: Spot?) {
         pick(spot)
         dismiss()
+    }
+
+    private func choose(_ found: Found) {
+        if remembers { commute.remember(found.placeID.map(Recents.Item.place) ?? .passing(found.place)) }
+        choose(.address(found.place))
+    }
+
+    /// One match is your contact's address, and goes by their name. With more, or none, the search shows what there is.
+    private func useChosen() async {
+        guard let contact = chosen else { return }
+        problem = nil
+        defer { if !Task.isCancelled { chosen = nil } }
+        do {
+            let answers = try await AppleMaps.search(contact.address)
+            guard !Task.isCancelled else { return }
+            Debug.note("maps", "contact's address found \(answers.count)")
+            guard let address = answers.first, answers.count == 1 else { return query = contact.address }
+            if let place = commute.schedule.place(name: contact.contact, address: address.label.replacingOccurrences(of: ", United States", with: ""), at: address.coordinate) {
+                choose(Found(place, placeID: address.placeID))
+            } else {
+                problem = "No station is near that address."
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            if (error as? MKError)?.code == .placemarkNotFound { return query = contact.address }
+            Debug.note("maps", "contact's address failed", error)
+            problem = "Finding a contact's address needs a connection."
+        }
     }
 
     private func search() async {
