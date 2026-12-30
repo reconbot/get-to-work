@@ -15,6 +15,8 @@ struct Beside<Content: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: stackedSpacing))
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         layout { content }
+            // Or a list cuts the last line off, rather than make room for it.
+            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
     }
 }
 

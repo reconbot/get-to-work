@@ -459,6 +459,7 @@ struct JourneyView: View {
         }
         .font(.helvetica(isMain ? 20 : isPast ? 15 : 17, bold: isMain))
         .foregroundStyle(isPast ? palette.faint : palette.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, isMain ? 10 : 7)
         .accessibilityElement(children: .combine)
     }
