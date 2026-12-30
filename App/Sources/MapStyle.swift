@@ -60,6 +60,26 @@ extension View {
         if #available(iOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top) } else { self }
     }
 
+    /// A title for a screen with a map up to its top edge. Under a bar with a title of its own, iOS 27 covers the map
+    /// with a hard-edged band that neither `scrollEdgeEffectStyle` nor `scrollEdgeEffectHidden` removes.
+    @ViewBuilder func titledOverMap(_ title: String) -> some View {
+        if #available(iOS 26, *) {
+            navigationTitle("").overlay(alignment: .top) {
+                Text(title)
+                    .font(.headline)
+                    // As in a bar, whose height doesn't change.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityAddTraits(.isHeader)
+                    // Level with the bar's buttons: 44 high, in a bar of 54.
+                    .frame(height: 44)
+                    .padding(.top, -54)
+                    .allowsHitTesting(false)
+            }
+        } else {
+            navigationTitle(title)
+        }
+    }
+
     /// A title in the signs' typeface, in place of the navigation bar's own.
     func mapTitle(_ title: String) -> some View {
         navigationTitle(title)

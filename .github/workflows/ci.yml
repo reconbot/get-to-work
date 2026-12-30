@@ -94,11 +94,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # A request that fails is only one try of many.
           app=
           for _ in {1..90}; do
-            app=$(gh api "$RUN/artifacts?name=app" --jq '.artifacts[0].id // empty')
+            app=$(gh api "$RUN/artifacts?name=app" --jq '.artifacts[0].id // empty') || app=
             [ -z "$app" ] || break
-            ended=$(gh api "$RUN/jobs" --jq '.jobs[] | select(.name | startswith("iPhone and Watch apps")) | .conclusion // empty')
+            ended=$(gh api "$RUN/jobs" --jq '.jobs[] | select(.name | startswith("iPhone and Watch apps")) | .conclusion // empty') || ended=
             [ -z "$ended" ] || { echo "::error::The apps job ended without an app: $ended"; exit 1; }
             sleep 10
           done

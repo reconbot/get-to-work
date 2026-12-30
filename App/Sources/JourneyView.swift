@@ -82,10 +82,9 @@ struct JourneyView: View {
             scroll.scrollTo(edge: .top)
         }
         // The panel says the rest, but not which day a preview is for.
-        .navigationTitle(isFollowing ? "" : ride.option.departure.day(from: commute.now))
+        .titledOverMap(isFollowing ? "" : ride.option.departure.day(from: commute.now))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .fadesUnderBar()
         .toolbar {
             if let showOthers {
                 ToolbarItem(placement: .topBarLeading) {
