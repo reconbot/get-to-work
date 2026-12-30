@@ -83,6 +83,11 @@ struct BoardView: View {
             while commute.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
             viewing = commute.upcoming.first?.option
         }
+        // `-down <points>`: what CI photographs.
+        .task {
+            let down = UserDefaults.standard.double(forKey: "down")
+            if down > 0, (try? await Task.sleep(for: .seconds(1))) != nil { scroll.scrollTo(y: down) }
+        }
         .task {
             guard UserDefaults.standard.bool(forKey: "end") else { return }
             scroll.scrollTo(edge: .bottom)
@@ -168,6 +173,7 @@ struct BoardView: View {
                 bar
                 from
                 HStack(spacing: 8) {
+                    timeMenu
                     swap { RoundLabel(symbol: Self.swapSymbol) }
                     settings
                 }
@@ -183,12 +189,14 @@ struct BoardView: View {
             // Beside the chips the freshness wraps to two lines; large type needs a line of its own.
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
-                Beside(spacing: 8, stackedSpacing: 8) {
-                    chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
-                    chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
-                    chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
+                if !isLargeType {
+                    HStack(spacing: 8) {
+                        chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
+                        chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
+                        chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
+                    }
+                    .layoutPriority(1)
                 }
-                .layoutPriority(1)
                 // Still in sight once the warning has scrolled away.
                 if let notice = commute.freshnessNotice {
                     Text(notice)
@@ -315,16 +323,30 @@ struct BoardView: View {
     }
 
     private func chip(_ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(name)
-                .font(.helvetica(15, bold: isOn))
-                .lineLimit(1)
-                .foregroundStyle(isOn ? palette.ground : palette.text)
-                .padding(.horizontal, 13)
-                .frame(minHeight: 44)
-                .background(isOn ? palette.text : palette.chip, in: .capsule)
+        Button(action: action) { chipLabel(name, isOn: isOn) }.accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func chipLabel(_ name: String, isOn: Bool) -> some View {
+        Text(name)
+            .font(.helvetica(15, bold: isOn))
+            .lineLimit(1)
+            .foregroundStyle(isOn ? palette.ground : palette.text)
+            .padding(.horizontal, 13)
+            .frame(minHeight: 44)
+            .background(isOn ? palette.text : palette.chip, in: .capsule)
+    }
+
+    /// The three chips as one, where they'd take a line each and push the Trains off the screen.
+    private var timeMenu: some View {
+        Menu {
+            Button("Now") { list { commute.plan(from: nil) } }
+            Button("Tomorrow") { listTomorrow() }
+            Button("Pick a time") { picksStart = true }
+        } label: {
+            chipLabel(commute.isPlanningTomorrow ? "Tomorrow" : commute.plannedStart?.time ?? "Now", isOn: true)
         }
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityLabel("When to leave")
+        .accessibilityValue(commute.isPlanningTomorrow ? "Tomorrow" : commute.plannedStart?.clock ?? "Now")
     }
 
     /// Drawn like the map's sign for changing trains.

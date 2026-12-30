@@ -90,6 +90,11 @@ struct JourneyView: View {
             .animation(.snappy, value: pull == 0)
             .animation(.snappy, value: unfolded)
         }
+        // `-down <points>`: what CI photographs.
+        .task {
+            let down = UserDefaults.standard.double(forKey: "down")
+            if down > 0, (try? await Task.sleep(for: .seconds(1))) != nil { scroll.scrollTo(y: down) }
+        }
         .onChange(of: current) { picked = nil }
         .onChange(of: ride.option) { picked = nil }
         .onChange(of: isOpen) {
@@ -172,8 +177,8 @@ struct JourneyView: View {
         return Button { isOpen.toggle() } label: {
             VStack(alignment: .leading, spacing: 10) {
                 if !scrollsWhole { Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity) }
-                HStack(spacing: 10) {
-                    StopMark(kind: .train(currentLeg)).accessibilityHidden(true)
+                HStack(alignment: scrollsWhole ? .top : .center, spacing: 10) {
+                    StopMark(kind: .train(currentLeg)).padding(.top, scrollsWhole ? 14 : 0).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(currentLeg.lineName == nil ? currentLeg.name(at: currentLeg.departure.time) : currentLeg.name).font(.helvetica(18, bold: true)).lines(1, shrinkingTo: 0.7)
                         // Before you set out, the Train to be in time for may not be the first.

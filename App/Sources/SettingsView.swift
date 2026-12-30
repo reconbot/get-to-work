@@ -236,7 +236,7 @@ struct LeaveExampleRow: View {
     private func line(_ time: Date, _ words: String) -> some View {
         Beside(alignment: .firstTextBaseline, spacing: 10) {
             Text(time.time).font(.helvetica(15, bold: true)).monospacedDigit().frame(width: timeWidth, alignment: .leading)
-            Text(words).font(.helvetica(15)).foregroundStyle(palette.faint)
+            Text(words).font(.helvetica(15)).foregroundStyle(palette.faint).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

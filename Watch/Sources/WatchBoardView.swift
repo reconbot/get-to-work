@@ -160,6 +160,7 @@ struct WatchBoardView: View {
         if let umbrella = commute.umbrella {
             VStack(alignment: .leading, spacing: 3) {
                 Label(umbrella.title, systemImage: "umbrella.fill")
+                    .fixedSize(horizontal: false, vertical: true)
                     .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(palette.ground)
                     .padding(.horizontal, 8)

@@ -182,6 +182,8 @@ shoot "$phone" net.rbrtr.gettowork widget-canceled -demo widget -page 4
 shoot "$phone" net.rbrtr.gettowork widget-destinations -demo widget -page 5 -asking YES
 shoot "$phone" net.rbrtr.gettowork live-activity -demo widget -page 6
 xcrun simctl ui "$phone" appearance dark
+# It takes a few seconds, and the first pictures came out light.
+sleep 10
 shoot "$phone" net.rbrtr.gettowork board-dark -demo board
 shoot "$phone" net.rbrtr.gettowork asking-dark -demo board -asking YES
 shoot "$phone" net.rbrtr.gettowork change-dark -demo change
@@ -198,17 +200,23 @@ for size in extra-extra-extra-large accessibility-extra-extra-extra-large; do
   case $size in accessibility*) name=largest ;; *) name=larger ;; esac
   xcrun simctl ui "$phone" content_size "$size"
   shoot "$phone" net.rbrtr.gettowork "board-$name" -demo board
+  shoot "$phone" net.rbrtr.gettowork "board-down-$name" -demo board -down 450
+  shoot "$phone" net.rbrtr.gettowork "board-further-$name" -demo board -down 1100
   shoot "$phone" net.rbrtr.gettowork "bus-$name" -demo bus
   shoot "$phone" net.rbrtr.gettowork "asking-$name" -demo board -asking YES
+  shoot "$phone" net.rbrtr.gettowork "asking-down-$name" -demo board -asking YES -down 900
   shoot "$phone" net.rbrtr.gettowork "nearby-$name" -demo nearby
+  shoot "$phone" net.rbrtr.gettowork "nearby-down-$name" -demo nearby -down 500
   settle=9 shoot "$phone" net.rbrtr.gettowork "stale-$name" -demo board -stale YES
   settle=9 shoot "$phone" net.rbrtr.gettowork "journey-map-$name" -demo riding
   settle=9 shoot "$phone" net.rbrtr.gettowork "journey-$name" -demo riding -steps YES
   settle=9 shoot "$phone" net.rbrtr.gettowork "look-$name" -demo board -preview YES
+  settle=9 shoot "$phone" net.rbrtr.gettowork "look-down-$name" -demo board -preview YES -down 500
   settle=12 shoot "$phone" net.rbrtr.gettowork "subway-first-$name" -demo subway -follow YES -skip 3 -steps YES
   settle=14 shoot "$phone" net.rbrtr.gettowork "due-$name" -demo board -due YES
   settle=14 shoot "$phone" net.rbrtr.gettowork "settings-$name" -demo board -theater YES -places YES
   settle=8 shoot "$phone" net.rbrtr.gettowork "settings-leave-$name" -demo board -places YES -settings-leave YES
+  settle=8 shoot "$phone" net.rbrtr.gettowork "destination-$name" -demo board -places YES -home YES
   settle=8 shoot "$phone" net.rbrtr.gettowork "reminder-$name" -demo board -places YES -home YES -reminder YES
   shoot "$phone" net.rbrtr.gettowork "search-$name" -demo board -search YES
   settle=20 shoot "$phone" net.rbrtr.gettowork "search-place-$name" -demo board -search YES -query "beacon theatre"
