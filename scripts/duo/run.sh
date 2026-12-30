@@ -44,15 +44,24 @@ while :; do
 done &
 camera=$!
 trap 'kill $camera 2> /dev/null || true' EXIT
-TEST_RUNNER_SHOTS=$shots xcodebuild test-without-building -project scripts/duo/Duo.xcodeproj -scheme Duo \
+touch "$shots/test.log"
+tail -f "$shots/test.log" | grep --line-buffered -E '^ +t = .*(hinge|orientation|Launch|Open|idle|Terminate)|error:' &
+follower=$!
+trap 'kill $camera $follower 2> /dev/null || true' EXIT
+# A test that hangs would otherwise take the whole job with it, and its log.
+TEST_RUNNER_SHOTS=$shots perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild test-without-building -project scripts/duo/Duo.xcodeproj -scheme Duo \
   -derivedDataPath build/duo-derived -destination "platform=iOS Simulator,id=$duo" -resultBundlePath build/duo.xcresult \
-  > build/duo-test.log 2>&1 || {
-  grep -E "error|Fatal|crash|hinge" build/duo-test.log | sort -u | head -30
+  > "$shots/test.log" 2>&1 || {
+  echo "Stopped at ${SECONDS}s"
+  pid=$(pgrep -x GetToWork | head -1) && sample "$pid" 3 -file "$shots/app-sample.txt" > /dev/null 2>&1 || true
+  xcrun simctl io "$duo" screenshot --display=1 "$shots/stopped-1.png" || true
+  xcrun simctl io "$duo" screenshot --display=3 "$shots/stopped-3.png" || true
+  tail -15 "$shots/test.log"
+  grep -E "error|Fatal|crash|hinge" $shots/test.log | sort -u | head -30
   xcrun xcresulttool get test-results summary --path build/duo.xcresult | jq '.testFailures' || true
   exit 1
 }
 rm -f "$shots/request"
-xcrun simctl spawn "$duo" log show --last 30m --style compact --predicate 'eventMessage BEGINSWITH "MAPFIX"' > "$shots/map.log" || true
 sips -Z 1311 "$shots"/*.png > /dev/null
 # One color all over makes a small file: a display that was off.
 dark=$(find "$shots" -name '*.png' -size -30k)

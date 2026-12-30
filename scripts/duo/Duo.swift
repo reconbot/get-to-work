@@ -10,8 +10,23 @@ final class Duo: XCTestCase {
         let device = XCUIDevice.shared
 
         // It starts closed.
+        shoot("journey", 8, "-demo", "riding", "-steps", "YES", pose: "closed")
+        shoot("journey-map", 8, "-demo", "riding", pose: "closed")
+        hinge.angle = .pi
+        for (pose, orientation) in [("open-portrait", UIDeviceOrientation.portrait), ("open-landscape", .landscapeLeft)] {
+            sleep(5)
+            device.orientation = orientation
+            sleep(5)
+            shoot("journey", 8, "-demo", "riding", "-steps", "YES", pose: pose)
+            shoot("journey-map", 8, "-demo", "riding", pose: pose)
+            shoot("look", 8, "-demo", "board", "-preview", "YES", pose: pose)
+        }
+        device.orientation = .portrait
+        sleep(5)
+        hinge.angle = 0
+        sleep(8)
         for (name, steps) in [("journey", "YES"), ("journey-map", "NO")] {
-            shoot(name, 8, "-demo", "riding", "-steps", steps, pose: "closed")
+            shoot(name, 8, "-demo", "riding", "-steps", steps, pose: "before-opening-closed")
             // The same Journey, as the phone opens, turns and closes.
             hinge.angle = .pi
             sleep(8)
@@ -24,15 +39,6 @@ final class Duo: XCTestCase {
             hinge.angle = 0
             sleep(8)
             ask(for: "\(name)-again-closed")
-        }
-        hinge.angle = .pi
-        for (pose, orientation) in [("open-portrait", UIDeviceOrientation.portrait), ("open-landscape", .landscapeLeft)] {
-            sleep(5)
-            device.orientation = orientation
-            sleep(5)
-            shoot("journey", 8, "-demo", "riding", "-steps", "YES", pose: pose)
-            shoot("journey-map", 8, "-demo", "riding", pose: pose)
-            shoot("look", 8, "-demo", "board", "-preview", "YES", pose: pose)
         }
     }
 
