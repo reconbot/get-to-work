@@ -121,17 +121,27 @@ struct JourneyView: View {
 
     /// What pulls the panel up when the words in it scroll, and the button, always in reach.
     private var handle: some View {
-        HStack {
-            Button { isOpen.toggle() } label: {
-                Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+        VStack(spacing: 4) {
+            Capsule().fill(palette.past).frame(width: 36, height: 5)
+            HStack(spacing: 10) {
+                Button { isOpen.toggle() } label: {
+                    HStack(spacing: 10) {
+                        StopMark(kind: .train(currentLeg)).accessibilityHidden(true)
+                        // Without where it ends, which would take two more lines.
+                        Text(currentLeg.lineName ?? currentLeg.departure.time).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(currentLeg.name(at: currentLeg.departure.time))
+                .accessibilityHint(isOpen ? "Hides the steps" : "Shows every step")
+                mainButton.dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Steps")
-            .accessibilityValue(isOpen ? "Open" : "Closed")
-            .highPriorityGesture(pulling)
-            mainButton
         }
-        .padding(.horizontal, 20)
+        .contentShape(.rect)
+        .highPriorityGesture(pulling)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { handleHeight = $0 }
     }
@@ -176,42 +186,41 @@ struct JourneyView: View {
         let words = commute.nextStep(ride)
         return Button { isOpen.toggle() } label: {
             VStack(alignment: .leading, spacing: 10) {
-                if !scrollsWhole { Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity) }
-                HStack(alignment: scrollsWhole ? .top : .center, spacing: 10) {
-                    StopMark(kind: .train(currentLeg)).padding(.top, scrollsWhole ? 14 : 0).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(currentLeg.lineName == nil ? currentLeg.name(at: currentLeg.departure.time) : currentLeg.name).font(.helvetica(18, bold: true)).lines(1, shrinkingTo: 0.7)
-                        // Before you set out, the Train to be in time for may not be the first.
-                        if isWaiting, currentLeg.origin != ride.option.legs[0].origin, !words.isTrainInTrouble {
-                            Text(["From \(currentLeg.origin.name)", Outlook(ride.option, realtime: commute.realtime).trackWords(leg: ride.option.mainLeg)].compactMap(\.self).joined(separator: ", "))
-                                .font(.helvetica(14))
-                                .foregroundStyle(palette.faint)
+                if scrollsWhole { largeSummary(words) } else {
+                    Capsule().fill(palette.past).frame(width: 36, height: 5).frame(maxWidth: .infinity)
+                    HStack(spacing: 10) {
+                        StopMark(kind: .train(currentLeg)).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(currentLeg.lineName == nil ? currentLeg.name(at: currentLeg.departure.time) : currentLeg.name).font(.helvetica(18, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                            if let boards = boards(words) { Text(boards).font(.helvetica(14)).foregroundStyle(palette.faint) }
+                            DelayLabel(words: words, size: 14)
                         }
-                        DelayLabel(words: words, size: 14)
+                        Spacer(minLength: 0)
+                        // Keeps the space that the real one is drawn over.
+                        JourneyButtonLabel(kind: isFollowing ? .end : .follow, font: Self.buttonFont).frame(height: 0).hidden()
                     }
-                    Spacer(minLength: 0)
-                    // Keeps the space that the real one is drawn over.
-                    if !scrollsWhole { JourneyButtonLabel(kind: isFollowing ? .end : .follow, font: Self.buttonFont).frame(height: 0).hidden() }
-                }
-                if words.needsAnotherTrain { Text(words.title).font(.helvetica(28, bold: true)) }
-                Beside(alignment: .top, spacing: 16, stackedSpacing: 10) {
-                    ForEach(words.times, id: \.name) { time in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(time.name).font(.helvetica(15, bold: true))
-                            Text(time.date.time, tightenedBy: 1.5).font(.helvetica(44, bold: true))
-                            Text(time.detail).font(.helvetica(14)).foregroundStyle(palette.faint)
+                    if words.needsAnotherTrain { Text(words.title).font(.helvetica(28, bold: true)) }
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(words.times, id: \.name) { time in
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(time.name).font(.helvetica(15, bold: true))
+                                Text(time.date.time, tightenedBy: 1.5).font(.helvetica(44, bold: true))
+                                Text(time.detail).font(.helvetica(14)).foregroundStyle(palette.faint)
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
                         }
-                        .lines(1, shrinkingTo: 0.6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
                     }
                 }
                 if isElsewhere { note("You don't seem to be on this \(currentLeg.noun).") } else if isFollowing { ThenNote(commute: commute, ride: ride) }
                 if isFollowing || !commute.isAhead(ride.option), let warning = commute.feedWarning { WarningLabel(text: warning) }
             }
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, scrollsWhole ? 16 : 20)
+            .padding(.top, scrollsWhole ? 0 : 8)
             .padding(.bottom, 12)
             .contentShape(.rect)
         }
@@ -219,6 +228,30 @@ struct JourneyView: View {
         .accessibilityHint(isOpen ? "Hides the steps" : "Shows every step")
         // Where it scrolls, a drag on it is for that.
         .highPriorityGesture(pulling, isEnabled: !scrollsWhole)
+    }
+
+    /// Before you set out, the Train to be in time for may not be the first: "From Grand Central, track 40".
+    private func boards(_ words: NextStepWords) -> String? {
+        guard isWaiting, currentLeg.origin != ride.option.legs[0].origin, !words.isTrainInTrouble else { return nil }
+        return ["From \(currentLeg.origin.name)", Outlook(ride.option, realtime: commute.realtime).trackWords(leg: ride.option.mainLeg)].compactMap(\.self).joined(separator: ", ")
+    }
+
+    /// At the accessibility sizes: both times first, a line each, then what's behind them. `handle` has the Train.
+    @ViewBuilder private func largeSummary(_ words: NextStepWords) -> some View {
+        if words.needsAnotherTrain { Text(words.title).font(.helvetica(26, bold: true)) }
+        if words.isTrainInTrouble { DelayLabel(words: words, size: 14) }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(words.times, id: \.name) { time in
+                NameAndTime {
+                    Text(time.name).font(.helvetica(14, bold: true))
+                    Text(time.date.time).font(.helvetica(26, bold: true))
+                }
+            }
+        }
+        // The steps say what the other one does.
+        if let detail = words.times.first?.detail { Text(detail.prefix(1).uppercased() + detail.dropFirst()).font(.helvetica(14)) }
+        if let boards = boards(words) { Text(boards).font(.helvetica(14)).foregroundStyle(palette.faint) }
+        if !words.isTrainInTrouble { DelayLabel(words: words, size: 14) }
     }
 
     /// Global, because the panel moves under the finger.

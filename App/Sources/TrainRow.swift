@@ -61,11 +61,8 @@ struct TrainRow: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: isLarge ? 4 : 3) {
-            if isPast { past } else {
-                if isLarge { columns } else {
-                    times
-                    if typeSize.isAccessibilitySize { hurry }
-                }
+            if isPast { past } else if typeSize.isAccessibilitySize { largeType } else {
+                if isLarge { columns } else { times }
                 details
             }
         }
@@ -79,6 +76,43 @@ struct TrainRow: View {
             if !isLarge { palette.text.opacity(0.15).frame(height: 1) }
         }
         .padding(.vertical, isLarge ? 8 : 0)
+    }
+
+    /// At the accessibility sizes: when to leave, how long you have and when you're there, a line each.
+    @ViewBuilder private var largeType: some View {
+        if outlook.isCanceled, !isLarge {
+            // It's not one to catch, so its times would only be in the way.
+            (Text(outlook.departure.time).strikethrough() + Text(" canceled"))
+                .font(.helvetica(15, bold: true)).foregroundStyle(palette.hurry).besideStop()
+        } else {
+            HStack {
+                if isLarge { timeLine(leaves.name, leaves.time) } else { pair }
+                Spacer(minLength: 0)
+                RowChevron(opens: isLarge)
+            }
+            .besideStop()
+            if isLarge {
+                if let left { Text(left).font(.helvetica(26, bold: true)).foregroundStyle(palette.hurry) }
+                timeLine(finish, plan.arrival.time)
+                if outlook.isCanceled { Text("Canceled").font(.helvetica(20, bold: true)).foregroundStyle(palette.hurry) }
+            } else { hurry }
+            notes
+        }
+    }
+
+    private func timeLine(_ name: String, _ time: String) -> some View {
+        NameAndTime {
+            Text(name).font(.helvetica(15, bold: true))
+            Text(time).font(.helvetica(26, bold: true)).strikethrough(outlook.isCanceled)
+        }
+        .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+    }
+
+    /// "16 min left" to leave, or "in 5 min" for a Train it's too late to walk to.
+    private var left: String? {
+        guard case .selected(let countdown?) = role, let minutes = countdown.minutes else { return nil }
+        guard countdown.goal == .train else { return NextTrains.left(minutes) }
+        return minutes > 0 ? "in \(minutes) min" : "Leaving"
     }
 
     /// "4:54 train", and what became of it.
@@ -109,24 +143,29 @@ struct TrainRow: View {
     /// "5:48 → 6:51".
     private var times: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(leaves.time).accessibilityLabel("\(leaves.name) \(leaves.time)")
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.faint).accessibilityHidden(true)
-                Text(plan.arrival.time).accessibilityLabel("\(finish) \(plan.arrival.time)")
-            }
-            .font(.helvetica(26, bold: true))
-            .strikethrough(outlook.isCanceled)
-            .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
-            .besideStop()
+            pair.besideStop()
             Spacer(minLength: 0)
-            if !typeSize.isAccessibilitySize { hurry }
+            hurry
             RowChevron(opens: false)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
     }
 
-    /// Why this isn't just another Train. It has a line of its own when the times fill theirs.
+    private var pair: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(leaves.time).accessibilityLabel("\(leaves.name) \(leaves.time)")
+            Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.faint).accessibilityHidden(true)
+            Text(plan.arrival.time).accessibilityLabel("\(finish) \(plan.arrival.time)")
+        }
+        .font(.helvetica(26, bold: true))
+        .strikethrough(outlook.isCanceled)
+        .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    /// Why this isn't just another Train.
     @ViewBuilder private var hurry: some View {
         if outlook.isCanceled {
             Text("Canceled").font(.helvetica(16, bold: true)).foregroundStyle(palette.hurry)
@@ -140,10 +179,8 @@ struct TrainRow: View {
     /// The same two times, each under its name.
     private var columns: some View {
         HStack(spacing: 12) {
-            Beside(spacing: 12) {
-                column(leaves.name, leaves.time).besideStop()
-                column(finish, plan.arrival.time)
-            }
+            column(leaves.name, leaves.time).besideStop()
+            column(finish, plan.arrival.time)
             RowChevron(opens: true)
         }
     }
@@ -156,7 +193,8 @@ struct TrainRow: View {
                 .strikethrough(outlook.isCanceled)
                 .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
         }
-        .lines(1, shrinkingTo: 0.6)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -167,6 +205,11 @@ struct TrainRow: View {
         } else if let count {
             large(count)
         }
+        notes
+    }
+
+    /// The Trains, and what to know about them.
+    @ViewBuilder private var notes: some View {
         if isRiding { Text("Your \(option.legs[option.mainLeg].noun)").font(.helvetica(15, bold: true)) }
         ForEach(option.legs.indices, id: \.self) { train($0) }
         if !outlook.isCanceled {
@@ -181,8 +224,12 @@ struct TrainRow: View {
         let leg = option.legs[index], isLate = !outlook.isCanceled && outlook.minutesLate(leg: index) > 0
         // A subway Station or a bus stop is worth naming before the first Train too: there may be several near you.
         let namesStart = namesStart || isLarge && leg.lineName != nil
-        return Beside(alignment: .firstTextBaseline, spacing: 8) {
-            TrainTag(leg: leg, font: .helvetica(isLarge ? 15 : 14, bold: true), isCanceled: outlook.isCanceled)
+        // Only the picture when it's large, unless the line has a name to look for.
+        let isPicture = typeSize.isAccessibilitySize && leg.lineName == nil
+        let layout = typeSize.isAccessibilitySize && !isPicture
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return layout {
+            TrainTag(leg: leg, font: .helvetica(isLarge ? 15 : 14, bold: true), isCanceled: outlook.isCanceled, isPicture: isPicture)
             Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))
                 .font(.helvetica(isLarge ? 16 : 15, bold: isLate))
                 .foregroundStyle(isLate ? palette.warning : isLarge ? palette.text : palette.faint)
@@ -195,7 +242,7 @@ struct TrainRow: View {
     }
 
     private func large(_ count: CountdownWords) -> some View {
-        Beside(alignment: .lastTextBaseline, spacing: 12) {
+        HStack(alignment: .lastTextBaseline, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(count.big, tightenedBy: 2.5).font(.helvetica(60, bold: true))
                 if !count.unit.isEmpty { Text(count.unit).font(.helvetica(22, bold: true)) }
@@ -203,7 +250,8 @@ struct TrainRow: View {
             .layoutPriority(1)
             Text(count.headline).font(.helvetica(18, bold: true))
         }
-        .lines(1, shrinkingTo: 0.6)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 }
 

@@ -20,6 +20,19 @@ struct Beside<Content: View>: View {
     }
 }
 
+/// A name and its time on one line, or the time under the name when that's too long.
+struct NameAndTime<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) { content }.lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) { content }.fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Keeps what's in a `Beside` at its two ends. Stacked, there's nothing to keep apart.
 struct BesideSpacer: View {
     let minLength: CGFloat

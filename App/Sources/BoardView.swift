@@ -17,6 +17,8 @@ struct BoardView: View {
     @State private var picksStart = UserDefaults.standard.bool(forKey: "when")
     @State private var showsPlaces = UserDefaults.standard.bool(forKey: "places")
 
+    /// At the accessibility sizes those already gone are folded away.
+    @State private var showsEarlier = false
     @State private var scroll = ScrollPosition(edge: .top)
 
     @Environment(\.palette) private var palette
@@ -112,8 +114,11 @@ struct BoardView: View {
                 LazyVStack(spacing: 0) {
                     // It would leave the Trains no room.
                     if isLargeType { top }
-                    if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
-                    if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
+                    Group {
+                        if let warning = commute.feedWarning { WarningLabel(text: warning).padding(16) }
+                        if let warning = commute.scheduleWarning { WarningLabel(text: warning).padding(16) }
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     if commute.plannedStart == nil, let nearby = commute.nearby { nearbyPanel(nearby) }
                     if let missing = commute.missingEnd {
                         ask(missing)
@@ -136,7 +141,9 @@ struct BoardView: View {
     private var isLargeType: Bool { typeSize.isAccessibilitySize }
 
     @ViewBuilder private var top: some View {
-        header
+        // Controls, which stop growing where a bar's do, so that the next Train is on the first screen. Holding one shows it large:
+        // https://developer.apple.com/documentation/swiftui/view/accessibilityshowslargecontentviewer()
+        header.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         UmbrellaSign(commute: commute)
     }
 
@@ -147,15 +154,33 @@ struct BoardView: View {
         let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         // With a time you picked, or on a Journey, there's no Train to hurry for.
         let trains = commute.plannedStart == nil && commute.ride == nil ? NextTrains(commute.upcoming, places: commute.places, at: commute.now) : nil
-        LineBend(way: .arriving, color: earlier.isEmpty ? color : palette.past)
-        ForEach(earlier) { row($0, as: .past) }
-        if commute.plannedStart == nil { nowRow(above: earlier.isEmpty ? color : palette.past, below: color) }
+        if !isLargeType { LineBend(way: .arriving, color: earlier.isEmpty ? color : palette.past) }
+        if isLargeType, !earlier.isEmpty { earlierFold(earlier.count) }
+        if !isLargeType || showsEarlier { ForEach(earlier) { row($0, as: .past) } }
+        if commute.plannedStart == nil, !isLargeType || showsEarlier { nowRow(above: earlier.isEmpty ? color : palette.past, below: color) }
         ForEach(days) { day in
             // Today goes without saying, unless you picked a time in it.
             if commute.plannedStart != nil || day.start > commute.now { dayRow(day.start, color: color, isFirst: day == days.first) }
             ForEach(day.outlooks) { row($0, as: role(of: $0, in: trains)) }
         }
         if commute.upcoming.isEmpty { empty } else { LineBend(way: .leaving, color: color) }
+    }
+
+    private func earlierFold(_ count: Int) -> some View {
+        Button { withAnimation { showsEarlier.toggle() } } label: {
+            LineRow(mark: StopMark(kind: .past), above: .none, below: .line(palette.past)) {
+                HStack(spacing: 8) {
+                    Text(count == 1 ? "1 earlier train" : "\(count) earlier trains").font(.helvetica(15))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).rotationEffect(.degrees(showsEarlier ? 180 : 0)).accessibilityHidden(true)
+                }
+                .foregroundStyle(palette.faint)
+                .frame(minHeight: 44)
+            }
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityValue(showsEarlier ? "Open" : "Closed")
     }
 
     private func role(of outlook: Outlook, in trains: NextTrains?) -> TrainRow.Role {
@@ -169,41 +194,29 @@ struct BoardView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if isLargeType {
+            HStack(spacing: 8) {
                 bar
-                from
-                HStack(spacing: 8) {
-                    timeMenu
-                    swap { RoundLabel(symbol: Self.swapSymbol) }
-                    settings
-                }
-                .padding(.bottom, 4)
-            } else {
-                HStack(spacing: 8) {
-                    bar
-                    settings
-                }
-                from
+                round("Settings", "gearshape.fill") { showsPlaces = true }
             }
+            from
             DueLine(commute: commute)
             // Beside the chips the freshness wraps to two lines; large type needs a line of its own.
             let row = typeSize > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             row {
-                if !isLargeType {
-                    HStack(spacing: 8) {
-                        chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
-                        chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
-                        chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
-                    }
-                    .layoutPriority(1)
+                HStack(spacing: 8) {
+                    chip("Now", isOn: commute.plannedStart == nil) { list { commute.plan(from: nil) } }
+                    chip("Tomorrow", isOn: commute.isPlanningTomorrow) { listTomorrow() }
+                    chip("Pick a time", isOn: commute.plannedStart != nil && !commute.isPlanningTomorrow) { picksStart = true }
                 }
+                .layoutPriority(1)
                 // Still in sight once the warning has scrolled away.
                 if let notice = commute.freshnessNotice {
                     Text(notice)
                         .font(.helvetica(13, bold: commute.feedWarning != nil))
                         .foregroundStyle(commute.feedWarning != nil ? palette.warning : palette.text)
                         .multilineTextAlignment(typeSize > .large ? .leading : .trailing)
-                        .lines(2, shrinkingTo: 0.7)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .trailing)
                 }
             }
@@ -219,45 +232,38 @@ struct BoardView: View {
         return HStack(spacing: 0) {
             Button { picking = .destination } label: {
                 HStack(spacing: 9) {
-                    if !isLargeType || words == nil { Image(systemName: "magnifyingglass").fontWeight(.bold) }
+                    Image(systemName: "magnifyingglass").fontWeight(.bold)
                     if let words {
                         let name = Text(words.name).font(.helvetica(21, bold: true))
                         // Beside a long name there's room for only a sliver of it.
-                        if isLargeType { name } else {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 9) {
-                                    name
-                                    Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
-                                }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 9) {
                                 name
+                                Text(words.detail).font(.helvetica(16)).foregroundStyle(palette.faint)
                             }
+                            name
                         }
                     } else {
                         Text("Where to?").font(.helvetica(19)).foregroundStyle(palette.faint)
                     }
                     Spacer(minLength: 0)
                 }
-                .lines(1, shrinkingTo: 0.7)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .padding(.leading, 16)
                 .frame(minHeight: 52)
                 .contentShape(.rect)
             }
             .accessibilityLabel(words.map { "To \($0.name), \($0.detail)" } ?? "Where to?")
             .accessibilityHint("Searches for a destination")
+            .accessibilityShowsLargeContentViewer { Label(words?.name ?? "Where to?", systemImage: "magnifyingglass") }
             if commute.destinationPick != nil, let spot = commute.destination {
                 if spot.role == nil { StarButton(commute: commute, spot: spot) }
                 clear("Go back to the usual destination") { commute.go(to: nil) }
             }
         }
         .padding(.trailing, 6)
-        .overlay {
-            Group {
-                // A capsule around several lines would cut their corners.
-                if isLargeType { RoundedRectangle(cornerRadius: 26).strokeBorder(palette.text, lineWidth: 3) } else { Capsule().strokeBorder(palette.text, lineWidth: 3) }
-            }
-            .allowsHitTesting(false)
-        }
+        .overlay { Capsule().strokeBorder(palette.text, lineWidth: 3).allowsHitTesting(false) }
     }
 
     private var from: some View {
@@ -268,28 +274,23 @@ struct BoardView: View {
                     if commute.startPick == nil { Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)) }
                 }
                 .foregroundStyle(commute.startPick == nil ? palette.faint : palette.text)
-                .lines(1, shrinkingTo: 0.7)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .accessibilityHint("Picks another start")
+            .accessibilityShowsLargeContentViewer { Text(fromLine) }
             if commute.startPick != nil { clear("Start from where you are") { commute.start(from: nil) } }
             Spacer(minLength: 8)
-            if !isLargeType {
-                swap { Image(systemName: Self.swapSymbol).font(.system(size: 18, weight: .bold)).frame(width: 48, height: 44).contentShape(.rect) }
+            Button { withAnimation { commute.swap() } } label: {
+                Image(systemName: "arrow.up.arrow.down").font(.system(size: 18, weight: .bold)).frame(width: 48, height: 44).contentShape(.rect)
             }
+            .accessibilityLabel("Swap start and destination")
+            .accessibilityShowsLargeContentViewer { Label("Swap start and destination", systemImage: "arrow.up.arrow.down") }
         }
         .padding(.leading, 4)
     }
-
-    private static let swapSymbol = "arrow.up.arrow.down"
-
-    private func swap(@ViewBuilder label: () -> some View) -> some View {
-        Button { withAnimation { commute.swap() } } label: { label() }.accessibilityLabel("Swap start and destination")
-    }
-
-    private var settings: some View { round("Settings", "gearshape.fill") { showsPlaces = true } }
 
     /// "From Beacon", or "From Work, Grand Central": which Station it is matters most here.
     private var fromLine: String {
@@ -320,33 +321,21 @@ struct BoardView: View {
             RoundLabel(symbol: symbol)
         }
         .accessibilityLabel(name)
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
     }
 
     private func chip(_ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { chipLabel(name, isOn: isOn) }.accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func chipLabel(_ name: String, isOn: Bool) -> some View {
-        Text(name)
-            .font(.helvetica(15, bold: isOn))
-            .lineLimit(1)
-            .foregroundStyle(isOn ? palette.ground : palette.text)
-            .padding(.horizontal, 13)
-            .frame(minHeight: 44)
-            .background(isOn ? palette.text : palette.chip, in: .capsule)
-    }
-
-    /// The three chips as one, where they'd take a line each and push the Trains off the screen.
-    private var timeMenu: some View {
-        Menu {
-            Button("Now") { list { commute.plan(from: nil) } }
-            Button("Tomorrow") { listTomorrow() }
-            Button("Pick a time") { picksStart = true }
-        } label: {
-            chipLabel(commute.isPlanningTomorrow ? "Tomorrow" : commute.plannedStart?.time ?? "Now", isOn: true)
+        Button(action: action) {
+            Text(name)
+                .font(.helvetica(15, bold: isOn))
+                .lineLimit(1)
+                .foregroundStyle(isOn ? palette.ground : palette.text)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 44)
+                .background(isOn ? palette.text : palette.chip, in: .capsule)
         }
-        .accessibilityLabel("When to leave")
-        .accessibilityValue(commute.isPlanningTomorrow ? "Tomorrow" : commute.plannedStart?.clock ?? "Now")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Text(name) }
     }
 
     /// Drawn like the map's sign for changing trains.
@@ -382,13 +371,14 @@ struct BoardView: View {
     private func ask(_ missing: (title: String, hint: String)) -> some View {
         let color = LineTrack.line(palette.line("Harlem"))
         return VStack(spacing: 0) {
-            LineBend(way: .arriving, color: palette.line("Harlem"))
-            LineRow(mark: StopMark(kind: .goNow), above: color, below: color) {
-                Text(missing.title).font(.helvetica(26, bold: true)).padding(.top, 8).padding(.bottom, 6)
+            if !isLargeType { LineBend(way: .arriving, color: palette.line("Harlem")) }
+            LineRow(mark: StopMark(kind: .goNow), above: isLargeType ? .none : color, below: color) {
+                Text(missing.title).font(.helvetica(26, bold: true)).padding(.top, 8).padding(.bottom, 6).accessibilityHint(isLargeType ? missing.hint : "")
             }
             LineRow(above: color, below: color) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(missing.hint).font(.helvetica(16)).foregroundStyle(palette.faint).padding(.bottom, 8)
+                    // The question and its button say it, and large it hides the departures.
+                    if !isLargeType { Text(missing.hint).font(.helvetica(16)).foregroundStyle(palette.faint).padding(.bottom, 8) }
                     Button(commute.ends.origin == nil ? "Pick a station" : "Pick a destination") { picking = commute.ends.origin == nil ? .origin : .destination }.buttonStyle(WideButtonStyle())
                     if !commute.knowsHomeAndWork { Button("Set home and work") { showsPlaces = true }.buttonStyle(WideButtonStyle(kind: .second)) }
                 }

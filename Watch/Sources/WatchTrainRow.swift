@@ -13,6 +13,7 @@ struct WatchTrainRow: View {
     /// The list has Trains from several Stations.
     let namesStart: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isNext: Bool { role == .next }
 
@@ -20,7 +21,7 @@ struct WatchTrainRow: View {
         let track = LineTrack.line(palette.line(outlook.option.legs[outlook.option.mainLeg].line))
         LineRow(mark: StopMark(kind: mark), above: track, below: track) {
             VStack(alignment: .leading, spacing: 1) {
-                Beside(alignment: .firstTextBaseline, spacing: 6) {
+                Beside(alignment: .firstTextBaseline, spacing: 6, stackedSpacing: 0) {
                     column(plan.leaveBy == nil ? outlook.option.legs[0].kind : "Leave", leaves).besideStop()
                     column(plan.finish?.name ?? destination ?? "Arrive", plan.arrival.time)
                 }
@@ -38,12 +39,14 @@ struct WatchTrainRow: View {
 
     /// A time under its name: two bare times don't say what you'd be choosing.
     private func column(_ name: String, _ time: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.system(.caption2, weight: .bold)).foregroundStyle(palette.faint)
-            Text(time)
-                .font(.system(isNext ? .title2 : .headline, weight: .bold))
-                .strikethrough(outlook.isCanceled)
-                .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+        let isLarge = typeSize.isAccessibilitySize
+        let label = Text(name).font(.system(.caption2, weight: .bold)).foregroundStyle(palette.faint)
+        let clock = Text(time)
+            .font(.system(isNext && !isLarge ? .title2 : .headline, weight: .bold))
+            .strikethrough(outlook.isCanceled)
+            .foregroundStyle(outlook.isCanceled ? palette.faint : palette.text)
+        return Group {
+            if isLarge { NameAndTime { label; clock } } else { VStack(alignment: .leading, spacing: 0) { label; clock } }
         }
         .lines(1, shrinkingTo: 0.6)
         .frame(maxWidth: .infinity, alignment: .leading)

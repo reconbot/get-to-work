@@ -10,6 +10,7 @@ struct WatchBoardView: View {
     @State private var picking = UserDefaults.standard.bool(forKey: "search") ? Picking.destination : nil
     @State private var showsDebug = UserDefaults.standard.bool(forKey: "debug")
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Picking: Identifiable {
         case destination, start
@@ -67,14 +68,15 @@ struct WatchBoardView: View {
         let color = palette.line(commute.upcoming.first.map { $0.option.legs[$0.option.mainLeg].line } ?? "Harlem")
         let next = NextTrains(commute.upcoming, places: commute.places, at: commute.now)
         let start = commute.earlier.isEmpty ? color : palette.past
-        header(start)
+        // At the accessibility sizes these keep to an ordinary one, so that the next Train isn't pushed off the screen.
+        header(start).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         if let due = commute.due { LineRow(above: .line(start), below: .line(start)) { dueCard(due) } }
         if commute.umbrella?.isNeeded ?? (commute.forecastGap != nil) {
-            LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }
+            LineRow(above: .line(start), below: .line(start)) { umbrella.padding(.vertical, 6) }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         if let missing = commute.missingEnd { ask(missing, color) }
         // You may only get to this once you're on board.
-        if !commute.earlier.isEmpty { earlierRow }
+        if !commute.earlier.isEmpty { earlierRow.dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
         if let notice = commute.pocketNotice {
             LineRow(above: .line(color), below: .line(color)) { Text(notice).font(.footnote).foregroundStyle(palette.faint).padding(.vertical, 8) }
         } else if commute.isSearching, commute.upcoming.isEmpty {
@@ -156,20 +158,22 @@ struct WatchBoardView: View {
         .padding(.vertical, 6)
     }
 
+    private var isLargeType: Bool { typeSize.isAccessibilitySize }
+
     @ViewBuilder private var umbrella: some View {
         if let umbrella = commute.umbrella {
             VStack(alignment: .leading, spacing: 3) {
-                Label(umbrella.title, systemImage: "umbrella.fill")
-                    .fixedSize(horizontal: false, vertical: true)
+                Label(isLargeType ? umbrella.brief : umbrella.title, systemImage: "umbrella.fill")
                     .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(palette.ground)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(palette.text, in: .rect(cornerRadius: 8))
-                Text(umbrella.brief).font(.footnote)
+                if !isLargeType { Text(umbrella.brief).font(.footnote) }
                 if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
             }
-            .lines(1, shrinkingTo: 0.7)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .accessibilityElement(children: .combine)
         } else if let gap = commute.forecastGap {
             Text(gap).font(.caption2).foregroundStyle(palette.faint)
@@ -212,7 +216,7 @@ struct WatchBoardView: View {
     /// Side by side, so the next Train stays in sight.
     private var earlierRow: some View {
         LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
-            Beside(spacing: 6) {
+            HStack(spacing: 6) {
                 Text("Earlier").font(.footnote).accessibilityHidden(true)
                 ForEach(commute.earlier) { outlook in
                     Button { viewing = outlook.option } label: {
