@@ -9,9 +9,7 @@ final class Duo: XCTestCase {
         let hinge = try XCTUnwrap(XCUIDevice.shared.hinge, "This runtime can't be folded by a test")
         let device = XCUIDevice.shared
 
-        hinge.angle = 0
-        device.orientation = .portrait
-        sleep(5)
+        // It starts closed.
         // Taken before, while they were still loading.
         shoot("settings", 20, "-demo", "board", "-places", "YES", pose: "closed")
         shoot("journey", 25, "-demo", "riding", "-steps", "YES", pose: "closed")

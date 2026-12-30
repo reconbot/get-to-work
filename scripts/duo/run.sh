@@ -7,6 +7,12 @@ app=$1 shots=$PWD/build/duo
 mkdir -p "$shots"
 xcodebuild -version
 type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("Duo"))] | last | .identifier // empty')
+# Only a runtime as new as that Xcode can be folded by a test: iOS 27.2 says it's unsupported.
+if ! xcrun simctl list runtimes | grep -q 'iOS 27\.3.*iPhone'; then
+  xcodebuild -downloadPlatform iOS 2>&1 | tr '\r' '\n' | tail -3 || true
+  echo "Downloaded at ${SECONDS}s"
+fi
+xcrun simctl list runtimes | grep iOS
 runtime=$(xcrun simctl list runtimes available -j | jq -r --arg type "$type" \
   '[.runtimes[] | select(any(.supportedDeviceTypes[]?; .identifier == $type))] | last | .identifier // empty')
 [ -n "$runtime" ] || { echo "::error::No runtime here runs an iPhone Duo"; exit 1; }
