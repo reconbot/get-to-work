@@ -10,20 +10,29 @@ final class Duo: XCTestCase {
         let device = XCUIDevice.shared
 
         // It starts closed.
-        shootMaps(pose: "closed")
+        for (name, steps) in [("journey", "YES"), ("journey-map", "NO")] {
+            shoot(name, 8, "-demo", "riding", "-steps", steps, pose: "closed")
+            // The same Journey, as the phone opens, turns and closes.
+            hinge.angle = .pi
+            sleep(8)
+            ask(for: "\(name)-opened")
+            device.orientation = .landscapeLeft
+            sleep(8)
+            ask(for: "\(name)-turned")
+            device.orientation = .portrait
+            sleep(5)
+            hinge.angle = 0
+            sleep(8)
+            ask(for: "\(name)-again-closed")
+        }
         hinge.angle = .pi
         for (pose, orientation) in [("open-portrait", UIDeviceOrientation.portrait), ("open-landscape", .landscapeLeft)] {
             sleep(5)
             device.orientation = orientation
             sleep(5)
-            shootMaps(pose: pose)
-        }
-    }
-
-    @MainActor private func shootMaps(pose: String) {
-        for fix in ["none", "task", "settled"] {
-            shoot("journey-\(fix)", 8, "-demo", "riding", "-steps", "YES", "-mapfix", fix, pose: pose)
-            shoot("journey-map-\(fix)", 8, "-demo", "riding", "-mapfix", fix, pose: pose)
+            shoot("journey", 8, "-demo", "riding", "-steps", "YES", pose: pose)
+            shoot("journey-map", 8, "-demo", "riding", pose: pose)
+            shoot("look", 8, "-demo", "board", "-preview", "YES", pose: pose)
         }
     }
 
@@ -32,8 +41,12 @@ final class Duo: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         sleep(seconds)
+        ask(for: "\(name)-\(pose)")
+    }
+
+    private func ask(for name: String) {
         let request = folder.appending(path: "request")
-        try? Data("\(name)-\(pose)\n".utf8).write(to: request, options: .atomic)
+        try? Data("\(name)\n".utf8).write(to: request, options: .atomic)
         for _ in 0..<60 where FileManager.default.fileExists(atPath: request.path) { usleep(500_000) }
     }
 }
