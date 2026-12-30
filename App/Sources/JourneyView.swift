@@ -85,6 +85,7 @@ struct JourneyView: View {
         .navigationTitle(isFollowing ? "" : ride.option.departure.day(from: commute.now))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .fadesUnderBar()
         .toolbar {
             if let showOthers {
                 ToolbarItem(placement: .topBarLeading) {

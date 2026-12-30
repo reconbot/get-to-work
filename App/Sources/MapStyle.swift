@@ -54,6 +54,12 @@ extension View {
 
     func mapList() -> some View { modifier(MapList()) }
 
+    /// Fades what scrolls under the bar at the top. iOS 27 cuts it off with a hard edge unless asked:
+    /// https://developer.apple.com/documentation/swiftui/view/scrolledgeeffectstyle(_:for:)
+    @ViewBuilder func fadesUnderBar() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top) } else { self }
+    }
+
     /// A title in the signs' typeface, in place of the navigation bar's own.
     func mapTitle(_ title: String) -> some View {
         navigationTitle(title)
@@ -86,6 +92,7 @@ private struct MapList: ViewModifier {
             // Before iOS 26 a grouped list capitalizes its headings.
             .textCase(nil)
             .scrollContentBackground(.hidden)
+            .fadesUnderBar()
             .background(palette.ground)
             .tint(palette.text)
     }
