@@ -28,6 +28,11 @@ struct TrainTag: View {
 }
 
 extension Option.Leg {
+    /// The words with its picture in front as if it were one of them, so that large ones wrap across the whole row.
+    func pictured(_ words: Text, in color: Color) -> Text {
+        Text(Image(systemName: symbol)).foregroundStyle(color) + Text("\u{a0}") + words
+    }
+
     var symbol: String { isBus ? "bus.fill" : "tram.fill" }
 }
 

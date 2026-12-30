@@ -173,7 +173,7 @@ struct WatchBoardView: View {
                 if let age = commute.forecastAge { Text(age).font(.caption2).foregroundStyle(palette.faint) }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(isLargeType ? 0.6 : 0.7)
             .accessibilityElement(children: .combine)
         } else if let gap = commute.forecastGap {
             Text(gap).font(.caption2).foregroundStyle(palette.faint)
@@ -192,7 +192,8 @@ struct WatchBoardView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text(destinationName) + Text("\u{A0}") + Text(Image(systemName: "chevron.down")).font(.footnote))
                         .font(.system(.headline, weight: .bold))
-                        .lines(2)
+                        .lineLimit(isLargeType ? 1 : 2)
+                        .minimumScaleFactor(isLargeType ? 0.7 : 1)
                     if commute.trip != nil, let notice = commute.freshnessNotice { Text(notice).font(.footnote).foregroundStyle(palette.faint) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -217,7 +218,7 @@ struct WatchBoardView: View {
     private var earlierRow: some View {
         LineRow(mark: StopMark(kind: .past), above: .line(palette.past), below: .line(palette.past)) {
             HStack(spacing: 6) {
-                Text("Earlier").font(.footnote).accessibilityHidden(true)
+                if !isLargeType { Text("Earlier").font(.footnote).accessibilityHidden(true) }
                 ForEach(commute.earlier) { outlook in
                     Button { viewing = outlook.option } label: {
                         Text(outlook.departure.time)

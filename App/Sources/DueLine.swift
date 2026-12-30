@@ -34,6 +34,7 @@ struct DueLine: View {
         Text("\(name) by \(due.by.time), leave by \(due.leaveBy.time)")
             .font(.helvetica(16, bold: true))
             .lines(2, shrinkingTo: 0.8)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
     }
 }

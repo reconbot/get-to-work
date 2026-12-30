@@ -31,11 +31,16 @@ struct DepartureRow: View {
                 .minimumScaleFactor(0.6)
                 .besideStop()
                 if typeSize.isAccessibilitySize { headsign }
-                Beside(alignment: .firstTextBaseline, spacing: 8) {
-                    TrainTag(leg: leg, font: .helvetica(14, bold: true), isCanceled: outlook.isCanceled)
-                    Text(details)
-                        .font(.helvetica(15, bold: isLate))
-                        .foregroundStyle(outlook.isCanceled ? palette.hurry : isLate ? palette.warning : palette.faint)
+                let words = Text(details)
+                    .font(.helvetica(15, bold: isLate))
+                    .foregroundStyle(outlook.isCanceled ? palette.hurry : isLate ? palette.warning : palette.faint)
+                if typeSize.isAccessibilitySize, leg.lineName == nil {
+                    leg.pictured(words, in: palette.line(leg.line)).font(.helvetica(15))
+                } else {
+                    Beside(alignment: .firstTextBaseline, spacing: 8) {
+                        TrainTag(leg: leg, font: .helvetica(14, bold: true), isCanceled: outlook.isCanceled)
+                        words
+                    }
                 }
             }
             .padding(.vertical, 10)

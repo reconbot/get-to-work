@@ -92,7 +92,7 @@ struct TrainRow: View {
             }
             .besideStop()
             if isLarge {
-                if let left { Text(left).font(.helvetica(26, bold: true)).foregroundStyle(palette.hurry) }
+                if let left { Text(left).font(.helvetica(26, bold: true)) }
                 timeLine(finish, plan.arrival.time)
                 if outlook.isCanceled { Text("Canceled").font(.helvetica(20, bold: true)).foregroundStyle(palette.hurry) }
             } else { hurry }
@@ -224,17 +224,21 @@ struct TrainRow: View {
         let leg = option.legs[index], isLate = !outlook.isCanceled && outlook.minutesLate(leg: index) > 0
         // A subway Station or a bus stop is worth naming before the first Train too: there may be several near you.
         let namesStart = namesStart || isLarge && leg.lineName != nil
-        // Only the picture when it's large, unless the line has a name to look for.
-        let isPicture = typeSize.isAccessibilitySize && leg.lineName == nil
-        let layout = typeSize.isAccessibilitySize && !isPicture
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        return layout {
-            TrainTag(leg: leg, font: .helvetica(isLarge ? 15 : 14, bold: true), isCanceled: outlook.isCanceled, isPicture: isPicture)
-            Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))
-                .font(.helvetica(isLarge ? 16 : 15, bold: isLate))
-                .foregroundStyle(isLate ? palette.warning : isLarge ? palette.text : palette.faint)
-                .multilineTextAlignment(.leading)
+        let words = Text(outlook.trainWords(leg: index, namesStart: namesStart, namesEnd: isLarge))
+            .font(.helvetica(isLarge ? 16 : 15, bold: isLate))
+            .foregroundStyle(isLate ? palette.warning : isLarge ? palette.text : palette.faint)
+        return Group {
+            // A line with a name to look for keeps its tag.
+            if typeSize.isAccessibilitySize, leg.lineName == nil {
+                leg.pictured(words, in: palette.line(leg.line)).font(.helvetica(isLarge ? 16 : 15))
+            } else {
+                Beside(alignment: .firstTextBaseline, spacing: 8) {
+                    TrainTag(leg: leg, font: .helvetica(isLarge ? 15 : 14, bold: true), isCanceled: outlook.isCanceled)
+                    words
+                }
+            }
         }
+        .multilineTextAlignment(.leading)
     }
 
     private func alert(_ words: String) -> some View {
