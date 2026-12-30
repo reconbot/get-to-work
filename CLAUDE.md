@@ -14,7 +14,7 @@ Local checks, before pushing:
 - `swift test --package-path Packages/CommuteCore`
 - `swiftc -frontend -parse App/Sources/*.swift Watch/Sources/*.swift Widget/*/*.swift Shared/*.swift` for syntax. The apps build only with Xcode, so on Linux CI is their first build. With no Swift toolchain, unpack the swift.org release for the distro to `/opt/swift`.
 
-`-demo board`, `nearby`, `riding`, `change`, `subway`, `bus`, `city-bus`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (20 minutes). `none` skips them when nothing on screen changed.
+`-demo board`, `nearby`, `riding`, `change`, `subway`, `bus`, `city-bus`, `ahead`, `start` or `widget` (`scripts/screenshots.sh` has the rest of the flags) launches either app at a fixed moment. CI photographs the key screens and shows them in a comment on the PR; look at it after a UI change. A line in the PR's description adds the others your change shows on, by their names in that script: `Screenshots: search* due-light`, or `all` (16 minutes). `none` skips them when nothing on screen changed.
 
 Large text (`Shared/LargeText.swift`): every screen reads at every text size, up to the largest accessibility one. The next Train stays on the first screen: say less before stacking lines, and cap controls as Apple's bars do, with a large content viewer. The rest wraps or stacks (`Beside`) and scrolls. After a layout change, ask for its `-largest` screenshot.
 
