@@ -114,8 +114,13 @@ private struct MovingMap: View {
             .transaction(value: view) { $0.animation = nil }
             .onChange(of: view, initial: true) { show() }
             .onChange(of: size) { show() }
+            .onChange(of: glides) { if UserDefaults.standard.string(forKey: "mapfix") == "settled" { land() } }
             .task(id: view) {
-                guard glides else { return }
+                NSLog("MAPFIX task glides=%d panel=%.0f clear=%.0f", glides ? 1 : 0, view.panelHeight, clearHeight ?? -1)
+                guard glides else {
+                    if UserDefaults.standard.string(forKey: "mapfix") == "task" { land() }
+                    return
+                }
                 // What `.snappy` takes, and longer when the phone is busy.
                 try? await Task.sleep(for: .milliseconds(600))
                 await stop(for: .milliseconds(200))
@@ -171,9 +176,7 @@ private struct MovingMap: View {
     }
 
     private func show() {
-        // MAPFIX
         NSLog("MAPFIX show glides=%d size=%.0fx%.0f panel=%.0f clear=%.0f byUser=%d", glides ? 1 : 0, size.width, size.height, view.panelHeight, clearHeight ?? -1, position.positionedByUser ? 1 : 0)
-        if UserDefaults.standard.bool(forKey: "mapfix"), let clearHeight, clearHeight > size.height * 0.8 { return land() }
         guard glides else { return land() }
         motion.rect = view.rect(in: size, above: clearHeight ?? view.panelHeight)
         // Once you've moved the map, it comes back by itself.

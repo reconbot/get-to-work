@@ -21,10 +21,9 @@ final class Duo: XCTestCase {
     }
 
     @MainActor private func shootMaps(pose: String) {
-        for (fix, name) in [("NO", "before"), ("YES", "after")] {
-            shoot("journey-\(name)", 12, "-demo", "riding", "-steps", "YES", "-mapfix", fix, pose: pose)
-            shoot("journey-map-\(name)", 12, "-demo", "riding", "-mapfix", fix, pose: pose)
-            shoot("look-\(name)", 10, "-demo", "board", "-preview", "YES", "-mapfix", fix, pose: pose)
+        for fix in ["none", "task", "settled"] {
+            shoot("journey-\(fix)", 8, "-demo", "riding", "-steps", "YES", "-mapfix", fix, pose: pose)
+            shoot("journey-map-\(fix)", 8, "-demo", "riding", "-mapfix", fix, pose: pose)
         }
     }
 
