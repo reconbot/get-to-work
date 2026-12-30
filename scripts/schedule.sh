@@ -3,6 +3,7 @@
 # which the iPhone app bundles. Small/schedule.packed leaves out the city's buses, for the widget and the Watch's screenshots.
 # Both are compressed, since iOS keeps an installed app's files as they are.
 # Run it on a Mac, before `xcodegen generate`; each run picks up schedule changes.
+# With PACKER set, the packer is kept there and used again, so whoever sets it must drop an old one (ci.yml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,7 +25,13 @@ for source in "${sources[@]}"; do
   systems+=("${source%%=*}=$part")
 done
 mkdir -p Shared/Resources/Small
-swift run -c release --package-path Packages/CommuteCore pack-schedule --small "$PWD/Shared/Resources/Small/schedule.packed" \
+packer=${PACKER:-$work/pack-schedule}
+if [ ! -x "$packer" ]; then
+  swift build -c release --package-path Packages/CommuteCore --product pack-schedule
+  mkdir -p "$(dirname "$packer")"
+  cp "$(swift build -c release --package-path Packages/CommuteCore --show-bin-path)/pack-schedule" "$packer"
+fi
+"$packer" --small "$PWD/Shared/Resources/Small/schedule.packed" \
   "$PWD/Shared/Resources/schedule.packed" "${systems[@]}"
 for file in Shared/Resources/schedule.packed Shared/Resources/Small/schedule.packed; do
   compression_tool -encode -a lzfse -i "$file" -o "$file.lzfse"

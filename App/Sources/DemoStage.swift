@@ -46,6 +46,10 @@ struct DemoStage: View {
         if UserDefaults.standard.bool(forKey: "follow") {
             for _ in 0..<200 where commute.ride == nil { try? await Task.sleep(for: .milliseconds(50)) }
         }
+        // BoardView taps Tomorrow after a while, which a slow runner makes longer.
+        if UserDefaults.standard.bool(forKey: "tomorrow") {
+            for _ in 0..<200 where !commute.isPlanningTomorrow { try? await Task.sleep(for: .milliseconds(50)) }
+        }
         try? number.write(to: .temporaryDirectory.appending(path: "stage-shown"), atomically: true, encoding: .utf8)
     }
 

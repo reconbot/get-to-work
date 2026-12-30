@@ -834,13 +834,13 @@ final class Commute {
 
     /// Lists the Trains there, or with nil to where the app would guess.
     func go(to spot: Spot?) {
-        change { $0.go(to: spot, at: .now) }
+        change { $0.go(to: spot, at: isDemo ? now : .now) }
         remember(spot)
     }
 
     /// Lists them from there, or with nil from where you are.
     func start(from spot: Spot?) {
-        change { $0.start(from: spot, at: .now) }
+        change { $0.start(from: spot, at: isDemo ? now : .now) }
         remember(spot)
     }
 

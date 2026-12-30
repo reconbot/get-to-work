@@ -2,14 +2,18 @@
 # Boots a simulator and photographs `-demo` scenarios (Shared/Demo.swift) into build/shots: the key
 # screens, and any others named. screenshots.sh <built iPhone app> [name, 'journey*' or all]...
 # `screenshots.sh start` only starts the simulators, which takes minutes, so that it can go on while the app builds.
+# `screenshots.sh names [name]...` only lists what would be taken, on any computer.
+# CI shares the work between Macs: PART=iphone-1/2 takes every other iPhone screen, and PART=watch the Watch's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=$1
 shift
-# All of them take 20 minutes on CI, so only these unless asked.
+# All of them take 16 minutes on CI, so only these unless asked.
 wanted=(board-light board-dark journey-light journey-dark journey-map-light nearby-light subway-light
   search-light settings-light widget widget-following watch-board watch-riding "$@")
-mkdir -p build/shots
+part=${PART:-all}
+share=1 shares=1
+if [[ $part == iphone-*/* ]]; then share=${part#iphone-} shares=${share#*/} share=${share%/*}; fi
 
 is_wanted() { # <name>
   local pattern
@@ -42,11 +46,19 @@ boot() { # <udid>
   perl -e 'alarm shift; exec @ARGV' 600 xcrun simctl bootstatus "$1" -b > /dev/null
 }
 
+does() { [[ $part == all || $part == "$1"* ]]; } # <iphone or watch>
+
+wanted_phones=0
 # Opens the Watch app again for each, which takes it a second.
 shoot() { # <udid> <bundle id> <name> <launch arguments...>
   local udid=$1 id=$2 name=$3
   shift 3
   is_wanted "$name" || return 0
+  if [ "$udid" = "$phone" ]; then
+    wanted_phones=$((wanted_phones + 1))
+    [ $((wanted_phones % shares)) = $((share % shares)) ] || return 0
+  fi
+  if [ "$app" = names ]; then echo "$name"; return; fi
   if [ "$udid" = "$phone" ]; then stage "$name" "$@"; return; fi
   xcrun simctl launch --terminate-running-process "$udid" "$id" "$@" > /dev/null
   sleep "${settle:-5}"
@@ -93,18 +105,33 @@ stage() { # <name> <launch arguments...>
   echo "$name at ${SECONDS}s, after $((SECONDS - start))"
 }
 
-phone=$(pick iOS '^iPhone [0-9]+ Pro$')
-watch=$(pick watchOS '^Apple Watch Series')
-boot "$phone"
+if [ "$app" = names ]; then
+  # Goes through the same list, with nothing to photograph.
+  xcrun() { :; }
+  sips() { :; }
+  sleep() { :; }
+  phone=iphone watch=watch
+else
+  mkdir -p build/shots
+  phone=$(pick iOS '^iPhone [0-9]+ Pro$')
+  watch=$(pick watchOS '^Apple Watch Series')
+fi
 if [ "$app" = start ]; then
-  [ -z "$watch" ] || boot "$watch"
+  if does iphone; then boot "$phone"; fi
+  if does watch && [ -n "$watch" ]; then boot "$watch"; fi
   exit
 fi
-echo "iPhone booted at ${SECONDS}s"
-xcrun simctl install "$phone" "$app"
-stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
-mkdir -p "$(dirname "$stage")"
-echo "iPhone ready at ${SECONDS}s"
+
+# Not indented, to keep the list readable.
+photograph_iphone() {
+if [ "$app" != names ]; then
+  boot "$phone"
+  echo "iPhone booted at ${SECONDS}s"
+  xcrun simctl install "$phone" "$app"
+  stage=$(xcrun simctl get_app_container "$phone" net.rbrtr.gettowork data)/tmp/stage
+  mkdir -p "$(dirname "$stage")"
+  echo "iPhone ready at ${SECONDS}s"
+fi
 shoot "$phone" net.rbrtr.gettowork board-light -demo board
 shoot "$phone" net.rbrtr.gettowork selected-light -demo board -select 3
 shoot "$phone" net.rbrtr.gettowork out-of-reach-light -demo board -later 3
@@ -195,12 +222,16 @@ settle=9 shoot "$phone" net.rbrtr.gettowork journey-dark -demo riding -steps YES
 xcrun simctl shutdown "$phone"
 # Half size: still sharp on a pull request, at a quarter of the bytes on the ci-screenshots branch.
 sips -Z 1311 build/shots/*.png > /dev/null
+}
 
-if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; exit 0; fi
-boot "$watch"
-echo "Watch booted at ${SECONDS}s"
-xcrun simctl install "$watch" "$app"/Watch/*.app
-echo "Watch ready at ${SECONDS}s"
+photograph_watch() {
+if [ -z "$watch" ]; then echo "::warning::No Watch simulator on this runner"; return; fi
+if [ "$app" != names ]; then
+  boot "$watch"
+  echo "Watch booted at ${SECONDS}s"
+  xcrun simctl install "$watch" "$app"/Watch/*.app
+  echo "Watch ready at ${SECONDS}s"
+fi
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-board -demo board
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-rows -demo board -rows YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-bus-rows -demo bus -rows YES
@@ -221,7 +252,7 @@ shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-subway -demo subway
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-bus -demo bus
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-debug -demo board -debug YES
 shoot "$watch" net.rbrtr.gettowork.watchkitapp watch-stale -demo board -stale YES
+}
 
-for pattern in "${wanted[@]}"; do
-  [ "$pattern" = all ] || compgen -G "build/shots/$pattern.png" > /dev/null || echo "::warning::No screenshot is named $pattern"
-done
+if does iphone; then photograph_iphone; fi
+if does watch; then photograph_watch; fi
