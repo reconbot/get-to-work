@@ -112,6 +112,9 @@ private struct MovingMap: View {
             .transaction(value: view) { $0.animation = nil }
             .onChange(of: view, initial: true) { show() }
             .onChange(of: size) { show() }
+            // SwiftUI skips a change that follows others in one frame. A foldable iPhone first lays the panel out in a
+            // narrow window, so without this the map keeps room for one far too tall.
+            .onChange(of: glides) { land() }
             .task(id: view) {
                 guard glides else { return }
                 // What `.snappy` takes, and longer when the phone is busy.
