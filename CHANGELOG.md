@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.1](https://github.com/reconbot/get-to-work/compare/v0.23.0...v0.23.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* fit the journey's map on the foldable iPhone ([#89](https://github.com/reconbot/get-to-work/issues/89)) ([49fe322](https://github.com/reconbot/get-to-work/commit/49fe322e6c386447677ee00af31c6772ec4c66cf))
+* keep the Stations on the line after the iPhone folds ([#92](https://github.com/reconbot/get-to-work/issues/92)) ([8ac689a](https://github.com/reconbot/get-to-work/commit/8ac689afabf501fe227d2f93576097ad2fed6524))
+
 ## [0.23.0](https://github.com/reconbot/get-to-work/compare/v0.22.0...v0.23.0) (2026-12-30)
 
 
