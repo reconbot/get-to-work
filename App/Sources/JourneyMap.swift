@@ -24,7 +24,7 @@ struct JourneyMap: View {
         let tracks = ride.option.legs.map { Track(line: $0.line, points: commute.schedule.path(of: $0).points.map(CLLocationCoordinate2D.init)) }
         GeometryReader { geometry in
             let frame = frame(in: CGSize(width: geometry.size.width, height: geometry.size.height - panelHeight))
-            MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size,
+            MovingMap(commute: commute, ride: ride, tracks: tracks, textSize: textSize, size: geometry.size, insets: geometry.safeAreaInsets,
                       view: MapView(left: frame.minX, top: frame.minY, width: frame.width, panelHeight: panelHeight), glides: isSettled)
         }
         .task {
@@ -82,6 +82,7 @@ private struct MovingMap: View {
     let tracks: [Track]
     let textSize: Double
     let size: CGSize
+    let insets: EdgeInsets
     let view: MapView
     let glides: Bool
 
@@ -121,6 +122,12 @@ private struct MovingMap: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 await stop(for: .milliseconds(200))
                 if !Task.isCancelled { land() }
+            }
+            .task(id: Room(size: size, insets: insets)) {
+                guard glides else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                await stop(for: .milliseconds(200))
+                if !Task.isCancelled { await settle() }
             }
             .task(id: Attention(isTouched: isTouched || isPinched, isMoved: position.positionedByUser)) {
                 guard !isTouched, !isPinched, position.positionedByUser else { return }
@@ -188,6 +195,17 @@ private struct MovingMap: View {
         }
         // At once, or MapKit may draw a frame of the new view in the old room, far zoomed out.
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.layoutIfNeeded()
+    }
+
+    /// Fits the map again once the screen has changed under it. MapKit can keep the edges the screen had halfway
+    /// through folding, and draw the track off its Stations, until the camera moves. The same camera again isn't a move.
+    private func settle() async {
+        land()
+        guard !position.positionedByUser else { return }
+        let hair = motion.rect.width * 0.001
+        position = .rect(motion.rect.insetBy(dx: hair, dy: hair))
+        try? await Task.sleep(for: .milliseconds(50))
+        if !Task.isCancelled, !position.positionedByUser { position = .rect(motion.rect) }
     }
 
     // In parts, which the compiler can type-check in reasonable time.
@@ -263,6 +281,12 @@ private final class Motion {
     var lastMove = ContinuousClock.now
     /// Where the map belongs now, which the clock can change while you look elsewhere.
     var rect = MKMapRect.world
+}
+
+/// The screen around the map. A change starts the wait to fit the map to it again.
+private struct Room: Equatable {
+    let size: CGSize
+    let insets: EdgeInsets
 }
 
 /// What you're doing with the map. A change starts the wait to go back to the Train again.
