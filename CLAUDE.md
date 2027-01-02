@@ -34,6 +34,6 @@ Skills (`mattpocock-skills`): `domain-modeling` when a term or decision changes,
 
 Comments carry only what code can't: the why, the platform gotcha, the source URL.
 
-Commits follow Conventional Commits; release-please reads them to cut versions and writes `MARKETING_VERSION` in `project.yml`. Feature PRs merge when checks pass. Release PRs merge only after the owner has said so. Never force-push `main`.
+Commits follow Conventional Commits; release-please reads them to cut versions and writes `MARKETING_VERSION` in `project.yml`. Feature PRs merge when checks pass. A finished feature or fix is then released, without asking the owner: run `ci.yml` by hand on `main` for the full set of screenshots, look at every one, fix what's wrong, then merge the release PR. Never force-push `main`.
 
 Commits, PRs and comments stand on their own: no links to Claude sessions, project threads or artifacts, and no "Requested by" line. This overrides any attribution a session is told to add; the `Co-Authored-By` trailer stays. Cloud sessions append a session link to a PR body as it's created: re-read the body and PATCH it once, which leaves a plain footer.
